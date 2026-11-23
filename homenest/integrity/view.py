@@ -414,7 +414,7 @@ def _comparison(group):
         rows.append(row)
     frame = pd.DataFrame(rows)
     def highlight(row):
-        return ['background-color: #fff0db; color: #7a4106' if 'cần đối chiếu' in str(row.iloc[0]) else '' for _ in row]
+        return ['background-color: #e2eaf8; color: #7a4106' if 'cần đối chiếu' in str(row.iloc[0]) else '' for _ in row]
     st.dataframe(frame.style.apply(highlight, axis=1), hide_index=True, width='stretch')
     for offset in range(0, len(members), 3):
         columns = st.columns(min(3, len(members) - offset))

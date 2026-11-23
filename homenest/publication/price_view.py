@@ -190,7 +190,7 @@ def render_price_review(report):
         'passed': 'suitable', 'rejected': 'needs_attention', 'needs_review': 'insufficient_data',
     }.get(decision, 'insufficient_data')
     with st.container(border=True, key='hn-publication-price-report'):
-        st.subheader('Nhận xét của Agent', anchor=False)
+        st.subheader('Nhận xét tự động', anchor=False)
         gate = _mapping(report.get('publication_gate'))
         if gate.get('status') == 'blocked':
             st.error(str(gate.get('reason') or 'Giá chưa hợp lý theo nguồn đối chiếu. Cần sửa giá trước khi đăng.'),
@@ -205,9 +205,7 @@ def render_price_review(report):
                        icon=':material/find_in_page:')
         if report.get('summary'):
             st.text(str(report['summary']))
-        st.caption('Giá vượt ngưỡng có căn cứ đối chiếu phù hợp sẽ bị chặn công khai. '
-                   'Các trường hợp thiếu dữ kiện được chuyển admin xác minh. '
-                   'Bảng giá đất Nhà nước không phải giá trần giao dịch.')
+        st.caption('Bảng giá đất Nhà nước chỉ để tham khảo, không phải giá trần giao dịch.')
         basis = _mapping(report.get('price_basis'))
         period = basis.get('price_period')
         unit = {'month': '/m²/tháng', 'day': '/m²/ngày', 'year': '/m²/năm'}.get(period, '/m²')
@@ -228,11 +226,11 @@ def render_price_review(report):
             st.caption('Dải này gồm các điều kiện vị trí khác nhau; admin cần xác định đúng dòng áp dụng. '
                        'Giá đất không được dùng thay đơn giá căn hộ hoặc tiền thuê.')
         if reasons := _strings(report.get('reasons')):
-            st.markdown('**Điểm Agent ghi nhận**')
+            st.markdown('**Điểm đáng chú ý**')
             for reason in reasons:
                 st.text('• ' + reason)
         if required := _strings(report.get('verification_needed')):
-            st.markdown('**Admin cần kiểm tra thêm**')
+            st.markdown('**Nên kiểm tra thêm**')
             for item in required:
                 st.text('• ' + item)
         for warning in _strings(report.get('warnings')):
@@ -308,14 +306,8 @@ def _mutation_error(error):
 def _render_listing_context(record):
     with st.container(border=True, key='hn-publication-listing-context'):
         st.subheader(literal_text(str(record.get('title') or 'Bài đăng chưa có tiêu đề')), anchor=False)
-        job = _mapping(record.get('publication_review_job'))
-        st.caption('Listing ID: ' + str(record.get('id')) + ' · Phiên bản gửi duyệt: '
-                   + str(job.get('job_id') or 'Tin cũ chưa có mã lượt gửi'))
-        st.caption('Tạo: ' + display_listing_time(record, 'created')
-                   + ' · Gửi duyệt: ' + display_listing_time(record, 'submitted'))
-        st.caption('Công khai: ' + display_listing_time(record, 'published')
-                   + ' · Cập nhật: ' + display_listing_time(record, 'updated')
-                   + ' · Duyệt gần nhất: ' + display_listing_time(record, 'reviewed'))
+        st.caption('Mã tin #' + str(record.get('id')) + ' · Gửi duyệt lúc '
+                   + display_listing_time(record, 'submitted'))
         st.text(str(record.get('location') or ', '.join(str(record.get(field) or '')
                 for field in ('house_number', 'street', 'ward', 'province')).strip(', ')))
         columns = st.columns(3)
@@ -333,6 +325,9 @@ def _render_listing_context(record):
             st.text(detail)
         with st.expander('Nội dung bài đăng và vị trí', icon=':material/home_pin:'):
             st.text(str(record.get('description') or 'Người đăng chưa có mô tả bổ sung.'))
+            st.caption('Tạo: ' + display_listing_time(record, 'created')
+                       + ' · Cập nhật: ' + display_listing_time(record, 'updated')
+                       + ' · Duyệt gần nhất: ' + display_listing_time(record, 'reviewed'))
             from homenest.listings.property_map import listing_coordinates
             point = listing_coordinates(record)
             if point is not None:
@@ -347,28 +342,21 @@ def _render_job(record):
     status = _job_status(record)
     job = _mapping(record.get('publication_review_job'))
     label, color, icon = {
-        'queued': ('Đang chờ Agent', 'blue', ':material/schedule:'),
-        'reviewing': ('Agent đang rà soát', 'blue', ':material/manage_search:'),
-        'completed': ('Đã có nhận xét', 'green', ':material/task_alt:'),
-        'failed': ('Cần kiểm tra thủ công', 'orange', ':material/warning:'),
+        'queued': ('Đang chờ kiểm tra tự động', 'blue', ':material/schedule:'),
+        'reviewing': ('Đang kiểm tra tự động', 'blue', ':material/manage_search:'),
+        'completed': ('Đã kiểm tra xong', 'green', ':material/task_alt:'),
+        'failed': ('Cần bạn xem thủ công', 'orange', ':material/warning:'),
     }[status]
     with st.container(border=True, key='hn-publication-job'):
         st.badge(label, color=color, icon=icon)
         if status in {'queued', 'reviewing'}:
             timeout = job.get('timeout_seconds', 30)
             timeout = timeout if type(timeout) in (int, float) and 0 < timeout <= 300 else 30
-            st.caption(f'Agent xử lý ở phía hệ thống, giới hạn {timeout:g} giây cho mỗi lượt rà soát. '
-                       'Bài đăng vẫn riêng tư trong khi chờ admin duyệt.')
+            st.caption(f'Thường xong trong {timeout:g} giây. Tin vẫn ẩn cho tới khi bạn duyệt.')
         elif status == 'failed':
-            st.caption('Agent chưa hoàn tất lượt rà soát. Admin có thể kiểm tra hồ sơ và quyết định thủ công, kèm lý do.')
+            st.caption('Kiểm tra tự động chưa chạy xong. Bạn vẫn có thể xem tin và tự quyết định.')
             if job.get('error'):
                 st.text(str(job['error']))
-        if job.get('queued_at'):
-            st.caption('Nhận bài: ' + _stamp(job['queued_at']))
-        if job.get('finished_at'):
-            elapsed = job.get('elapsed_seconds')
-            elapsed_label = f' · {elapsed:.1f} giây' if type(elapsed) in (int, float) and math.isfinite(elapsed) and elapsed >= 0 else ''
-            st.caption('Hoàn tất: ' + _stamp(job['finished_at']) + elapsed_label)
 
 
 def _valid_core(record, report):
@@ -395,7 +383,7 @@ def _watch_publication_queue(expected_revision, render_id):
     # runs need another read, and must recheck authorization independently.
     if st.session_state.get('_publication_poll_render') != render_id:
         st.session_state._publication_poll_render = render_id
-        st.caption('Hàng chờ tự cập nhật khi Agent hoàn tất.')
+        st.caption('Danh sách tự cập nhật khi kiểm tra xong.')
         return
     try:
         _admin_actor()
@@ -411,7 +399,7 @@ def _watch_publication_queue(expected_revision, render_id):
     if _queue_revision(current) != expected_revision:
         st.session_state.properties = current
         st.rerun()
-    st.caption('Hàng chờ tự cập nhật khi Agent hoàn tất.')
+    st.caption('Danh sách tự cập nhật khi kiểm tra xong.')
 
 
 def _select_pending(identifier):
@@ -425,8 +413,8 @@ def render_publication_admin(records, on_decision):
         _mutation_error(error)
         return
     _load_style()
-    st.subheader('Duyệt bài đăng', anchor=False)
-    st.caption('Agent đối chiếu dữ kiện và lập nhận xét. Admin quyết định bài đăng nào được hiển thị.')
+    st.subheader('Duyệt tin mới', anchor=False)
+    st.caption('HomeNest đã tự kiểm tra giá và tin trùng. Bạn xem lại rồi chọn Duyệt, Yêu cầu sửa hoặc Từ chối.')
     if st.button('Cập nhật hàng chờ', key='publication_queue_refresh', icon=':material/refresh:'):
         st.rerun()
     try:
@@ -444,9 +432,14 @@ def render_publication_admin(records, on_decision):
     _render_publication_queue(records, on_decision, snapshot)
     render_publication_history(records)
     policy = snapshot['policy']
+    st.divider()
+    # Rarely used settings stay out of sight until the administrator asks for them.
+    if not st.toggle('Hiện cài đặt nâng cao (ngưỡng giá, nguồn giá tham chiếu)',
+                     key='publication_show_advanced'):
+        return
     from homenest.national_price.national_price_view import render_national_coverage
     render_national_coverage(references, policy, government=snapshot.get('government_land'))
-    with st.expander('Ngưỡng chênh lệch và nguồn tham chiếu', icon=':material/tune:'):
+    with st.expander('Ngưỡng chênh lệch và nguồn tham chiếu', icon=':material/tune:', expanded=True):
         st.caption('Ngưỡng dùng để Agent phát hiện điểm cần kiểm tra, không phải giá trần do pháp luật quy định. '
                    'Mọi bài đăng đều chờ quyết định phê duyệt của admin.')
         with st.form('publication_policy_form'):
@@ -518,14 +511,12 @@ def _render_publication_queue(records, on_decision, snapshot):
     pending = [record for record in records if isinstance(record, Mapping) and record.get('id') is not None
                and record.get('publication_status') == 'pending_price_review']
     with st.container(horizontal=True, key='hn-publication-kpis'):
-        st.metric('Bài chờ duyệt', len(pending), border=True)
-        st.metric('Giá đang bị chặn', sum(_mapping(_mapping(record.get('pricing_review')).get('publication_gate')).get('status') == 'blocked'
-                                        for record in pending), border=True)
-        st.metric('Nghi đăng trùng', sum(needs_duplicate_review(record) for record in pending), border=True)
-        st.metric('Agent đang xử lý', sum(_job_status(record) in {'queued', 'reviewing'} for record in pending), border=True)
-    st.caption(f'{len(snapshot["references"])} dòng tham chiếu cũ · '
-               f'{len((snapshot.get("government_land") or {}).get("rows", []))} dòng bảng giá đất từ tài liệu còn dùng được · '
-               'Tin chỉ công khai sau khi admin phê duyệt.')
+        st.metric('Tin chờ duyệt', len(pending), border=True)
+        st.metric('Giá bất thường', sum(_mapping(_mapping(record.get('pricing_review')).get('publication_gate')).get('status') == 'blocked'
+                                      for record in pending), border=True,
+                  help='Giá chênh quá ngưỡng so với giá tham chiếu; người đăng cần sửa trước khi duyệt.')
+        st.metric('Nghi đăng lại', sum(needs_duplicate_review(record) for record in pending), border=True,
+                  help='Tin giống một tin đã từng đăng hoặc bị từ chối.')
     if not pending:
         st.info('Chưa có bài đăng chờ duyệt.', icon=':material/task_alt:')
         return
@@ -534,10 +525,10 @@ def _render_publication_queue(records, on_decision, snapshot):
                              key='publication_queue_search').strip().casefold()
     pending = [record for record in pending if not query or query in ' '.join(str(record.get(field) or '')
                 for field in ('id', 'title', 'location', 'user_id')).casefold()]
-    filters = {'all': 'Tất cả bài chờ duyệt', 'duplicates': 'Nghi đăng lại từ lịch sử',
-               'blocked': 'Giá đang bị chặn', 'ready': 'Đã có nhận xét',
-               'processing': 'Agent đang xử lý', 'failed': 'Cần kiểm tra thủ công'}
-    selected_filter = status.selectbox('Trạng thái xử lý', list(filters), format_func=filters.get,
+    filters = {'all': 'Tất cả tin chờ duyệt', 'duplicates': 'Nghi đăng lại',
+               'blocked': 'Giá bất thường', 'ready': 'Đã kiểm tra xong',
+               'processing': 'Đang kiểm tra tự động', 'failed': 'Cần xem thủ công'}
+    selected_filter = status.selectbox('Lọc', list(filters), format_func=filters.get,
                                       key='publication_queue_filter')
     if selected_filter == 'duplicates':
         pending = [record for record in pending if needs_duplicate_review(record)]
@@ -558,17 +549,17 @@ def _render_publication_queue(records, on_decision, snapshot):
                       else 'Mới tạo nhất' if 'Mới tạo nhất' in sort_options else sort_options[0])
     if st.session_state.get('publication_queue_sort') not in sort_options:
         st.session_state.publication_queue_sort = preferred_sort
-    queue_sort = st.selectbox('Thứ tự tin trong hàng đợi', sort_options,
-                              key='publication_queue_sort', persist_state='session')
+    with st.expander('Thứ tự hiển thị', icon=':material/sort:'):
+        queue_sort = st.selectbox('Sắp xếp', sort_options,
+                                  key='publication_queue_sort', persist_state='session')
     if queue_sort == 'Mã tin tăng dần':
         pending.sort(key=lambda record: str(record.get('id', '')))
     else:
         pending = sort_listings(pending, queue_sort)
-    st.caption('Mặc định ưu tiên tin đã chờ duyệt lâu nhất; tin thiếu thời điểm được xếp sau và không tự gán ngày.')
     by_id = {record['id']: record for record in pending}
     if st.session_state.get('publication_pending_id') not in by_id:
         st.session_state.publication_pending_id = next(iter(by_id))
-    selected = st.selectbox('Bài đăng cần duyệt', list(by_id), key='publication_pending_id',
+    selected = st.selectbox('Tin đang xem', list(by_id), key='publication_pending_id',
         format_func=lambda identifier: literal_text(f'#{identifier} · {by_id[identifier].get("title", "Tin chưa có tiêu đề")}'))
     if selected not in by_id:
         st.error('Tin không còn trong hàng chờ. Vui lòng tải lại danh sách.')
@@ -582,7 +573,7 @@ def _render_publication_queue(records, on_decision, snapshot):
         st.button('Tin tiếp theo', key='publication_next', icon=':material/chevron_right:',
                   disabled=position == len(identifiers) - 1, on_click=_select_pending,
                   args=(identifiers[min(len(identifiers) - 1, position + 1)],))
-        st.caption(f'Tin {position + 1}/{len(identifiers)} trong danh sách đang lọc')
+        st.caption(f'Tin {position + 1} / {len(identifiers)}')
     record = by_id[selected]
     report = _mapping(record.get('pricing_review'))
     duplicate = duplicate_report(record)
@@ -599,14 +590,13 @@ def _render_publication_queue(records, on_decision, snapshot):
         st.session_state.publication_duplicate_confirmed = False
     _render_listing_context(record)
     _render_job(record)
-    if st.button('Agent đối chiếu giá dự đoán ML', key='publication_ml_price_check'):
+    if st.button('Xem giá ước tính của HomeNest', key='publication_ml_price_check', icon=':material/query_stats:'):
         from homenest.integrations.api_client import post, ValuationAPIError
         from homenest.auth.session_auth import api_bearer_token
         try:
             dossier = post(f'/api/v1/admin/listings/{selected}/ml-review', {}, api_bearer_token())
             prediction = dossier['ml_prediction']
-            st.metric('Giá dự đoán ML · tham khảo', _money(prediction.get('price')))
-            st.caption('Model ' + str((prediction.get('model') or {}).get('model_version')))
+            st.metric('Giá ước tính · tham khảo', _money(prediction.get('price')))
             st.caption(dossier['message'])
         except ValuationAPIError as error:
             st.warning(str(error))
@@ -620,50 +610,51 @@ def _render_publication_queue(records, on_decision, snapshot):
         else:
             render_price_review(report)
     else:
-        st.info('Chờ Agent hoàn tất nhận xét. Kết quả tự cập nhật; bạn có thể tiếp tục kiểm tra hồ sơ.',
+        st.info('Chờ kiểm tra tự động hoàn tất. Kết quả tự cập nhật; bạn vẫn có thể xem tin.',
                 icon=':material/manage_search:')
     from homenest.national_price.national_price_view import render_verified_fact_editor
     render_verified_fact_editor(record, fingerprint, processing=processing)
-    st.subheader('Quyết định của admin', anchor=False)
+    st.subheader('Quyết định', anchor=False)
+    deviation = _mapping(report.get('benchmark')).get('deviation_pct')
+    if type(deviation) in (int, float) and math.isfinite(deviation):
+        direction = 'cao hơn' if deviation > 0 else 'thấp hơn'
+        st.markdown(f'Giá chào **{direction} {abs(deviation):.0f}%** so với mức tham chiếu của khu vực.'
+                    if abs(deviation) >= 1 else 'Giá chào **gần bằng** mức tham chiếu của khu vực.')
+    elif not processing:
+        st.caption('Chưa có giá tham chiếu cho khu vực này; hãy tự đánh giá giá chào.')
     if not processing and not _valid_core(record, report):
         st.error('Giá hoặc diện tích của bài đăng không hợp lệ. Yêu cầu người đăng chỉnh sửa trước khi phê duyệt.')
     if blocked:
         st.error('Bài đang bị chặn do giá chưa phù hợp. Người đăng cần chỉnh giá hoặc admin cập nhật căn cứ đối chiếu trước khi duyệt.')
-    reason = st.text_area('Lý do quyết định / thông tin đã kiểm tra', max_chars=2000, key='publication_decision_reason')
-    st.caption('Lý do cần từ 10 đến 2.000 ký tự để lưu vào lịch sử duyệt tin.')
-    confirmed = st.checkbox('Tôi đã kiểm tra hồ sơ, vị trí, nguồn giá và chịu trách nhiệm về quyết định này',
-                             key='publication_decision_confirmed')
+    confirmed = st.checkbox('Tôi đã xem kỹ tin này', key='publication_decision_confirmed')
+    reason = st.text_area('Ghi chú cho người đăng (bắt buộc khi Yêu cầu sửa hoặc Từ chối)', max_chars=2000,
+                          key='publication_decision_reason', height=80)
+    note_ok = len(reason.strip()) >= 10
     duplicate_confirmed = False
     if duplicate_case:
         duplicate_confirmed = st.checkbox('Tôi đã đối chiếu bài gốc và xác nhận lần đăng lại này có lý do hợp lệ',
                                           key='publication_duplicate_confirmed')
-    if not processing and fingerprint:
-        remaining = []
-        if len(reason.strip()) < 10:
-            remaining.append('ghi lý do tối thiểu 10 ký tự')
-        if not confirmed:
-            remaining.append('xác nhận đã kiểm tra hồ sơ')
-        if duplicate_case and not duplicate_confirmed:
-            remaining.append('xác nhận lý do cho phép đăng lại')
-        if remaining:
-            st.caption('Để phê duyệt: ' + '; '.join(remaining) + '.')
+    if not processing and fingerprint and reason.strip() and not note_ok:
+        st.caption('Ghi chú cần ít nhất 10 ký tự để người đăng hiểu cần sửa gì.')
     with st.container(horizontal=True):
-        approve = st.button('Phê duyệt và hiển thị', key='publication_approve', type='primary',
+        approve = st.button('Duyệt và hiển thị', key='publication_approve', type='primary',
                             disabled=processing or blocked or not fingerprint or not _valid_core(record, report)
-                                     or not confirmed or (duplicate_case and not duplicate_confirmed)
-                                     or len(reason.strip()) < 10, icon=':material/verified:')
-        reject = st.button('Từ chối tin', key='publication_reject',
-                           disabled=processing or not fingerprint or len(reason.strip()) < 10, icon=':material/block:')
-        request_changes = st.button('Yêu cầu chỉnh sửa', key='publication_request_changes',
-                                    disabled=processing or not fingerprint or len(reason.strip()) < 10,
+                                     or not confirmed or (duplicate_case and not duplicate_confirmed),
+                            icon=':material/verified:')
+        request_changes = st.button('Yêu cầu sửa', key='publication_request_changes',
+                                    disabled=processing or not fingerprint or not note_ok,
                                     icon=':material/edit_note:')
+        reject = st.button('Từ chối', key='publication_reject',
+                           disabled=processing or not fingerprint or not note_ok, icon=':material/block:')
     if approve or reject or request_changes:
         try:
             _admin_actor()
             if processing or not fingerprint:
                 raise ValueError('Chờ kết quả rà soát và cập nhật hàng chờ trước khi quyết định.')
+            if approve and len(reason.strip()) < 10:
+                reason = 'Quản trị viên đã xem và phê duyệt tin.'
             if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 2000:
-                raise ValueError('Cần nhập lý do quyết định từ 10 đến 2.000 ký tự.')
+                raise ValueError('Ghi chú cần từ 10 đến 2.000 ký tự.')
             if approve and confirmed is not True:
                 raise ValueError('Cần xác nhận đã kiểm tra trước khi cho phép công khai.')
             if approve and blocked:

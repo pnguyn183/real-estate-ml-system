@@ -17,10 +17,10 @@ def render_dashboard(records, ui):
     name = st.session_state.get('display_name') or 'bạn'
     ui.heading(f'Chào {name}',
         'Tin đăng, kết quả định giá đã lưu và thông báo của bạn.', 'space_dashboard')
-    with st.container(border=True):
-        st.subheader('Định giá nhanh', anchor=False)
-        st.write('Nhập vị trí, loại và diện tích. HomeNest trả về giá theo model ML, '
-                 'giá trung vị tin tương tự và cho biết mức độ tin cậy của từng con số.')
+    with st.container(border=True, key='hn-home-valuation'):
+        st.subheader('Căn nhà của bạn đáng giá bao nhiêu?', anchor=False)
+        st.write('Chỉ cần loại nhà, diện tích và khu vực. HomeNest cho bạn giá tham khảo, '
+                 'khoảng giá và các căn tương tự để đối chiếu.')
         st.button('Định giá bất động sản', type='primary', icon=':material/query_stats:',
                   key='home_price_guide', on_click=ui.navigate, args=('valuation',), width='stretch')
     with st.container(border=True, key='hn-member-home'):

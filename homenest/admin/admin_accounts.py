@@ -284,7 +284,7 @@ def render_accounts(on_open_listing):
                 st.caption("Hiển thị các thao tác quản trị gần nhất. Nhật ký không lưu mật khẩu.")
             else:
                 st.info("Chưa có thao tác quản trị được ghi nhận cho tài khoản này.", icon=":material/history:")
-    st.caption("Danh sách này quản lý tài khoản User đăng nhập bằng email/mật khẩu. Tài khoản OIDC được quản lý tại nhà cung cấp danh tính.")
+    st.caption("Danh sách gồm các tài khoản đăng nhập bằng email và mật khẩu.")
 
 
 def render_account_access(user, token):

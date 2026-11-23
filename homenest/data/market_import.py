@@ -20,7 +20,7 @@ import logging
 import threading
 
 from homenest.data import storage
-from homenest.listings.listing_address import resolve_province, resolve_ward
+from homenest.listings.listing_address import address_catalog_metadata, resolve_province, resolve_ward
 
 _logger = logging.getLogger(__name__)
 
@@ -54,7 +54,12 @@ def _address(doc):
     for candidate in candidates if province else []:
         if candidate and (ward := resolve_ward(province.code, candidate)):
             break
+    resolved = {}
+    if province and ward:
+        resolved = {'address_catalog_version': address_catalog_metadata()['dataset_version'],
+                    'address_resolution_status': 'resolved'}
     return {
+        **resolved,
         'province': province.name if province else doc.get('province'),
         'province_code': province.code if province else None,
         'ward': ward.name if ward else doc.get('ward'),
@@ -108,7 +113,8 @@ def merge(existing, docs):
             fresh = to_listing(doc, old['id'])
             fresh['created_at'] = old.get('created_at', fresh['created_at'])
             fresh['published_at'] = old.get('published_at', fresh['published_at'])
-            if any(old.get(k) != fresh.get(k) for k in ('price', 'area', 'title', 'description', 'location')):
+            if any(old.get(k) != fresh.get(k) for k in ('price', 'area', 'title', 'description', 'location',
+                                                         'ward_code', 'address_catalog_version')):
                 old.clear()
                 old.update(fresh)
                 updated += 1

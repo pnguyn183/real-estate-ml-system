@@ -35,7 +35,7 @@ def build_pdf(snapshot):
     with _font_lock:
         if 'HomeNestUnicode' not in pdfmetrics.getRegisteredFontNames():
             pdfmetrics.registerFont(TTFont('HomeNestUnicode', str(path)))
-    style = ParagraphStyle('body', fontName='HomeNestUnicode', fontSize=10, leading=16, textColor=colors.HexColor('#24352f'), spaceAfter=8)
+    style = ParagraphStyle('body', fontName='HomeNestUnicode', fontSize=10, leading=16, textColor=colors.HexColor('#1d283c'), spaceAfter=8)
     title = ParagraphStyle('title', parent=style, fontSize=19, leading=26, spaceAfter=18)
     lines = []
     def paragraph(text, heading=False):

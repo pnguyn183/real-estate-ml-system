@@ -249,7 +249,7 @@ async def review(web_url, debug_url, password, storage, artifacts):
             await browser.click('nav_price_review')
             await browser.until('Boolean(document.querySelector(".st-key-publication_approve"))')
             await admin_select(pending)
-            assert await browser.js('document.body.innerText.includes("Nhận xét của Agent")')
+            assert await browser.js('document.body.innerText.includes("Nhận xét tự động")')
             await pointer(browser, '[...document.querySelectorAll("summary")].find(e=>e.innerText.includes("Nguồn bảng giá Nhà nước"))')
             assert await browser.js('document.body.innerText.includes("FIXTURE-NOT-REAL")')
             assert await browser.js('document.querySelector(".st-key-publication_approve button").disabled')

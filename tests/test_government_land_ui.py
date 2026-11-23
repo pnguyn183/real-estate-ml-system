@@ -81,6 +81,7 @@ class GovernmentLandUITests(unittest.TestCase):
     def test_admin_upload_verification_activation_and_amendment(self):
         self.fixture.login('admin')
         self.fixture.navigate('price_review')
+        self.app.toggle(key='publication_show_advanced').set_value(True).run()
         self.clean()
         self.assertEqual(self.store.list_documents(),[])
         upload=io.BytesIO(csv_bytes([raw_row()]))

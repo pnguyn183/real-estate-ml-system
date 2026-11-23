@@ -340,7 +340,7 @@ class AppInteractionTests(unittest.TestCase):
         self.assertEqual(len(self.app.error), 1)
         self.login_as_role("Admin")
 
-        for view in ("listings", "accounts", "duplicates", "reports", "settings", "editor", "overview"):
+        for view in ("listings", "accounts", "duplicates", "reports", "price_review", "editor", "overview"):
             with self.subTest(view=view):
                 self.navigate(view)
                 self.assertEqual(len(self.app.error), 0)
@@ -351,7 +351,7 @@ class AppInteractionTests(unittest.TestCase):
         keys = {button.key for button in self.app.button}
         self.assertTrue({
             "nav_overview", "nav_listings", "nav_accounts", "nav_integrity",
-            "nav_reports", "nav_settings", "nav_messages", "nav_editor",
+            "nav_reports", "nav_price_review", "nav_messages", "nav_editor",
             "primary_nav_admin_home", "primary_nav_admin_listings",
             "primary_nav_admin_integrity", "primary_nav_admin_publication",
             "primary_nav_admin_accounts", "primary_nav_admin_reports",

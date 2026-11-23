@@ -162,6 +162,15 @@ def _pagination(records, prefix):
     return records[(page - 1) * size:page * size]
 
 
+def _province_label(prop):
+    """Short province name for charts: 'Thành phố Hồ Chí Minh' -> 'Hồ Chí Minh'."""
+    name = str(prop.get('province') or '').strip()
+    for prefix in ('Thành phố ', 'Tỉnh ', 'TP. ', 'TP '):
+        if name.startswith(prefix):
+            return name[len(prefix):]
+    return name or 'Chưa rõ'
+
+
 def _bar_chart(rows, x, y, *, color='#244a64', height=250, integer=False):
     chart = alt.Chart(pd.DataFrame(rows)).mark_bar(color=color, cornerRadiusEnd=4, size=22).encode(
         x=alt.X(f'{x}:Q', title=None, axis=alt.Axis(tickMinStep=1) if integer else alt.Axis()),
@@ -202,15 +211,19 @@ def render_inventory_charts(records, *, activity=False, prefix='overview'):
                 else:
                     st.info('Chưa có ngày tạo hợp lệ để thống kê.')
             else:
-                st.subheader('Đơn giá chào bán theo khu vực', anchor=False)
-                st.caption('Trung vị từ tin bán có giá và diện tích hợp lệ · triệu ₫/m²')
-                rows = [{'Khu vực': prop.get('location', ''), 'Triệu ₫/m²': price / area / 1e6}
+                st.subheader('Đơn giá rao bán theo tỉnh/thành', anchor=False)
+                st.caption('10 tỉnh/thành có nhiều tin nhất · giá phổ biến (trung vị), triệu ₫/m²')
+                rows = [{'Khu vực': _province_label(prop), 'Triệu ₫/m²': price / area / 1e6}
                         for prop in records if prop.get('status') == 'Bán'
                         and (price := positive(prop.get('price'))) is not None
                         and (area := positive(prop.get('area'))) is not None]
                 if rows:
-                    grouped = pd.DataFrame(rows).groupby('Khu vực', as_index=False)['Triệu ₫/m²'].median()
-                    _bar_chart(grouped.to_dict('records'), 'Triệu ₫/m²', 'Khu vực', color='#b8582a')
+                    frame = pd.DataFrame(rows)
+                    grouped = (frame.groupby('Khu vực')['Triệu ₫/m²'].agg(['median', 'size'])
+                               .sort_values('size', ascending=False).head(10).reset_index()
+                               .rename(columns={'median': 'Triệu ₫/m²'}))
+                    _bar_chart(grouped[['Khu vực', 'Triệu ₫/m²']].to_dict('records'), 'Triệu ₫/m²', 'Khu vực',
+                               color='#1B3666')
                 else:
                     st.info('Chưa có tin bán hợp lệ trong phạm vi đã chọn.')
 
@@ -422,7 +435,7 @@ def render_overview(records, *, navigate, refresh, messages):
                 1 for value in created if (moment := parsed_time(value)) and start <= moment < end)})
         if any(row['Số tin'] for row in weeks):
             chart = alt.Chart(pd.DataFrame(weeks)).mark_bar(
-                color='#2E4A3B', cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+                color='#1B3666', cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
                 x=alt.X('Tuần:N', sort=None, title=None, axis=alt.Axis(labelAngle=0)),
                 y=alt.Y('Số tin:Q', title=None, axis=alt.Axis(tickMinStep=1)),
                 tooltip=['Tuần:N', 'Số tin:Q']).properties(height=220).configure_view(stroke=None)
@@ -436,7 +449,7 @@ def render_overview(records, *, navigate, refresh, messages):
                          for r in records)
         if counts:
             _bar_chart([{'Trạng thái': k, 'Số tin': v} for k, v in counts.items()], 'Số tin', 'Trạng thái',
-                       color='#2E4A3B', height=220, integer=True)
+                       color='#1B3666', height=220, integer=True)
         else:
             st.info('Chưa có tin đăng nào.')
 
@@ -468,43 +481,39 @@ def render_listings(records, *, navigate, refresh, open_detail, request_delete):
     admin_heading('Quản lý tin đăng', 'Tìm đúng tin, kiểm tra nội dung và cập nhật danh mục.', 'TIN ĐĂNG')
     stats = inventory_stats(records)
     kpis([('Tổng tin đăng', len(records), 'inventory_2', ''),
-          ('Tin bán', stats['sale'], 'sell', ''), ('Tin cho thuê', stats['rent'], 'key', ''),
-          ('Chưa đính kèm ảnh', stats['missing_images'], 'image', '')])
+          ('Tin bán', stats['sale'], 'sell', ''), ('Tin cho thuê', stats['rent'], 'key', '')])
     with st.container(horizontal=True, key='hn-admin-toolbar'):
         st.button('Thêm tin đăng', key='admin_listing_create', icon=':material/add_home:',
                   type='primary', on_click=navigate, args=('editor',))
         st.button('Tải lại danh sách', key='admin_listing_refresh', icon=':material/refresh:', on_click=refresh)
         st.button('Xóa bộ lọc', key='admin_listing_reset', icon=':material/filter_alt_off:', on_click=_reset_listing_filters)
     with st.container(border=True, key='hn-admin-list-filters'):
+        # Everyday filters first; the rest wait behind "Lọc thêm".
         a, b, c = st.columns([1.7, 1, 1], gap='small')
         st.session_state.setdefault('manage_search', '')
-        query = a.text_input('Tìm trong danh sách', value=None, key='manage_search',
+        query = a.text_input('Tìm tin', value=None, key='manage_search',
                              placeholder='Mã tin, tiêu đề, khu vực hoặc người đăng', persist_state='session')
         with b:
-            status = select_filter('Nhu cầu', STATUSES, 'admin_listing_status')
+            publication_state = select_filter('Trạng thái duyệt', PUBLICATION_STATES, 'admin_listing_publication')
         with c:
             kind = select_filter('Loại bất động sản', ['Tất cả'] + sorted({prop['type'] for prop in records}), 'admin_listing_kind')
-        a, b, c = st.columns([1.7, 1, 1], gap='small')
-        with a:
-            location = select_filter('Khu vực', ['Tất cả'] + sorted({prop['location'] for prop in records}), 'admin_listing_location')
-        with b:
-            quality = select_filter('Nội dung cần rà soát', QUALITIES, 'admin_listing_quality')
-            publication_state = select_filter('Trạng thái duyệt', PUBLICATION_STATES, 'admin_listing_publication')
-        owners = ['Tất cả'] + sorted({str(prop['user_id']) for prop in records
-                                      if isinstance(prop.get('user_id'), str) and prop['user_id'].strip()})
-        a, b = st.columns([1, 2], gap='small')
-        with a:
-            owner = select_filter('Người đăng', owners, 'admin_listing_owner')
-        with b, st.expander('Lọc khoảng thời gian', expanded=False):
-            date_labels = {'Không lọc': None, 'Ngày tạo': 'created',
-                           'Ngày gửi duyệt': 'submitted', 'Ngày công khai': 'published'}
-            date_label = select_filter('Mốc thời gian', list(date_labels),
-                                       'admin_listing_date_event')
-            date_event = date_labels[date_label]
-            st.caption('Chọn một ngày để xem đúng ngày đó, hoặc hai ngày để lọc cả khoảng.')
-            date_range = st.date_input('Khoảng ngày', value=(), format='DD/MM/YYYY',
-                                       key='admin_listing_date_range', persist_state='session')
-            st.caption('Mốc lọc: ' + date_label)
+        with st.expander('Lọc thêm', icon=':material/tune:'):
+            a, b = st.columns(2, gap='small')
+            with a:
+                status = select_filter('Nhu cầu', STATUSES, 'admin_listing_status')
+                location = select_filter('Khu vực', ['Tất cả'] + sorted({prop['location'] for prop in records}), 'admin_listing_location')
+                quality = select_filter('Thiếu thông tin', QUALITIES, 'admin_listing_quality')
+            with b:
+                owners = ['Tất cả'] + sorted({str(prop['user_id']) for prop in records
+                                              if isinstance(prop.get('user_id'), str) and prop['user_id'].strip()})
+                owner = select_filter('Người đăng', owners, 'admin_listing_owner')
+                date_labels = {'Không lọc': None, 'Ngày tạo': 'created',
+                               'Ngày gửi duyệt': 'submitted', 'Ngày công khai': 'published'}
+                date_label = select_filter('Lọc theo ngày', list(date_labels), 'admin_listing_date_event')
+                date_event = date_labels[date_label]
+                date_range = st.date_input('Khoảng ngày', value=(), format='DD/MM/YYYY',
+                                           key='admin_listing_date_range', persist_state='session',
+                                           help='Chọn một ngày hoặc hai ngày để lọc cả khoảng.')
         filtered = filter_inventory(
             records, query=query, status=status, kind=kind, location=location, quality=quality,
             publication_state=publication_state, owner=owner, date_event=date_event, date_range=date_range)

@@ -21,8 +21,8 @@
 .st-key-hn-publication-job,
 .st-key-national-agent-dossier,
 .st-key-hn-publication-duplicates {
-  border-color: var(--admin-line, var(--hn-line, #d9e2dd));
-  background: var(--admin-surface, var(--hn-card, #fdfdfb));
+  border-color: var(--admin-line, var(--hn-line, #d5dbe6));
+  background: var(--admin-surface, var(--hn-card, #fafcfe));
   border-radius: 10px;
 }
 .st-key-hn-publication-listing-context [data-testid="stText"],

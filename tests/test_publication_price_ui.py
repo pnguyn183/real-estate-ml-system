@@ -34,6 +34,7 @@ render_price_review(st.session_state['report'])
 ADMIN = '''
 import streamlit as st
 from homenest.publication.price_view import render_publication_admin
+st.session_state.setdefault('publication_show_advanced', True)
 def decide(identifier, **kwargs):
     st.session_state['decision_called'] = (identifier, kwargs)
 render_publication_admin(st.session_state.get('records', []), on_decision=decide)
@@ -259,8 +260,8 @@ class PublicationAdminUITests(unittest.TestCase):
         self.app.checkbox(key='publication_decision_confirmed').check().run()
         self.assertTrue(self.app.button(key='publication_approve').disabled)
         self.assertTrue(self.app.button(key='publication_reject').disabled)
-        self.assertTrue(any('Chờ Agent hoàn tất' in item.value for item in self.app.info))
-        self.assertFalse(any('Nhận xét của Agent' == item.value for item in self.app.subheader))
+        self.assertTrue(any('Chờ kiểm tra tự động hoàn tất' in item.value for item in self.app.info))
+        self.assertFalse(any('Nhận xét tự động' == item.value for item in self.app.subheader))
         self.assertIn('publication_queue_refresh', [item.key for item in self.app.button])
 
     def test_outlier_advice_allows_admin_to_approve_after_recording_reason(self):

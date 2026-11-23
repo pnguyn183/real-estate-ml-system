@@ -56,20 +56,19 @@ def render_model_status(heading):
                      for key, value in card['target_quantiles'].items()]
             st.dataframe(pd.DataFrame(rows, columns=['Chỉ số', 'Giá trị']), hide_index=True, width='stretch')
     with right, st.container(border=True, key='hn-model-integrity'):
-        st.markdown('**Tính toàn vẹn**')
+        st.markdown('**Model có bị thay đổi không?**')
         integrity = card['integrity']
         if integrity['status'] == 'verified':
-            st.success(integrity['message'])
+            st.success('Không. Các tệp model giống hệt bản đã xuất.')
         else:
             st.error(integrity['message'])
-        st.caption('SHA-256 của price_model.joblib')
-        st.code(card.get('sha256', '—'), language=None, wrap_lines=True)
-        if service['online'] and service.get('sha256'):
-            same = service['sha256'] == card.get('sha256')
-            st.caption('Dịch vụ đang chạy: ' + ('khớp checksum' if same else 'KHÔNG khớp checksum'))
-        st.caption('Thư mục export: ' + card.get('root', '—'))
-        if card.get('files'):
-            with st.expander(f"{len(card['files'])} tệp được kiểm tra"):
+        if service['online'] and service.get('sha256') and service['sha256'] != card.get('sha256'):
+            st.error('Dịch vụ đang chạy dùng một model khác với bản đã xuất.')
+        with st.expander('Chi tiết kỹ thuật'):
+            st.caption('SHA-256 của price_model.joblib')
+            st.code(card.get('sha256', '—'), language=None, wrap_lines=True)
+            st.caption('Thư mục export: ' + card.get('root', '—'))
+            if card.get('files'):
                 st.text('\n'.join(card['files']))
     if card.get('available'):
         with st.container(border=True, key='hn-model-features'):

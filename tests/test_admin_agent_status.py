@@ -165,10 +165,10 @@ class AgentOperationsHubTests(unittest.TestCase):
         self.addCleanup(fixture.doCleanups)
         fixture.login_as_role('Admin')
         app = fixture.app
-        agents = next(block for block in app.get('flex_container')
-                      if block.proto.id.endswith('hn-sidebar-group-agents'))
-        self.assertEqual({button.key for button in agents.get('button')},
-                         {'nav_integrity', 'nav_price_review'})
+        daily = next(block for block in app.get('flex_container')
+                     if block.proto.id.endswith('hn-sidebar-group-admin'))
+        self.assertEqual({button.key for button in daily.get('button')},
+                         {'nav_overview', 'nav_price_review', 'nav_integrity', 'nav_messages'})
         app.button(key='sidebar_agent_open').click().run()
         fixture.assert_no_exception()
         self.assertEqual(app.session_state.view, 'integrity')

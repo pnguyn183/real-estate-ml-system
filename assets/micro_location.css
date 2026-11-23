@@ -1,7 +1,7 @@
 /* All layout refinements stay inside the dedicated micro-location workspace. */
 .st-key-hn-micro-location {
-  --micro-ink: var(--hn-ink, #26312b);
-  --micro-line: var(--hn-line, #d9e2dd);
+  --micro-ink: var(--hn-ink, #212936);
+  --micro-line: var(--hn-line, #d5dbe6);
   --micro-muted: var(--hn-muted, #796b60);
 }
 .st-key-hn-micro-location h1 {
@@ -14,7 +14,7 @@
 .st-key-hn-micro-location .st-key-micro_result_card {
   border-color: var(--micro-line);
   border-radius: 10px;
-  background: var(--hn-card, #fdfdfb);
+  background: var(--hn-card, #fafcfe);
   padding: clamp(1rem, 2vw, 1.6rem);
 }
 .st-key-hn-micro-location [data-testid="stMetricValue"] > div {

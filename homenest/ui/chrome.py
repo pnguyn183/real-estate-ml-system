@@ -148,17 +148,17 @@ def render_sidebar():
             st.markdown(f"**{st.session_state.get('display_name', st.session_state.username)}**")
             st.badge(role_labels.get(st.session_state.role, "Người dùng"),
                      icon=icon(role_icons.get(st.session_state.role, "person")), color="orange")
-        groups = ({"QUẢN TRỊ": [("overview", "Tổng quan quản trị", "admin_panel_settings"),
-                                ("accounts", "Quản lý tài khoản User", "manage_accounts")],
-                  "DUYỆT & RÀ SOÁT": [("integrity", "Rà soát tin đăng", "fact_check"),
-                                      ("price_review", "Duyệt tin & giá", "price_check")],
-                  "NỘI DUNG": [("listings", "Quản lý tin đăng", "inventory_2"),
-                                 ("reports", "Báo cáo & xuất CSV", "assessment"),
-                                 ("messages", "Hộp thư hỗ trợ", "inbox")],
-                  "CẤU HÌNH & CÔNG CỤ": [("settings", "Cài đặt dữ liệu", "settings"),
-                                          ("model_status", "Trạng thái model ML", "model_training"),
-                                          ("feedback", "Đánh giá người dùng", "reviews"),
-                                          ("account", "Cài đặt tài khoản", "manage_accounts")]}
+        groups = ({"VIỆC HẰNG NGÀY": [("overview", "Tổng quan", "space_dashboard"),
+                                     ("price_review", "Duyệt tin mới", "price_check"),
+                                     ("integrity", "Tin trùng cần xem", "fact_check"),
+                                     ("messages", "Hộp thư hỗ trợ", "inbox")],
+                  "QUẢN LÝ": [("listings", "Tin đăng", "inventory_2"),
+                              ("accounts", "Tài khoản người dùng", "manage_accounts"),
+                              ("reports", "Báo cáo & xuất file", "assessment")],
+                  "HỆ THỐNG": [("model_status", "Công cụ định giá", "model_training"),
+                               ("feedback", "Đánh giá của người dùng", "reviews"),
+                               ("graph_analysis", "Mối liên hệ giữa các tin", "hub"),
+                               ("account", "Cài đặt tài khoản", "person")]}
                   if is_admin else {
                       "VIỆC CHÍNH": [("overview", "Trang chủ", "home"),
                                      ("explore", "Tìm bất động sản", "travel_explore"),
@@ -179,9 +179,9 @@ def render_sidebar():
                                         ("services", "Dịch vụ", "apartment"),
                                         ("design", "Thiết kế", "chair"),
                                         ("forum", "Diễn đàn", "forum")]})
-        collapsible = {"CẤU HÌNH & CÔNG CỤ", "ĐÃ LƯU", "TÀI KHOẢN & HỖ TRỢ", "KHÁM PHÁ THÊM"}
-        group_keys = {"QUẢN TRỊ": "admin", "DUYỆT & RÀ SOÁT": "agents", "NỘI DUNG": "content",
-                      "CẤU HÌNH & CÔNG CỤ": "system", "VIỆC CHÍNH": "start",
+        collapsible = {"HỆ THỐNG", "ĐÃ LƯU", "TÀI KHOẢN & HỖ TRỢ", "KHÁM PHÁ THÊM"}
+        group_keys = {"VIỆC HẰNG NGÀY": "admin", "QUẢN LÝ": "content",
+                      "HỆ THỐNG": "system", "VIỆC CHÍNH": "start",
                       "ĐÃ LƯU": "choices", "TÀI KHOẢN & HỖ TRỢ": "personal",
                       "KHÁM PHÁ THÊM": "discover"}
         for group, entries in groups.items():
@@ -195,11 +195,6 @@ def render_sidebar():
                     st.button(label, icon=icon(symbol), key=f"nav_{view}", width="stretch",
                               type="primary" if st.session_state.view == view else "tertiary",
                               on_click=navigate, args=(view,))
-        if is_admin:
-            with st.expander("Công cụ nâng cao", expanded=st.session_state.view == "graph_analysis"):
-                st.button("Mối liên hệ tin đăng", icon=icon("hub"), key="nav_graph_analysis",
-                          width="stretch", type="primary" if st.session_state.view == "graph_analysis"
-                          else "tertiary", on_click=navigate, args=("graph_analysis",))
         with st.container(key="hn-sidebar-publish"):
             st.button("Đăng tin mới", icon=icon("add_home"), width="stretch",
                       on_click=navigate, args=("editor",), key="nav_editor")

@@ -98,7 +98,7 @@ def render_card(prop, prefix):
         photo, is_actual_photo = property_photo(prop)
         st.image(str(photo), width="stretch")
         if not is_actual_photo:
-            st.caption("Ảnh tham khảo · Chưa có ảnh thực tế khả dụng")
+            st.caption("Ảnh tham khảo")
         with st.container(horizontal=True, key=f"property-tags-{prefix}-{prop['id']}"):
             st.badge(literal_text(prop.get("status") or "Chưa xác định"), color="green" if prop.get("status") == "Bán" else "blue")
             st.badge(literal_text(prop.get("type") or "Khác"), color="gray")
@@ -119,7 +119,7 @@ def render_card(prop, prefix):
         st.markdown(f"<span class='hn-property-price'>{price_label}</span>{unit_label}",
                     unsafe_allow_html=True)
         st.caption(f"{icon('location_on')} {literal_text(primary_address(prop))}")
-        if not is_current_address_record(prop):
+        if not is_current_address_record(prop) and not prop.get("market_reference"):
             st.badge('Địa chỉ cần xác minh', color='orange')
         area = positive(prop.get('area'))
         area_label = f'{area:g} m²' if area is not None else 'Chưa rõ diện tích'

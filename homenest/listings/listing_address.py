@@ -181,6 +181,9 @@ def primary_address(record):
     if is_current_address_record(record):
         return (record.get('canonical_address') or record.get('address')
                 or record.get('location') or compose_address(record))
+    if isinstance(record, Mapping) and record.get('market_reference') and record.get('location'):
+        # Crawled listings show the address exactly as their source published it.
+        return str(record['location'])
     return 'Chưa xác minh địa chỉ hành chính mới'
 
 

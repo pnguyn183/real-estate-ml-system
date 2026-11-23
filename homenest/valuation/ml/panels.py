@@ -127,7 +127,7 @@ def render_price_distribution(records, subject, unit_price):
             st.caption('Chưa có tin bán cùng loại để vẽ phân bố giá.')
             return
         frame = pd.DataFrame({'Đơn giá (triệu ₫/m²)': data['points']})
-        bars = alt.Chart(frame).mark_bar(color='#9DB1A6', cornerRadiusTopLeft=2, cornerRadiusTopRight=2).encode(
+        bars = alt.Chart(frame).mark_bar(color='#92A2BC', cornerRadiusTopLeft=2, cornerRadiusTopRight=2).encode(
             x=alt.X('Đơn giá (triệu ₫/m²):Q', bin=alt.Bin(maxbins=24), title='Đơn giá (triệu ₫/m²)'),
             y=alt.Y('count():Q', title='Số tin'),
             tooltip=[alt.Tooltip('count():Q', title='Số tin')])

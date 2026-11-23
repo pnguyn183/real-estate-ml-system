@@ -1,23 +1,27 @@
 /* HomeNest theme layer. Loaded after every page stylesheet.
-   One restrained palette: moss green for actions, ivory ground, dark grey text,
-   and a single warm accent reserved for prices. */
+   Deep navy for structure and actions, a warm gold for the one thing that should
+   catch the eye (calls to action, prices), pale blue grounds and white cards. */
 
 :root {
   --hn-font: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
 
-  --hn-primary: #2e4a3b;
-  --hn-primary-dark: #22382c;
-  --hn-primary-soft: #e7ede8;
-  --hn-ink: #1f2523;
-  --hn-copy: #3d4542;
-  --hn-muted: #66706b;
-  --hn-line: #e3e0d8;
-  --hn-line-strong: #cfcac0;
-  --hn-bg: #faf8f3;
+  --hn-primary: #1b3666;
+  --hn-primary-dark: #0f1f3d;
+  --hn-primary-soft: #e7eefc;
+  --hn-accent: #f5b73b;
+  --hn-accent-dark: #e09f1f;
+  --hn-blue: #2459c9;
+  --hn-ink: #13213a;
+  --hn-copy: #4a5670;
+  --hn-muted: #6b7690;
+  --hn-line: #e1e8f4;
+  --hn-line-strong: #cbd6ea;
+  --hn-bg: #f5f8fd;
   --hn-card: #ffffff;
-  --hn-soft: #f3f1eb;
-  --hn-price: #b23a22;
-  --hn-radius: 6px;
+  --hn-soft: #eef3fb;
+  --hn-price: #c2410c;
+  --hn-radius: 14px;
+  --hn-shadow: 0 18px 40px -30px rgba(19, 33, 58, .45);
 
   /* Legacy token names used by the page stylesheets. */
   --hn-teal: var(--hn-primary);
@@ -289,8 +293,117 @@ footer,
 .st-key-back_to_landing button,
 .st-key-back_to_landing button p,
 .st-key-back_to_landing button [data-testid="stIconMaterial"] {
-  color: #FAF8F3 !important;
+  color: #f1f5fc !important;
 }
 .st-key-back_to_landing button {
-  border-color: rgba(250, 248, 243, 0.35) !important;
+  border-color: rgba(241, 245, 252, 0.35) !important;
 }
+
+/* ===== Signed-in workspace: livelier surfaces (Nov 2026 refresh) ===== */
+
+/* Header band: same deep blue as the public page, with the cover photo glowing through. */
+.st-key-hn-header {
+  background-color: var(--hn-primary-dark) !important;
+  background-image:
+    radial-gradient(600px 220px at 90% 0%, rgba(36, 89, 201, .55), transparent 70%),
+    linear-gradient(100deg, rgba(15, 31, 61, .96) 0%, rgba(27, 54, 102, .9) 55%, rgba(27, 54, 102, .55) 100%),
+    var(--hn-header-image, none) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 24px 50px -32px rgba(15, 31, 61, .8) !important;
+}
+
+/* Cards and bordered panels: rounder, lifted, white on the pale-blue ground. */
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]),
+[data-testid="stVerticalBlock"][class*="st-key-"][data-testid] {
+  border-radius: var(--hn-radius);
+}
+[class*="st-key-property-card-"] {
+  border-radius: 18px !important;
+  border-color: var(--hn-line) !important;
+  background: var(--hn-card) !important;
+  box-shadow: var(--hn-shadow);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+}
+[class*="st-key-property-card-"]:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 26px 50px -30px rgba(19, 33, 58, .55);
+  border-color: var(--hn-line-strong) !important;
+}
+.hn-property-price { color: var(--hn-price); font-weight: 800; }
+
+/* Metrics read like tiles, numbers in navy with a gold rule. */
+[data-testid="stMetric"] {
+  background: var(--hn-card);
+  border: 1px solid var(--hn-line) !important;
+  border-radius: var(--hn-radius) !important;
+  box-shadow: var(--hn-shadow);
+  position: relative;
+  overflow: hidden;
+}
+[data-testid="stMetric"]::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--hn-accent);
+}
+[data-testid="stMetricValue"] { color: var(--hn-primary) !important; }
+
+/* The one action that grows the catalogue stays gold. */
+.st-key-hn-sidebar-publish button {
+  background: var(--hn-accent) !important;
+  border-color: var(--hn-accent) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 22px -12px rgba(245, 183, 59, .9);
+}
+.st-key-hn-sidebar-publish button :is(p, span, [data-testid="stIconMaterial"]) { color: var(--hn-ink) !important; }
+.st-key-hn-sidebar-publish button:hover { background: var(--hn-accent-dark) !important; }
+
+/* Primary actions: navy, rounded, with a soft lift. */
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  border-radius: 10px !important;
+  box-shadow: 0 10px 22px -14px rgba(27, 54, 102, .9);
+}
+
+/* Sidebar: white rail, active item in navy with gold marker. */
+[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+  position: relative;
+}
+[data-testid="stSidebar"] [data-testid="stBaseButton-primary"]::before {
+  content: ""; position: absolute; left: 6px; top: 25%; bottom: 25%; width: 3px; border-radius: 3px;
+  background: var(--hn-accent);
+}
+
+/* Inputs: softer corners and a blue focus ring. */
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] {
+  border-radius: 10px !important;
+}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within {
+  box-shadow: 0 0 0 3px rgba(36, 89, 201, .15) !important;
+}
+
+/* Member home: the valuation invitation is the hero of the page. */
+.st-key-hn-home-valuation {
+  background: radial-gradient(500px 200px at 90% 0%, rgba(36, 89, 201, .5), transparent 70%),
+              linear-gradient(135deg, #0f1f3d, #1b3666) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  padding: 1.5rem 1.6rem !important;
+  box-shadow: 0 24px 50px -32px rgba(15, 31, 61, .8);
+}
+.st-key-hn-home-valuation :is(h2, h3, p) { color: #fff !important; }
+.st-key-hn-home-valuation p { color: #c9d5ee !important; }
+.st-key-hn-home-valuation [data-testid="stBaseButton-primary"] {
+  background: var(--hn-accent) !important; border-color: var(--hn-accent) !important; width: auto !important;
+}
+.st-key-hn-home-valuation [data-testid="stBaseButton-primary"] :is(p, span, [data-testid="stIconMaterial"]) {
+  color: var(--hn-ink) !important;
+}
+
+/* Page title band: pale blue wash with a navy edge instead of flat grey. */
+.st-key-hn-page-heading {
+  background: linear-gradient(110deg, #ffffff 0%, #eef3fb 60%, #e3ebfa 100%) !important;
+  border: 1px solid var(--hn-line) !important;
+  border-left: 5px solid var(--hn-primary) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--hn-shadow);
+}
+.st-key-hn-page-heading h1, .st-key-hn-page-heading h2 { color: var(--hn-primary-dark) !important; }

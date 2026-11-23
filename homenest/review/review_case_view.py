@@ -292,7 +292,7 @@ def case_report_html(case, *, synthetic=False):
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
             '<style>body{font:16px/1.6 system-ui,sans-serif;max-width:1040px;margin:40px auto;padding:0 24px;color:#203544}'
             'table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #ccd6dc;padding:9px;text-align:left;vertical-align:top}'
-            'th{background:#edf3f6}.notice{padding:12px;background:#fff1da}h2{margin-top:28px}@media print{body{margin:0;font-size:12px}a{color:inherit}}</style>'
+            'th{background:#edf3f6}.notice{padding:12px;background:#e1eaf8}h2{margin-top:28px}@media print{body{margin:0;font-size:12px}a{color:inherit}}</style>'
             '<h1>Phiếu rà soát tin đăng</h1>'
             + ('<p class="notice">DỮ LIỆU GIẢ LẬP — chỉ dùng kiểm thử.</p>' if synthetic else '')
             + '<p>' + esc(explanation['priority_label']) + ' · ' + esc(datetime.now(timezone.utc).astimezone(LOCAL_TIME).strftime('%d/%m/%Y %H:%M')) + ' (giờ Việt Nam)</p>'

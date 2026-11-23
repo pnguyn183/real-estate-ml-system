@@ -1,7 +1,7 @@
 /* Scoped to the administrator's integrity workspace. */
 .st-key-integrity_header {
-  border-color: var(--hn-line, #d9e2dd) !important;
-  background: #fdfdfb;
+  border-color: var(--hn-line, #d5dbe6) !important;
+  background: #fafcfe;
   border-radius: 10px !important;
 }
 .st-key-integrity_header h1 { font-size: clamp(1.55rem, 3vw, 2.25rem); }
@@ -10,27 +10,27 @@
   flex: 1 1 160px; min-width: 0;
 }
 .st-key-integrity_kpis [data-testid="stMetric"] {
-  background: var(--hn-card, #fdfdfb); border-color: var(--hn-line, #d9e2dd); border-radius: 10px;
+  background: var(--hn-card, #fafcfe); border-color: var(--hn-line, #d5dbe6); border-radius: 10px;
 }
-.st-key-integrity_kpis [data-testid="stMetricValue"] { color: var(--hn-ink, #26312b); }
+.st-key-integrity_kpis [data-testid="stMetricValue"] { color: var(--hn-ink, #212936); }
 .st-key-integrity_scan_panel, .st-key-integrity_group_heading,
 .st-key-integrity_recommendation, .st-key-integrity_decision_panel {
   border-radius: 10px !important;
-  border-color: var(--hn-line, #d9e2dd) !important;
-  background: var(--hn-card, #fdfdfb);
+  border-color: var(--hn-line, #d5dbe6) !important;
+  background: var(--hn-card, #fafcfe);
 }
-.st-key-integrity_recommendation, .st-key-integrity_group_heading { background: var(--hn-cream, #f9f8f4); }
+.st-key-integrity_recommendation, .st-key-integrity_group_heading { background: var(--hn-cream, #f2f5fb); }
 .st-key-integrity_header, .st-key-integrity_scan_panel,
 .st-key-integrity_group_heading, .st-key-integrity_recommendation { min-width: 0; overflow-wrap: anywhere; }
 .st-key-integrity_pair_navigation {
   padding: 0.65rem 0.8rem;
   border-radius: 10px;
-  background: var(--hn-soft, #eaf0ed);
+  background: var(--hn-soft, #e8ecf2);
 }
 .st-key-integrity_sample_workspace {
-  border-color: var(--hn-line, #d9e2dd) !important;
+  border-color: var(--hn-line, #d5dbe6) !important;
   border-radius: 10px !important;
-  background: var(--hn-card, #fdfdfb);
+  background: var(--hn-card, #fafcfe);
   min-width: 0;
 }
 .st-key-integrity_sample_workspace [data-testid="stText"] {
@@ -40,8 +40,8 @@
 .st-key-integrity_pair_case_brief,
 [class*="st-key-integrity_pair_listing_"] {
   min-width: 0;
-  border-color: var(--hn-line, #d9e2dd) !important;
-  background: var(--hn-card, #fdfdfb);
+  border-color: var(--hn-line, #d5dbe6) !important;
+  background: var(--hn-card, #fafcfe);
   border-radius: 10px !important;
 }
 [class*="st-key-integrity_pair_listing_"] [data-testid="stText"] {
@@ -49,7 +49,7 @@
   white-space: pre-wrap;
 }
 [class*="st-key-integrity_pair_listing_"] [data-testid="stMetricValue"] {
-  color: var(--hn-ink, #26312b);
+  color: var(--hn-ink, #212936);
   font-size: clamp(1.35rem, 2vw, 1.75rem);
   white-space: normal;
 }
