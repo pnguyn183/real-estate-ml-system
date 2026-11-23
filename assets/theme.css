@@ -112,17 +112,20 @@ footer,
   box-shadow: none !important;
 }
 
-[data-testid="stBaseButton-primary"] {
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
   background: var(--hn-primary) !important;
   border-color: var(--hn-primary) !important;
   color: #fff !important;
 }
 
-[data-testid="stBaseButton-primary"] :is(p, span, div) {
+[data-testid="stBaseButton-primary"] :is(p, span, div),
+[data-testid="stBaseButton-primaryFormSubmit"] :is(p, span, div) {
   color: #fff !important;
 }
 
-[data-testid="stBaseButton-primary"]:hover {
+[data-testid="stBaseButton-primary"]:hover,
+[data-testid="stBaseButton-primaryFormSubmit"]:hover {
   background: var(--hn-primary-dark) !important;
   border-color: var(--hn-primary-dark) !important;
 }
