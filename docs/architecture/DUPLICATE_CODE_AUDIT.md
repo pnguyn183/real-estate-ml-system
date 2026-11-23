@@ -74,7 +74,7 @@ These are related review workflows, not an exact duplicate. Similar duplicate de
 - Government/national price: `tests/test_government_land_price.py`, `tests/test_national_price_agent.py`, `tests/test_national_agent_security.py`.
 - Publication/integrity/manual review: `tests/test_publication_duplicate_integration.py`, `tests/test_publication_service.py`, `tests/test_listing_integrity_store.py`, `tests/test_review_service.py`, `tests/test_review_security_hardening.py`.
 - Auth and recovery: `tests/test_auth.py`, `tests/test_session_auth.py`, `tests/test_registration_profile.py`, `tests/test_registration_verification.py`, `tests/test_password_reset_store.py`, `tests/test_email_verification_security.py`.
-- Pipeline and shared data: `utils/tests/test_agent_pipeline.py`, `utils/tests/test_multi_source_runtime.py`, `tests/test_shared_data_repository.py`; database integration remains separately gated.
+- Pipeline and shared data: `tests/pipeline/test_agent_pipeline.py`, `tests/pipeline/test_multi_source_runtime.py`, `tests/test_shared_data_repository.py`; database integration remains separately gated.
 
 Test names are a navigation aid; run results are recorded separately and do not imply that every test passed.
 

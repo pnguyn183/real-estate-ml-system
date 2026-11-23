@@ -63,7 +63,7 @@ The ignore rules exist in `.gitignore` and `frontend/.gitignore` for these paths
 
 - **Root Python modules:** classify as `KEEP` by default until call-site, dynamic import, test, CLI, Docker, and data ownership checks are complete. There are 100 root `.py` files in this current filesystem.
 - **Domain package files:** `KEEP` for the current packages and their entrypoints; per-package dependency maps are in [`CURRENT_DEPENDENCY_MAP.md`](./CURRENT_DEPENDENCY_MAP.md).
-- **Tests:** 144 Python test modules across `tests/` (116) and `utils/tests/` (28). `KEEP`; test-only references are still references.
+- **Tests:** 144 Python test modules across `tests/` (116) and `tests/pipeline/` (28). `KEEP`; test-only references are still references.
 - **Requirements and deployment files:** `KEEP`; the app has separate HomeNest API/Streamlit compose, pipeline Compose, shared-data Compose, root Docker, and React Docker contexts.
 - **Migrations and schemas:** `KEEP`; never infer unused from the absence of a local PostgreSQL service.
 - No application source, deployment configuration, data, model, or runtime file is approved for deletion. Five confirmed non-runtime artifacts were removed under the owner's explicit request; see section 6. No source move, merge, or archive was performed.

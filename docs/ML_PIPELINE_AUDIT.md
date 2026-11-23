@@ -110,7 +110,7 @@ checks are independent of `PRICE_ANOMALY_TRAINING_POLICY`; setting `KEEP` or
 `FLAG` never permits synthetic training. They cannot identify deliberately
 untagged third-party synthetic data whose provenance has been removed.
 
-Regression evidence is maintained in `utils/tests/test_synthetic_safety.py`,
+Regression evidence is maintained in `tests/pipeline/test_synthetic_safety.py`,
 `test_agent_pipeline.py` and `test_ai_results.py`; current execution results
 belong in the verification report, not inferred from test-file existence.
 

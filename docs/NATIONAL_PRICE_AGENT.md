@@ -105,7 +105,7 @@ Kết quả lần triển khai ngày 06/11/2026 (các nhóm có thể trùng tes
 | Publication, nguồn, duplicate, micro engine/UI, API, launcher | 211 test đạt; log `artifacts/national-agent-test-run.log`. |
 | App, storage, đề xuất và feedback regression | 104 test đạt; log `artifacts/national-agent-core-regression.log`. |
 | National Agent API/provenance/import/khóa bằng chứng/CLI | 19 test đạt; log `artifacts/national-agent-final-integration.log`. |
-| ML và baseline compatibility | 41 test đạt theo nhóm `tests/test_micro_location_ml.py`, `utils/tests/test_micro_location_features.py`, `utils/tests/test_model.py`. |
+| ML và baseline compatibility | 41 test đạt theo nhóm `tests/test_micro_location_ml.py`, `tests/pipeline/test_micro_location_features.py`, `tests/pipeline/test_model.py`. |
 | UI AppTest mới | 12 micro + 5 national đạt. Lượt UI tích hợp cuối cùng 44 test đạt, log `artifacts/national-agent-final-ui.log`. |
 | Browser micro/admin | Đạt ở 1440, 768, 390, 320 px; ảnh và geometry trong `artifacts/micro-location-ui/`, `artifacts/national-price-agent-ui/`. |
 | React | TypeScript đạt. Vite build đạt với `--configLoader runner`; loader esbuild mặc định bị hạn chế đọc thư mục cha trong sandbox kiểm thử. Không sửa cấu hình sản phẩm chỉ vì hạn chế sandbox. |

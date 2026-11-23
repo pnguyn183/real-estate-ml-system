@@ -18,13 +18,13 @@ Inventory covered the user-named entrypoints, package roots, route registrations
 | `processing/` | 10 | 9 | 0 in-package |
 | `modeling/` | 13 | 9 | 0 in-package |
 | `frontend/` | 27 | 0 | no frontend test files found |
-| `airflow/` | 5 | 3 | tests are under `utils/tests/` |
+| `airflow/` | 5 | 3 | tests are under `tests/pipeline/` |
 | `monitoring/` | 10 | 0 | no package-local test directory |
-| `scripts/` | 20 | 16 | tests are under `tests/` and `utils/tests/` |
+| `scripts/` | 20 | 16 | tests are under `tests/` and `tests/pipeline/` |
 | `tests/` | 133 | 131 | 116 test modules |
 | `utils/` | 38 | 32 | 28 test modules |
 
-Counts were filesystem inventory counts at the audit snapshot, excluding virtual environments, caches, `frontend/node_modules`, and `frontend/dist`. There were 144 Python test modules across `tests/` and `utils/tests/`. They are not equivalent to 144 independently runnable end-to-end flows.
+Counts were filesystem inventory counts at the audit snapshot, excluding virtual environments, caches, `frontend/node_modules`, and `frontend/dist`. There were 144 Python test modules across `tests/` and `tests/pipeline/`. They are not equivalent to 144 independently runnable end-to-end flows.
 
 ## 2. Runtime and presentation entrypoints
 
@@ -108,7 +108,7 @@ flowchart LR
 | FastAPI auth/valuation/admin contracts | `tests/test_api.py`, `tests/test_auth.py`, `tests/test_customer_portal_api.py`, domain API tests |
 | JSON/SQLite behavior | `tests/test_storage.py`, `tests/test_customer_portal_store.py`, feature-specific `*_store.py` tests |
 | Shared PostgreSQL/Neo4j guards and repositories | `tests/test_shared_data_config.py`, `tests/test_shared_data_repository.py`; `tests/test_shared_data_integration.py` is explicitly opt-in |
-| Scraper, Kafka/Mongo worker and Airflow | `utils/tests/test_scraper_runtime.py`, `test_multi_source_runtime.py`, `test_agent_pipeline.py`, `test_airflow_runtime.py` |
+| Scraper, Kafka/Mongo worker and Airflow | `tests/pipeline/test_scraper_runtime.py`, `test_multi_source_runtime.py`, `test_agent_pipeline.py`, `test_airflow_runtime.py` |
 | ML Streamlit interface | `tests/test_ml_prediction_view.py`, `tests/test_ml_prediction_client.py` |
 | Packaged application | `tests/test_deployment.py` copies the packaged source subset into a temporary directory and runs the deployment check |
 

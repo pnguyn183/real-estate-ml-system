@@ -3,7 +3,7 @@
 import pytest
 
 from agents.extraction import source_text
-from utils.tests.test_agent_pipeline import make_pipeline, listing, synthetic_listing
+from tests.pipeline.test_agent_pipeline import make_pipeline, listing, synthetic_listing
 
 
 @pytest.mark.parametrize("facts", [

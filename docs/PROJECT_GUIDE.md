@@ -63,7 +63,7 @@ real-estate-ml-system/
 │   └── start_all.sh, stop_all.sh
 ├── ml_prediction_view.py, ml_prediction_client.py
 ├── monitoring/
-├── utils/tests/
+├── tests/pipeline/
 ├── docker-compose.yml, Dockerfile*
 └── docs/
 ```

@@ -29,7 +29,7 @@ from shared_data.config import DatabaseSettings, SharedDataConfigurationError
 from shared_data.external_data import ExternalDataRepository
 from shared_data.migrations import migration_files
 from scraper.kafka_producer import KafkaDeliveryError
-from utils.tests.test_agent_pipeline import Message, make_pipeline
+from tests.pipeline.test_agent_pipeline import Message, make_pipeline
 
 
 _TEST_SOURCE = {

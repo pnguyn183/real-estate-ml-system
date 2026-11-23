@@ -25,7 +25,7 @@ from modeling.price_model import build_feature_frame
 
 def main():
     run_id = "source-contract-" + uuid4().hex[:12]
-    fixtures = ROOT / "utils/tests/fixtures/sources"
+    fixtures = ROOT / "tests/pipeline/fixtures/sources"
     urls = {"alonhadat": "https://alonhadat.com.vn/nha-kiem-thu-101.html",
             "homedy": "https://homedy.com/ban-nha-rieng-ha-noi/nha-kiem-thu-es101",
             "guland": "https://guland.vn/post/dat-kiem-thu-101"}

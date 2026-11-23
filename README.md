@@ -308,7 +308,7 @@ Volume chứa dữ liệu ứng dụng, không phải bản sao lưu. Tài liệ
 ├── scraper/, processing/         # Thu thập và xử lý bản tin
 ├── modeling/, agents/            # Model/API ML và worker AI/stress tùy chọn
 ├── airflow/, monitoring/         # Điều phối tùy chọn và quan sát hệ thống
-├── tests/, utils/tests/          # Kiểm thử HomeNest, Customer Portal và pipeline
+├── tests/, tests/pipeline/          # Kiểm thử HomeNest, Customer Portal và pipeline
 ├── compose.yaml                  # Stack HomeNest
 ├── docker-compose.yml            # Stack pipeline ML
 └── docs/                         # Tài liệu nghiệp vụ/kỹ thuật/vận hành

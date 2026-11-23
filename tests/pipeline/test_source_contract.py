@@ -13,7 +13,7 @@ from scraper.multi_source import iter_source_records, selected_sources
 from scraper.listing_feature_scraper import ScrapeConfig
 from scraper.http_policy import ScraperPolicyError
 from scraper.kafka_producer import publish_records
-from utils.tests.test_agent_pipeline import make_pipeline, Message
+from tests.pipeline.test_agent_pipeline import make_pipeline, Message
 from agents.safety import real_records
 
 FIXTURES = Path(__file__).parent / "fixtures/sources"

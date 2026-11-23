@@ -6,7 +6,7 @@ import requests
 
 from scraper import homedy_scraper, http_policy
 from scraper.listing_feature_scraper import BASE_URL
-from utils.tests.test_scraper_runtime import Response, client, clock, robots
+from tests.pipeline.test_scraper_runtime import Response, client, clock, robots
 
 
 @pytest.mark.parametrize("status", [404, 410])

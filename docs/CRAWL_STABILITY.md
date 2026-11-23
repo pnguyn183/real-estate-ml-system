@@ -147,10 +147,10 @@ lý độc lập; không dùng số liệu giả hay giảm chuẩn kiểm tra �
 | `.env.example` | Mặc định giữ tiến độ, đọc lại sau một ngày; ghi rõ cấu hình |
 | `.env` (local, không commit) | Áp dụng checkpoint chung và tắt fresh-start cho các lượt tự động |
 | `monitoring/alert_rules.yml` | Cảnh báo metrics không đọc được, lỗi lặp lại, nguồn không được kiểm tra, dữ liệu cũ |
-| `utils/tests/test_multi_source_runtime.py` | Kiểm tra ACK/replay, refresh, URL lỗi, metrics và state hỏng |
-| `utils/tests/test_scrape_scheduler.py` | Kiểm tra timeout/lỗi độc lập và tiếp tục nguồn sau |
-| `utils/tests/test_source_http_stability.py` | Kiểm tra retry, robots, cooldown và giới hạn lỗi HTTP |
-| `utils/tests/test_source_check.py` | Kiểm tra công cụ chẩn đoán báo đúng nguồn suy giảm/tắt |
+| `tests/pipeline/test_multi_source_runtime.py` | Kiểm tra ACK/replay, refresh, URL lỗi, metrics và state hỏng |
+| `tests/pipeline/test_scrape_scheduler.py` | Kiểm tra timeout/lỗi độc lập và tiếp tục nguồn sau |
+| `tests/pipeline/test_source_http_stability.py` | Kiểm tra retry, robots, cooldown và giới hạn lỗi HTTP |
+| `tests/pipeline/test_source_check.py` | Kiểm tra công cụ chẩn đoán báo đúng nguồn suy giảm/tắt |
 | `README.md` | Liên kết kết quả; hướng dẫn tránh chạy crawler đồng thời |
 | `airflow/README.md` | Sửa mô tả nguồn mặc định và điều kiện bật crawl |
 | `docs/SOURCE_MIGRATION.md` | Đánh dấu kiến trúc cũ là lịch sử, liên kết trạng thái hiện tại |

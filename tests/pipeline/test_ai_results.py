@@ -10,7 +10,7 @@ from agents.extraction import ExtractionService
 from agents.worker import AIWorker, WorkerConfig
 from processing.kafka_to_mongo import agent_event_id
 from scripts.verify_gemini_pipeline import build_case
-from utils.tests.test_agent_pipeline import make_pipeline, listing, synthetic_listing, Message
+from tests.pipeline.test_agent_pipeline import make_pipeline, listing, synthetic_listing, Message
 
 
 def result_envelope(pipeline, *, synthetic=False, status="success", fields=None):
