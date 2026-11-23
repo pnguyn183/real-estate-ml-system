@@ -19,11 +19,11 @@ from homenest.pages.services_view import render_services_page
 from homenest.pages.design_view import render_design_page
 from homenest.auth.session_auth import (current_identity, oidc_auth_configured,
                           oidc_id_token_exposed, api_bearer_token)
-from homenest.data.storage import (IMAGES_DIR, load_properties, save_properties, load_users,
-                     save_users, load_messages, save_messages, load_forum_posts,
-                     save_forum_posts, DataStoreError)
+# Listings are read through the gateway; the other stores come straight from storage.
 from homenest.data.gateway import load_properties
-from homenest.data.storage import transaction
+from homenest.data.storage import (IMAGES_DIR, save_properties, load_users,
+                     save_users, load_messages, save_messages, load_forum_posts,
+                     save_forum_posts, DataStoreError, transaction)
 from homenest.valuation.valuation import render_valuation
 from homenest.valuation.micro_location_view import render_micro_location
 from homenest.listings.listing_integrity_view import render_listing_integrity

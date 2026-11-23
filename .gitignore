@@ -26,7 +26,19 @@ listing_integrity.sqlite3*
 customer_portal.sqlite3*
 
 .ui-review/
-.tools/
+
+# Any local SQLite store (credentials, sessions, review state) and sidecars.
+*.sqlite3
+*.sqlite3-*
+
+# Personal profiles, favourites and preferences stay on the machine.
+users.json
+
+# JavaScript dependencies, archives, backups and Office lock files.
+node_modules/
+backups/
+*.zip
+~$*
 
 # Shared-store lock files (created beside JSON on Linux).
 .*.json.lock
