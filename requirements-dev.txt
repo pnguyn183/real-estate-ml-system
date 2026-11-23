@@ -1,3 +1,4 @@
--r requirements-pipeline.txt
+-r requirements.txt
+-r requirements-shared-data.txt
 pytest>=8.3,<10
 pypdf>=5,<7

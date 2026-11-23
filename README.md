@@ -8,16 +8,23 @@ Repository còn chứa một **pipeline dữ liệu và Machine Learning riêng*
 
 Tài liệu được đối chiếu với source và cấu hình trong working tree nhánh `streamlit`. Các chức năng có code, phụ thuộc cần cấu hình và phần chưa hoàn tất được phân biệt bên dưới.
 
-## 1. Hai hệ thống trong repository
+## 1. Ba thư mục của hệ thống
 
-| Thành phần | HomeNest | Pipeline dữ liệu và ML |
+```
+final/
+├── gd_Streamlit/                             # THƯ MỤC NÀY: web HomeNest (giao diện, API, agent duyệt/rà soát tin)
+├── real-estate-pipeline/                     # Thu thập tin → Kafka → MongoDB → huấn luyện model (Docker)
+└── real-estate-price-model-20261120_092027/  # Model đã xuất, chỉ đọc, kiểm tra bằng SHA256SUMS
+```
+
+| Thành phần | Web HomeNest (`gd_Streamlit`) | Pipeline (`../real-estate-pipeline`) |
 |---|---|---|
-| Giao diện | Streamlit: `web.py` → `app.py`, package `customer_portal/` | Dùng chung Streamlit, lựa chọn phương pháp trên trang Định giá |
-| API | `api.py`, chủ yếu dưới `/api/v1/...` | `modeling/api.py`: `/auth/...`, `/predict`, `/predict/batch` |
-| Dữ liệu | JSON, ảnh và các kho SQLite trong `HOMENEST_DATA_DIR` | MongoDB, Kafka và artifacts trên filesystem |
-| Xác thực | Tài khoản HomeNest trong SQLite, browser session; OIDC tùy chọn | Tài khoản/token riêng; mặc định lưu ở `artifacts/auth/users.json` |
-| Phân tích giá | Trung vị tin chào bán tương đồng; định giá vi mô theo bằng chứng | Mô hình scikit-learn được huấn luyện từ dữ liệu đủ điều kiện |
-| Cách chạy | `run_local.py`; cấu hình container tại `compose.yaml` | API/pipeline trong `docker-compose.yml`; URL ML cấu hình riêng |
+| Giao diện | Streamlit: `web.py` → `app.py`, package `homenest/portal/` | Không có giao diện riêng |
+| API | `api.py` → `homenest/api/`, dưới `/api/v1/...` | `modeling/api.py`: `/auth/...`, `/predict` |
+| Dữ liệu | JSON, ảnh và các kho SQLite trong `HOMENEST_DATA_DIR` | MongoDB, Kafka, artifacts |
+| Tin đăng | Tin thành viên + tin thị trường tự nạp từ MongoDB mỗi 30 phút | Crawler alonhadat/homedy |
+| Định giá ML | Gọi model đã xuất qua `scripts/run_export_ml.py --port 8011` | Huấn luyện model mới |
+| Cách chạy | `run_local.py` | `docker compose` trong thư mục pipeline |
 
 Tin HomeNest không tự đồng bộ sang MongoDB. Tài khoản, token và vai trò ML không cấp quyền HomeNest, dù cả hai giao diện cùng ở trong một ứng dụng Streamlit. Mỗi API xác thực riêng; HomeNest không gửi token tài khoản HomeNest tới API ML.
 
@@ -217,56 +224,23 @@ Giá chào và giá ước tính là hai thông tin riêng. Giá thuê theo thá
 
 Xem [Publication Review](docs/PUBLICATION_PRICE_AGENT.md), [kiểm duyệt hợp nhất](docs/UNIFIED_LISTING_REVIEW.md), [nguồn giá](docs/PUBLICATION_PRICE_REFERENCES.md), [định giá vi mô](docs/MICRO_LOCATION_VALUATION.md) và [candidate ML vi mô](docs/MICRO_LOCATION_ML.md).
 
-## 6. Pipeline ML tùy chọn
+## 6. Pipeline dữ liệu và model
 
-Pipeline dùng Kafka/ZooKeeper, ba Processor, MongoDB, trainer, FastAPI ML và Prometheus/Grafana. Model giá trong `modeling/price_model.py` dùng pipeline scikit-learn; dự báo cần artifact hợp lệ và dữ liệu huấn luyện đủ điều kiện. Giao diện Streamlit gọi API ML qua `ML_PREDICTION_API_URL`; không có frontend web riêng cho pipeline.
+Pipeline nằm ở thư mục riêng `../real-estate-pipeline` (xem README ở đó). Web nhận hai thứ từ phía này:
 
-```text
-Nguồn thu thập được cấu hình
-  → scraper → Kafka → Processor
-  → MongoDB: real_estate_db.training_features
-  → trainer → artifacts/models/price_model.joblib
-  → modeling/api.py → Streamlit · Định giá → Dự đoán bằng mô hình ML
-```
+1. **Tin thị trường**: khi `MONGO_URI` có trong `.env`, API HomeNest tự nạp tin hợp lệ từ
+   `real_estate_db.training_features` mỗi 30 phút (`homenest/data/market_import.py`). Mỗi tin ghi
+   rõ nguồn và link gốc, không chép ảnh hay số điện thoại. Nạp ngay bằng
+   `python scripts/import_market_listings.py`.
+2. **Model định giá**: chạy model đã xuất bằng
 
-Crawler, AI extraction và Stress Agent tắt mặc định. Không cần bật chúng để chạy Customer Portal. Có code AI/stress không đồng nghĩa đã gọi provider thành công hoặc đã có dữ liệu thị trường; dữ liệu stress được cách ly và loại khỏi các luồng huấn luyện chính.
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\run_export_ml.py --port 8011
+   ```
 
-### Khởi động stack riêng bằng Docker
-
-Cần Docker Engine/Desktop với Compose hỗ trợ `!override` (2.24.4 trở lên). Nếu chưa có `.env` với các khóa dịch vụ, thực hiện bước `run_local.py --init-env` ở trên trước.
-
-`compose.pipeline.local.yaml` đã có trong repository, đổi API ML sang cổng host `8010` để có thể chạy cạnh HomeNest:
-
-```powershell
-docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml config --quiet
-docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml up -d --build
-docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml ps -a
-```
-
-`kafka-init` là tác vụ một lần; `Exited (0)` là trạng thái kết thúc thành công. Airflow thuộc profile `orchestration`, không bật theo các lệnh trên. Không ghép `compose.yaml` của HomeNest với `docker-compose.yml`: hai stack có service cùng tên, gồm `api`.
-
-| Thành phần pipeline | Địa chỉ theo cấu hình trên |
-|---|---|
-| Swagger ML | <http://127.0.0.1:8010/docs> |
-| HomeNest Streamlit | <http://127.0.0.1:8501> |
-| ML liveness / model readiness | <http://127.0.0.1:8010/health> / <http://127.0.0.1:8010/ready> |
-| Mongo Express | <http://127.0.0.1:8081> |
-| Prometheus | <http://127.0.0.1:9090> |
-| Grafana | <http://127.0.0.1:3001> |
-
-`/health` phản hồi không chứng minh model đã sẵn sàng; `/ready` trả 503 khi model chưa dùng được. Chạy các container không bảo đảm đã crawl, train hoặc dự báo thành công.
-
-Để cấp admin đầu tiên cho **pipeline**, dùng CLI riêng sau khi service API đã chạy:
-
-```powershell
-docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec api python -m modeling.create_admin --email admin@example.com --name "Pipeline Admin"
-```
-
-Đăng ký từ chế độ dự đoán ML trên trang Định giá tạo vai trò `user`; các vai trò pipeline là `user`/`manager`/`admin`. Tài khoản ML không phải tài khoản HomeNest.
-
-Khi chạy Streamlit trong Docker, `compose.yaml` mặc định dùng `http://host.docker.internal:8010` để gọi API ML trên host; có thể ghi đè bằng biến `ML_PREDICTION_API_URL`. Không dùng URL HomeNest hoặc service predictor cũ `8002` cho API ML.
-
-Để cấu hình nguồn thu thập, lịch huấn luyện, AI provider, Airflow hoặc monitoring, đọc [deployment pipeline](docs/DEPLOYMENT.md), [runbook](docs/RUNBOOK.md), [Airflow](airflow/README.md), [monitoring](monitoring/README.md) và [luồng kỹ thuật](docs/architecture/flow_diagram.md). Không chạy đồng thời hai lịch scraper/trainer mặc định và Airflow cho cùng luồng.
+   Script kiểm tra checksum của `../real-estate-price-model-20261120_092027` và dùng
+   `modeling/api.py` trong thư mục pipeline. `ML_PREDICTION_API_URL=http://127.0.0.1:8011` trong `.env`
+   (cổng 8010 thuộc container `real_estate_api` của pipeline).
 
 ## 7. Trạng thái Docker của HomeNest
 
@@ -310,11 +284,9 @@ Volume chứa dữ liệu ứng dụng, không phải bản sao lưu. Tài liệ
 ├── shared_data/                  # Kho dữ liệu dùng chung (Postgres tùy chọn)
 ├── assets/                       # CSS, ảnh minh họa, danh mục địa chỉ
 ├── scripts/                      # Công cụ: import_market_listings.py, run_export_ml.py…
-├── PIPELINE DỮ LIỆU/ML (chạy bằng Docker, tách khỏi web):
-│   scraper/ processing/ agents/ modeling/ utils/ airflow/ monitoring/
-├── tests/                        # Kiểm thử web; tests/pipeline/ cho pipeline
-├── compose.yaml                  # Stack HomeNest
-├── docker-compose.yml            # Stack pipeline ML
+├── tests/                        # Kiểm thử web
+├── compose.yaml, compose.ml.yaml # Chạy HomeNest (và model) bằng Docker
+├── Dockerfile, Dockerfile.ml     # Image web và image phục vụ model
 └── docs/                         # Tài liệu nghiệp vụ/kỹ thuật/vận hành
 ```
 

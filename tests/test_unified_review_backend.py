@@ -10,7 +10,6 @@ import homenest.integrity.service as service
 from homenest.integrity.engine import scan_integrity
 from homenest.integrity.store import IntegrityNotFoundError, IntegrityStore, StaleIntegrityError
 from homenest.listings.listing_review import find_duplicate_pairs
-from processing.listing_integrity_guard import filter_integrity_training_records
 from homenest.review.review_sample_data import write_review_sample_dataset
 from homenest.review import review_service
 from homenest.data import storage
@@ -130,6 +129,10 @@ def test_reference_revision_reopens_decision_and_preserves_capture(isolated):
 
 
 def test_training_bridge_maps_namespaced_group_and_fails_closed_for_new_context(isolated):
+    # The training guard lives in the sibling real-estate-pipeline project.
+    guard = pytest.importorskip('processing.listing_integrity_guard',
+                                reason='real-estate-pipeline is not on the Python path')
+    filter_integrity_training_records = guard.filter_integrity_training_records
     storage.save_properties(records_with_market())
     group = complete()[0]
     codes = sorted({item['code'] for item in group['conflicts'] if item['training_critical']})

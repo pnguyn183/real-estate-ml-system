@@ -2,8 +2,8 @@
 services:
   ml:
     build:
-      context: .
-      dockerfile: modeling/Dockerfile.export
+      context: ..
+      dockerfile: gd_Streamlit/Dockerfile.ml
     environment:
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?Configure an independent ML signing key}
       HOMENEST_ML_SERVICE_TOKEN: ${HOMENEST_ML_SERVICE_TOKEN:?Configure a random server-to-server key}
