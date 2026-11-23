@@ -3,7 +3,7 @@ import unittest
 
 import pandas as pd
 
-from csv_export import spreadsheet_safe_csv
+from homenest.common.csv_export import spreadsheet_safe_csv
 
 
 class SpreadsheetSafeCSVTests(unittest.TestCase):

@@ -13,7 +13,7 @@ from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from api_client import ValuationAPIError, restore_browser_session, revoke_browser_session
+from homenest.integrations.api_client import ValuationAPIError, restore_browser_session, revoke_browser_session
 
 
 COOKIE_NAME = "homenest_session"

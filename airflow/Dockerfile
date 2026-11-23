@@ -5,9 +5,9 @@ FROM apache/airflow:2.10.5-python3.11
 USER root
 RUN mkdir -p /opt/project-venv && chown airflow:0 /opt/project-venv
 USER airflow
-COPY --chown=airflow:0 requirements.txt /tmp/project-requirements.txt
+COPY --chown=airflow:0 requirements.txt requirements-pipeline.txt /tmp/
 RUN python -m venv /opt/project-venv \
-    && /opt/project-venv/bin/python -m pip install --no-cache-dir -r /tmp/project-requirements.txt
+    && /opt/project-venv/bin/python -m pip install --no-cache-dir -r /tmp/requirements-pipeline.txt
 ENV APPLICATION_PYTHON=/opt/project-venv/bin/python
 ENV APPLICATION_ROOT=/opt/airflow/project
 

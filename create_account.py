@@ -5,7 +5,7 @@ import getpass
 import secrets
 import sys
 
-from auth_store import AccountStore
+from homenest.auth.auth_store import AccountStore
 
 
 def main():

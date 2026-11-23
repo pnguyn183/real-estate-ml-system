@@ -5,10 +5,10 @@ echo "========================================="
 echo "Stopping Real Estate Pipeline"
 echo "========================================="
 
-docker compose down
+docker compose -f docker-compose.yml down
 
 echo ""
 echo "All services stopped."
 echo ""
 echo "To remove volumes (database data):"
-echo "  docker compose down -v"
+echo "  docker compose -f docker-compose.yml down -v"

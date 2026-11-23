@@ -2,8 +2,8 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-import session_auth
-from api_client import ValuationAPIError
+from homenest.auth import session_auth
+from homenest.integrations.api_client import ValuationAPIError
 
 
 class SessionAuthTests(unittest.TestCase):

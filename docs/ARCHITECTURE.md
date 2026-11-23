@@ -2,6 +2,8 @@
 
 This document describes the runtime that is actually defined by
 `docker-compose.yml`, the Python services, and the monitoring configuration.
+The HomeNest Streamlit UI lives in the separate `compose.yaml` stack and can
+call the ML API through `ML_PREDICTION_API_URL`.
 It is intentionally a local-development architecture: three Kafka brokers run
 on one Docker host, use ZooKeeper (not KRaft), and share the Compose network.
 This is an implementation reference, not a claim that every container or an
@@ -25,7 +27,7 @@ flowchart LR
     Trainer[real_estate_trainer<br/>auto_train.py]
     Model[(artifacts/models<br/>price_model.joblib)]
     API[real_estate_api<br/>FastAPI :8000]
-    UI[real_estate_frontend<br/>Nginx :3000]
+    UI[HomeNest Streamlit<br/>separate stack :8501]
     Prom[Prometheus :9090]
     Graf[Grafana :3001]
     Stress[stress-agent<br/>deterministic synthetic generator]
@@ -45,7 +47,8 @@ flowchart LR
     AI --> Result -->|validate and apply| Workers
     AI -->|malformed request| Failure
     Workers -->|failed AI result| Failure
-    Mongo --> Trainer --> Model --> API --> UI
+    Mongo --> Trainer --> Model --> API
+    UI <-->|ML_PREDICTION_API_URL · ML bearer token| API
     Workers -. :8003/:8004/:8005 .-> Prom
     Trainer -. :8001 .-> Prom
     Stress -. :8007 .-> Prom
@@ -107,9 +110,10 @@ and [evidence](PROJECT_STATUS.md#homedy-source-trial--2026-09-10).
 6. `modeling/api.py` loads the stable model on demand and exposes public
    registration/login plus authenticated model-info, single-prediction, and
    batch-prediction endpoints. The
-   React/Vite frontend calls the API with a bearer token. `predictor` on port
-   8002 is a separate legacy unauthenticated service and is not used by the
-   frontend.
+   separate HomeNest Streamlit UI calls this API server-to-server with the ML
+   account's bearer token; HomeNest identity and roles are not forwarded.
+   `predictor` on port 8002 is a separate legacy unauthenticated service and
+   is not used by the UI.
 7. `stress-agent` generates finite, seeded, tagged variations from built-in
    structural templates or a bounded Mongo raw-record snapshot. It publishes
    only to `real_estate_stress_raw`; those records go to
@@ -236,18 +240,17 @@ flowchart LR
 | `scraper` | `real_estate_scraper` | — | kafka-init complete | — | Website crawl and Kafka producer |
 | `trainer` | `real_estate_trainer` | 8001 | Mongo healthy | `./artifacts:/app/artifacts` | Periodic model training and metrics |
 | `api` | `real_estate_api` | 8000 | Mongo healthy | `./artifacts:/app/artifacts` | Authenticated FastAPI |
-| `frontend` | `real_estate_frontend` | host 3000 → Nginx 80 | API healthy | built static assets | React UI |
 | `predictor` | `real_estate_predictor` | host 8002 | — | `./artifacts:/app/artifacts` | Legacy unauthenticated prediction API; not used by the UI |
 | `prometheus` | `real_estate_prometheus` | 9090 | — | monitoring config/rules | Metrics scraping and alert rules |
 | `grafana` | `real_estate_grafana` | host 3001 → 3000 | Prometheus healthy | provisioning and dashboards | Dashboards |
 | `ai-agent` | Compose-generated name; scalable | internal 8006 only | kafka-init complete, Mongo healthy | external provider variables; no mounted key file | Consume requests, cache/validate extraction, publish results; idle by default |
 | `stress-agent` | `real_estate_stress_agent` | internal 8007 only | kafka-init complete, Mongo healthy | `./runtime/stress:/app/runtime/stress` | Finite synthetic generator, run manifests and metrics; idle by default |
 
-There are 19 Compose services including the one-shot initializer. Existing
+There are 18 Compose services including the one-shot initializer. Existing
 long-running services use `restart: always`; the two agents use
 `restart: unless-stopped`. Compose's default network
 provides service-name DNS. Healthchecks cover all brokers, MongoDB, Prometheus,
-Grafana, the three processor metrics endpoints, trainer, API, frontend and
+Grafana, the three processor metrics endpoints, trainer, API and
 predictor plus both agent health endpoints; ZooKeeper, scraper and
 mongo-express have no custom healthcheck. Agent ports are not published to the
 host. Their health endpoints report process liveness, not completed extraction.
@@ -268,7 +271,6 @@ flowchart TB
     Compose --> W3[processor-3]
     Compose --> TR[trainer]
     Compose --> API[api]
-    Compose --> FE[frontend]
     Compose --> LP[predictor]
     Compose --> PR[prometheus]
     Compose --> GR[grafana]
@@ -496,12 +498,12 @@ construction. The manual JSON loader itself returns JSON unchanged, but these
 shared model-level gates protect training and evaluation. Removing provenance
 from arbitrary third-party data cannot be detected with certainty.
 
-## 10. API and frontend request flow
+## 10. API and Streamlit request flow
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant F as React frontend :3000
+    participant F as HomeNest Streamlit UI
     participant A as FastAPI :8000
     participant Auth as File-backed AuthService
     participant Model as Joblib model
@@ -517,9 +519,9 @@ sequenceDiagram
 Main API endpoints are `GET /health`, `POST /auth/register`, `POST /auth/login`,
 `GET /auth/me`, `GET /auth/roles`, admin `GET/PATCH /auth/users...`, manager/admin
 `GET /model/info`, user+ `POST /predict`, and manager/admin `POST /predict/batch`.
-The frontend is a single React/Vite app served by Nginx; Axios stores the token
-in `localStorage`. The API currently does not query MongoDB; its Compose Mongo
-dependency is a conservative startup ordering constraint.
+Streamlit calls the ML API server-to-server and holds its short-lived ML token
+in the user session. The API currently does not query MongoDB; its Compose
+Mongo dependency is a conservative startup ordering constraint.
 
 ## 11. Monitoring flow
 
@@ -573,11 +575,10 @@ flowchart LR
     M --> A & STest
     M --> TR[trainer]
     M --> API[FastAPI]
-    API --> FE[frontend]
     PR[Prometheus healthy] --> GR[Grafana]
 ```
 
-`docker compose up -d` starts ZooKeeper and all brokers, waits for their
+`docker compose -f docker-compose.yml up -d` starts ZooKeeper and all brokers, waits for their
 healthchecks, runs the one-shot topic/replica initializer, then starts scraper
 and all processor workers and agents. Ordinary `up -d` does not guarantee that
 an already-completed initializer is recreated: inspect topics and explicitly
@@ -593,7 +594,7 @@ ZooKeeper data have no explicit persistent volumes in this Compose file.
 | `guland.vn` | Offline adapter only | Live disabled pending permission and schema review |
 | Kafka/ZooKeeper images | Compose | Listing messages, group offsets |
 | MongoDB image | Processor/trainer (and development UI) | Documents, baselines, checkpoints, candidate queries |
-| npm/Python registries | Builds only | Packages; no runtime business data |
+| Python package registry | Builds only | Packages; no runtime business data |
 | Configured external HTTPS LLM endpoint | `ai-agent` only when enabled | Allowlisted listing text/facts out; JSON extraction in; API key sent only as authorization header |
 
 The default runtime does not call an LLM, hosted embedding API, cloud object
@@ -627,7 +628,7 @@ operators must divide their API quota before scaling AI replicas.
    `training_features` is the effective training source.
 3. Kafka retention remains the broker default; no application TTL/retention
    policy is configured. Mongo collections likewise have no TTL job.
-4. `predictor:8002` is unauthenticated and not wired to the frontend. Compose
+4. `predictor:8002` is unauthenticated and not used by the UI. Compose
    publishes it on the host without a loopback-only binding; restrict access to
    a trusted development network. Removal requires a separately approved change.
 5. Raw storage is a latest-by-URL upsert, not an immutable event history.
@@ -653,7 +654,7 @@ operators must divide their API quota before scaling AI replicas.
 
 | Classification | Current evidence |
 | --- | --- |
-| KEEP | Compose services, all imported Python modules, scraper/processor/trainer/API/frontend sources, Kafka init script, tests, monitoring configuration, mounted model/auth artifacts |
+| KEEP | Compose services, all imported Python modules, scraper/processor/trainer/API sources, Kafka init script, tests, monitoring configuration, mounted model/auth artifacts |
 | POSSIBLY UNUSED | Generic `modeling/Dockerfile`, manual export/quality CLIs, legacy `.vscode` tasks, legacy predictor (separate legacy entrypoint) |
-| GENERATED/CACHE | Python `__pycache__`, `.pytest_cache`, `frontend/node_modules`, `frontend/dist`, runtime text cache and scraper state; ignored/recreatable |
-| DEFINITELY UNUSED / REMOVED | None in this redesign; no source or model artifact was deleted without a reference/runtime proof |
+| GENERATED/CACHE | Python `__pycache__`, `.pytest_cache`, runtime text cache and scraper state; ignored/recreatable |
+| DEFINITELY UNUSED / REMOVED | React/Vite frontend and its build/service wiring; ML API, model and pipeline remain |

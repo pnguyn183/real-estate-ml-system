@@ -9,6 +9,8 @@ import joblib
 import pytest
 from fastapi.testclient import TestClient
 
+os.environ.setdefault("AUTH_SECRET_KEY", "isolated-test-signing-secret-not-for-deployments")
+
 from modeling import api
 from modeling.auth import AuthService, FileUserStore
 from modeling.price_model import RealEstatePriceModel, publish_model
@@ -37,7 +39,7 @@ def api_client(tmp_path, monkeypatch, fitted_artifact):
     path = tmp_path / "price_model.joblib"
     publish_model(fitted_artifact, path)
     service = AuthService(FileUserStore(tmp_path / "users.json"), "isolated-test-secret-at-least-32-characters", 5)
-    admin = service.register("admin@example.invalid", "StrongPass1")
+    admin = service.create_initial_admin("admin@example.invalid", "StrongPass1")
     user = service.register("user@example.invalid", "StrongPass1")
     monkeypatch.setattr(api, "MODEL_PATH", path)
     monkeypatch.setattr(api, "_model", None)
@@ -63,6 +65,20 @@ def test_real_model_http_predictions_and_roles(api_client):
     assert metadata["training_sample_count"] == 250
     assert metadata["version"]
     assert api_client.post("/predict/batch", json={"properties": [PROPERTY]}, headers=api_client.user_headers).status_code == 403
+
+
+def test_public_registration_creates_a_regular_user(api_client, tmp_path, monkeypatch):
+    service = AuthService(FileUserStore(tmp_path / "registration-users.json"),
+                          "isolated-test-secret-at-least-32-characters", 5)
+    monkeypatch.setattr(api, "_auth_service", service)
+    response = api_client.post("/auth/register", json={
+        "email": "new-user@example.invalid",
+        "password": "StrongPass1",
+        "full_name": "New User",
+    })
+    assert response.status_code == 201
+    assert response.json()["user"]["role"] == "user"
+    assert service.store.count_active_admins() == 0
 
 
 @pytest.mark.parametrize("include_confidence", [False, True])

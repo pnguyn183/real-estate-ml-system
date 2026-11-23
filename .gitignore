@@ -1,9 +1,11 @@
 # Local Python environments and generated caches
 .venv/
+.venv-ml/
 venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.tools/
 
 # Local browser profile (cookies, session data, and caches)
 .browser-review/
@@ -16,5 +18,21 @@ __pycache__/
 
 # Local credentials database and SQLite sidecar files
 accounts.sqlite3*
+feedback.sqlite3*
+publication_references.sqlite3*
+publication_submissions.sqlite3*
+micro_location.sqlite3*
+listing_integrity.sqlite3*
+customer_portal.sqlite3*
 
 .ui-review/
+.tools/
+
+# Shared-store lock files (created beside JSON on Linux).
+.*.json.lock
+
+# Generated pipeline state and model artifacts.
+runtime/
+artifacts/
+listing_review_decisions.json
+.listing_review_decisions.json.lock

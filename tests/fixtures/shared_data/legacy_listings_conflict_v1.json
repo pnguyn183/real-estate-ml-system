@@ -1,0 +1,19 @@
+[
+  {
+    "fixture_only": true,
+    "id": 101,
+    "user_id": "fixture-user-1",
+    "property_uid": "fixture-property-1",
+    "property_type": "house",
+    "transaction_type": "sale",
+    "publication_status": "published",
+    "price": 3500000000,
+    "area": 80,
+    "is_synthetic": true,
+    "synthetic": true,
+    "is_demo": true,
+    "province": "Test Province",
+    "ward": "Test Ward",
+    "address": "Synthetic fixture address 101"
+  }
+]

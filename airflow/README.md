@@ -35,10 +35,10 @@ available. Starting the profile does not start a crawl: the DAG is paused on
 first creation.
 
 ```bash
-docker compose --profile orchestration build airflow
-docker compose --profile orchestration up -d airflow
-docker compose logs airflow
-docker compose exec airflow airflow dags list-import-errors
+docker compose -f docker-compose.yml --profile orchestration build airflow
+docker compose -f docker-compose.yml --profile orchestration up -d airflow
+docker compose -f docker-compose.yml logs airflow
+docker compose -f docker-compose.yml exec airflow airflow dags list-import-errors
 ```
 
 Open `http://localhost:8080`. Airflow prints the generated local admin
@@ -52,8 +52,8 @@ scraper and trainer so two schedulers do not crawl or overwrite model artifacts
 concurrently:
 
 ```bash
-docker compose stop scraper trainer
-docker compose exec airflow airflow dags unpause real_estate_pipeline
+docker compose -f docker-compose.yml stop scraper trainer
+docker compose -f docker-compose.yml exec airflow airflow dags unpause real_estate_pipeline
 ```
 
 Do not unpause while the source is still blocked. Inspect DAG/task logs and
@@ -62,9 +62,9 @@ the training task `SKIPPED`, not a successful model-training claim; a database
 connection failure fails the task. To switch back:
 
 ```bash
-docker compose exec airflow airflow dags pause real_estate_pipeline
+docker compose -f docker-compose.yml exec airflow airflow dags pause real_estate_pipeline
 # Wait for any active DAG run to finish before restarting the other schedulers.
-docker compose start scraper trainer
+docker compose -f docker-compose.yml start scraper trainer
 ```
 
 Tasks use the separate application interpreter `/opt/project-venv/bin/python`

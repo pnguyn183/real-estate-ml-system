@@ -1,14 +1,16 @@
 """Admin dashboard interaction regressions backed by isolated storage and API."""
 
 import copy
+from datetime import date
 from io import BytesIO
 import unittest
 from unittest.mock import patch
 
 import pandas as pd
 
-import storage
-import test_app as app_suite
+from homenest.data import storage
+from homenest.admin.admin_dashboard import filter_inventory, listing_sort_options, sort_listings
+from tests import test_app as app_suite
 
 
 class AdminDashboardTests(unittest.TestCase):
@@ -32,11 +34,43 @@ class AdminDashboardTests(unittest.TestCase):
         storage.save_properties(records)
         self.app.session_state.properties = copy.deepcopy(records)
 
+    def test_listing_lifecycle_sorting_filters_missing_dates_and_stable_ties(self):
+        records = [
+            {'id': 2, 'title': 'Second', 'user_id': 'alice', 'publication_status': 'pending_price_review',
+             'created_at': '2026-11-01T10:00:00+07:00',
+             'publication_review_job': {'queued_at': '2026-11-01T09:00:00Z'}},
+            {'id': 1, 'title': 'First', 'user_id': 'alice', 'publication_status': 'pending_price_review',
+             'created_at': '2026-11-01T10:00:00+07:00',
+             'submitted_at': '2026-11-01T09:00:00Z'},
+            {'id': 3, 'title': 'Newest', 'user_id': 'bob', 'publication_status': 'published',
+             'created_at': '2026-11-03T10:00:00+07:00',
+             'publication_history': [{'decision': 'approve', 'reviewed_at': '2026-11-02T09:00:00Z'}]},
+            {'id': 4, 'title': 'Undated', 'user_id': 'alice', 'publication_status': 'pending_price_review'},
+        ]
+        self.assertEqual([row['id'] for row in sort_listings(records, 'Cũ nhất')], [1, 2, 3, 4])
+        self.assertEqual([row['id'] for row in sort_listings(records, 'Đã gửi duyệt lâu nhất')],
+                         [1, 2, 3, 4])
+        self.assertEqual([row['id'] for row in sort_listings(records, 'Mới công khai nhất')],
+                         [3, 1, 2, 4])
+        self.assertNotIn('Mới công khai nhất', listing_sort_options(records[:2]))
+        filtered = filter_inventory(records, publication_state='Chờ duyệt', owner='alice',
+                                    date_event='submitted', date_range=(date(2026, 11, 1),))
+        self.assertEqual([row['id'] for row in filtered], [2, 1])
+
     def listing_ids(self):
         frames = [element.value for element in self.app.dataframe
                   if "ID" in element.value.columns]
         self.assertEqual(len(frames), 1)
         return frames[0]["ID"].tolist()
+
+    def support_subjects(self):
+        return [heading.value for heading in self.app.subheader
+                if heading.value.startswith("Yêu cầu số") or heading.value == "Xác minh riêng"]
+
+    def visible_text(self):
+        elements = (list(self.app.text) + list(self.app.markdown) + list(self.app.caption)
+                    + list(self.app.subheader))
+        return "\n".join(str(element.value) for element in elements)
 
     def test_listing_filters_combine_search_sort_reset_and_keep_results_on_return(self):
         self.login()
@@ -65,6 +99,29 @@ class AdminDashboardTests(unittest.TestCase):
         expected = [record["id"] for record in sorted(self.fixture.records, key=lambda record: record["price"])]
         self.assertEqual(self.listing_ids(), expected)
 
+    def test_listing_timestamp_sort_is_applied_before_pagination(self):
+        records = []
+        for index in range(25):
+            record = copy.deepcopy(self.fixture.records[0])
+            record.update(
+                id=100 + index,
+                title=f"Lifecycle listing {index:02d}",
+                created_at=f"2026-11-{index + 1:02d}T12:00:00+00:00",
+                submitted_at=f"2026-11-{index + 1:02d}T13:00:00+00:00",
+            )
+            records.append(record)
+        self.install_records(records)
+        self.login()
+        self.navigate("listings")
+        self.app.selectbox(key="admin_listing_sort").select("Cũ nhất").run()
+        self.assert_clean()
+        self.assertEqual(self.listing_ids(), list(range(100, 120)))
+        self.app.selectbox(key="admin_listing_page").select(2).run()
+        self.assert_clean()
+        self.assertEqual(self.listing_ids(), list(range(120, 125)))
+        columns = self.app.dataframe[0].value.columns
+        self.assertTrue({"Ngày tạo", "Ngày gửi duyệt", "Ngày công khai", "Cập nhật lần cuối"} <= set(columns))
+
     def test_report_export_matches_rent_filter_and_never_adds_rent_to_sale_total(self):
         records = copy.deepcopy(self.fixture.records)
         records[-1]["title"] = "=SUM(1,2)"
@@ -80,8 +137,8 @@ class AdminDashboardTests(unittest.TestCase):
         self.assertEqual(metrics["Trung vị đơn giá bán / m²"], "—")
         self.assertEqual(self.listing_ids(), [5])
 
-        from csv_export import spreadsheet_safe_csv
-        with patch("admin_dashboard.spreadsheet_safe_csv", wraps=spreadsheet_safe_csv) as export:
+        from homenest.common.csv_export import spreadsheet_safe_csv
+        with patch("homenest.admin.admin_dashboard.spreadsheet_safe_csv", wraps=spreadsheet_safe_csv) as export:
             self.app.run()
         self.assert_clean()
         frame = export.call_args.args[0]
@@ -110,21 +167,23 @@ class AdminDashboardTests(unittest.TestCase):
         self.login()
         self.navigate("messages")
         self.assert_clean()
-        subjects = [heading.value for heading in self.app.subheader]
+        subjects = self.support_subjects()
         self.assertEqual(len(subjects), 20)
         self.assertEqual(subjects[0], "Xác minh riêng")
-        self.assertNotIn("PRIVATE BOB SENTINEL", subjects)
+        self.assertNotIn("PRIVATE BOB SENTINEL", self.visible_text())
+        self.assertNotIn("Private content must never enter the Admin inbox.", self.visible_text())
         self.app.selectbox(key="admin_support_page").select(2).run()
-        self.assertEqual(len(self.app.subheader), 6)
+        self.assertEqual(len(self.support_subjects()), 6)
         self.app.selectbox(key="admin_support_channel").select("Gửi riêng cho bạn").run()
         self.assert_clean()
         self.assertEqual(self.app.selectbox(key="admin_support_page").value, 1)
-        self.assertEqual([heading.value for heading in self.app.subheader], ["Xác minh riêng"])
+        self.assertEqual(self.support_subjects(), ["Xác minh riêng"])
         self.app.text_input(key="admin_support_search").set_value("xac minh").run()
-        self.assertEqual([heading.value for heading in self.app.subheader], ["Xác minh riêng"])
+        self.assertEqual(self.support_subjects(), ["Xác minh riêng"])
         self.app.text_input(key="admin_support_search").set_value("PRIVATE BOB SENTINEL").run()
         self.assert_clean()
-        self.assertEqual(list(self.app.subheader), [])
+        self.assertEqual(self.support_subjects(), [])
+        self.assertNotIn("Private content must never enter the Admin inbox.", self.visible_text())
         self.assertFalse(any(widget.key == "admin_support_page" for widget in self.app.selectbox))
 
     def test_report_export_includes_matching_rows_from_pages_not_displayed(self):
@@ -139,8 +198,8 @@ class AdminDashboardTests(unittest.TestCase):
         self.app.selectbox(key="admin_report_status").select("Cho thuê").run()
         self.assert_clean()
         self.assertEqual(len(self.listing_ids()), 20)
-        from csv_export import spreadsheet_safe_csv
-        with patch("admin_dashboard.spreadsheet_safe_csv", wraps=spreadsheet_safe_csv) as export:
+        from homenest.common.csv_export import spreadsheet_safe_csv
+        with patch("homenest.admin.admin_dashboard.spreadsheet_safe_csv", wraps=spreadsheet_safe_csv) as export:
             self.app.run()
         frame = export.call_args.args[0]
         self.assertEqual(set(frame["id"]), {5} | set(range(100, 125)))
@@ -148,9 +207,10 @@ class AdminDashboardTests(unittest.TestCase):
         self.assert_clean()
         self.assertEqual(len(self.listing_ids()), 6)
 
-    def test_quality_shortcut_and_refresh_reconcile_filters_with_saved_inventory(self):
+    def test_quality_filter_and_refresh_reconcile_with_saved_inventory(self):
         self.login()
-        self.app.button(key="admin_review_missing_owner").click().run()
+        self.navigate("listings")
+        self.app.selectbox(key="admin_listing_quality").select("Chưa rõ người đăng").run()
         self.assert_clean()
         self.assertEqual(self.app.session_state.view, "listings")
         self.assertEqual(self.app.selectbox(key="admin_listing_quality").value, "Chưa rõ người đăng")
@@ -164,12 +224,27 @@ class AdminDashboardTests(unittest.TestCase):
         self.assertEqual(self.app.selectbox(key="admin_listing_location").value, "Tất cả")
         self.assertEqual(set(self.listing_ids()), {record["id"] for record in remaining})
 
+    def test_admin_overview_keeps_core_counts_and_direct_review_actions(self):
+        with patch("homenest.admin.admin_dashboard.moderation_workload", return_value={
+            "summary": {"groups_pending": 2}, "items": [],
+        }), patch("homenest.admin.admin_dashboard.admin_list_users", return_value={"users": [{}, {}]}):
+            self.login()
+            self.assert_clean()
+            metrics = {metric.label: metric.value for metric in self.app.metric}
+            self.assertEqual(metrics["Tin đăng"], "5")
+            self.assertEqual(metrics["Tài khoản User"], "2")
+            self.assertEqual(metrics["Yêu cầu hỗ trợ"], "0")
+            self.assertTrue({"admin_review_agent_open", "admin_publication_open"} <=
+                            {button.key for button in self.app.button})
+            self.assertFalse(any(widget.key == "admin_overview_period" for widget in self.app.selectbox))
+            self.assertFalse(any(frame.key == "admin_recent_table" for frame in self.app.dataframe))
+
     def test_admin_can_publish_edit_and_delete_a_listing_from_dashboard_routes(self):
         self.login()
         self.navigate("editor")
         prefix = self.fixture.prefix()
         self.app.text_input(key=f"{prefix}_title").set_value("Tin mới từ dashboard Admin")
-        self.app.text_input(key=f"{prefix}_location").set_value("Quận 7, TP.HCM")
+        self.fixture.fill_editor_address()
         self.app.text_input(key=f"{prefix}_contact").set_value("0901234567")
         self.app.number_input(key=f"{prefix}_price").set_value(3_200_000_000)
         self.app.number_input(key=f"{prefix}_area").set_value(85)

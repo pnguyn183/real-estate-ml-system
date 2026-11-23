@@ -22,11 +22,14 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 try:
-    from modeling.price_model import RealEstatePriceModel, evaluate_feature_variants
+    from modeling.price_model import (RealEstatePriceModel, evaluate_feature_variants,
+                                      evaluate_micro_location_variants)
 except ImportError:
-    from price_model import RealEstatePriceModel, evaluate_feature_variants
+    from price_model import (RealEstatePriceModel, evaluate_feature_variants,
+                             evaluate_micro_location_variants)
 from utils.metrics import start_prometheus_server, update_metrics_from_result, model_train_duration
 from processing.price_anomaly import add_anomaly_training_filter
+from processing.listing_integrity_guard import bounded_training_records
 from agents.safety import real_data_query
 
 
@@ -39,7 +42,7 @@ def load_records_from_mongo(mongo_uri: str, mongo_db: str, collection_name: str)
     try:
         collection = client[mongo_db][collection_name]
         query = real_data_query(add_anomaly_training_filter({"price_vnd": {"$gt": 0}}))
-        return list(collection.find(query, {"_id": 0}))
+        return bounded_training_records(collection.find(query, {"_id": 0}))
     finally:
         client.close()
 
@@ -62,11 +65,14 @@ def main() -> None:
         help="Run held-out baseline/geographic/text ablations and write real metrics before training.",
     )
     parser.add_argument("--variant-metrics-path", default="artifacts/feature_variant_metrics.json")
+    parser.add_argument(
+        "--evaluate-micro-location",
+        action="store_true",
+        help="Evaluate verified micro-features on a property/spatial holdout without training or publishing a model.",
+    )
+    parser.add_argument("--micro-location-metrics-path",
+                        default="artifacts/micro_location_feature_metrics.json")
     args = parser.parse_args()
-
-    # Start Prometheus metrics server
-    prometheus_port = int(os.environ.get("PROMETHEUS_METRICS_PORT", 8001))
-    start_prometheus_server(prometheus_port)
 
     if args.input_json:
         records = load_records_from_json(args.input_json)
@@ -75,12 +81,27 @@ def main() -> None:
         records = load_records_from_mongo(args.mongo_uri, args.mongo_db, args.collection)
         logger.info("Loaded %s records from MongoDB %s.%s", len(records), args.mongo_db, args.collection)
 
+    if args.evaluate_micro_location:
+        result = evaluate_micro_location_variants(records)
+        metrics_path = Path(args.micro_location_metrics_path)
+        metrics_path.parent.mkdir(parents=True, exist_ok=True)
+        metrics_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        logger.info("Micro-location evaluation written to %s: %s", metrics_path, result)
+        if result.get("status") == "insufficient_data":
+            raise SystemExit(2)
+        return
+
     if args.evaluate_variants:
         variant_metrics = evaluate_feature_variants(records)
         variant_path = Path(args.variant_metrics_path)
         variant_path.parent.mkdir(parents=True, exist_ok=True)
         variant_path.write_text(json.dumps(variant_metrics, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info("Feature-variant metrics written to %s: %s", variant_path, variant_metrics)
+
+    # Evaluation-only micro-location runs never open a service port or publish
+    # a model. The existing trainer's metrics server starts only for training.
+    prometheus_port = int(os.environ.get("PROMETHEUS_METRICS_PORT", 8001))
+    start_prometheus_server(prometheus_port)
 
     start_time = time.time()
     trainer = RealEstatePriceModel()

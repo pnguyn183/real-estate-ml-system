@@ -11,17 +11,24 @@ from fastapi.testclient import TestClient
 import requests
 
 import api
-import api_client
-import auth_store
-from auth_store import AccountStore
-from internal_auth import _token_payload
-import storage
+from homenest.integrations import api_client
+from homenest.auth import auth_store
+from homenest.auth.auth_store import AccountStore
+from homenest.auth.internal_auth import _token_payload
+from homenest.data import storage
+from homenest.auth import registration_mail
 
 
 class InternalAccountTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="homenest-auth-test-")
         self.addCleanup(self.directory.cleanup)
+        profile_store = patch.object(storage, 'USERS_FILE', Path(self.directory.name) / 'users.json')
+        profile_store.start()
+        self.addCleanup(profile_store.stop)
+        storage.save_users({})
+        self.signup_profile = {'phone': '0912345678', 'city': 'Hà Nội', 'purpose': 'research',
+                               'bio': 'Tìm hiểu thị trường bất động sản.'}
         self.store = AccountStore(Path(self.directory.name) / "accounts.sqlite3")
         self.store_patch = patch("api.AccountStore", return_value=self.store)
         self.store_patch.start()
@@ -31,16 +38,40 @@ class InternalAccountTests(unittest.TestCase):
         })
         self.secret_patch.start()
         self.addCleanup(self.secret_patch.stop)
+        self.deliveries = {}
+        for patcher in (
+            patch.object(registration_mail, 'registration_mail_configured', return_value=True),
+            patch.object(registration_mail, 'send_registration_code', side_effect=self.deliver_code),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.client = TestClient(api.app)
         self.addCleanup(self.client.close)
 
+    def deliver_code(self, email, code, **kwargs):
+        self.deliveries[email] = code
+        return True
+
+    def complete_signup(self, payload):
+        pending = self.client.post('/api/v1/auth/register', json=payload)
+        self.assertEqual(pending.status_code, 202, pending.text)
+        self.assertNotIn('access_token', pending.json())
+        self.assertIsNone(self.store.get_user(payload['email']))
+        return self.client.post('/api/v1/auth/register/verify', json={
+            'challenge_id': pending.json()['challenge_id'],
+            'code': self.deliveries[payload['email'].strip().casefold()],
+        })
+
     def test_register_hashes_password_and_assigns_user_role(self):
-        response = self.client.post("/api/v1/auth/register", json={
+        payload = {
+            **self.signup_profile,
             "email": "  Person@Example.test ",
             "full_name": "Example Person",
             "password": "Very-Long-Password-123",
-            "role": "Admin",
-        })
+        }
+        self.assertEqual(self.client.post('/api/v1/auth/register',
+                                         json={**payload, 'role': 'Admin'}).status_code, 422)
+        response = self.complete_signup(payload)
         self.assertEqual(response.status_code, 201)
         account = response.json()
         self.assertEqual(account["email"], "person@example.test")
@@ -79,11 +110,12 @@ class InternalAccountTests(unittest.TestCase):
 
     def test_registration_rejects_duplicate_email_and_weak_password(self):
         payload = {
+            **self.signup_profile,
             "email": "user@example.test",
             "full_name": "Example User",
             "password": "Long-Enough-Password-123",
         }
-        self.assertEqual(self.client.post("/api/v1/auth/register", json=payload).status_code, 201)
+        self.assertEqual(self.complete_signup(payload).status_code, 201)
         duplicate = self.client.post("/api/v1/auth/register", json={
             **payload, "email": "  USER@EXAMPLE.TEST ",
         })
@@ -104,6 +136,7 @@ class InternalAccountTests(unittest.TestCase):
             "Long-Enough-Password-123", "Admin",
         )
         response = self.client.post("/api/v1/auth/register", json={
+            **self.signup_profile,
             "email": "ADMIN@EXAMPLE.TEST",
             "full_name": "Duplicate User",
             "password": "Another-Password-123",
@@ -114,6 +147,7 @@ class InternalAccountTests(unittest.TestCase):
     def test_registration_does_not_create_account_without_signing_secret(self):
         with patch.dict(os.environ, {"AUTH_JWT_SECRET": ""}):
             response = self.client.post("/api/v1/auth/register", json={
+                **self.signup_profile,
                 "email": "not-created@example.test",
                 "full_name": "Not Created",
                 "password": "Long-Enough-Password-123",
@@ -123,11 +157,12 @@ class InternalAccountTests(unittest.TestCase):
 
     def test_login_is_generic_and_token_is_role_checked_by_api(self):
         payload = {
+            **self.signup_profile,
             "email": "user@example.test",
             "full_name": "Example User",
             "password": "Long-Enough-Password-123",
         }
-        self.client.post("/api/v1/auth/register", json=payload)
+        self.assertEqual(self.complete_signup(payload).status_code, 201)
         wrong = self.client.post("/api/v1/auth/login", json={
             "email": payload["email"], "password": "Wrong-Password-123",
         })
@@ -149,7 +184,8 @@ class InternalAccountTests(unittest.TestCase):
             }]}, headers=headers).status_code, 403)
 
     def test_disabled_account_invalidates_existing_token(self):
-        created = self.client.post("/api/v1/auth/register", json={
+        created = self.complete_signup({
+            **self.signup_profile,
             "email": "disabled@example.test",
             "full_name": "Disabled User",
             "password": "Long-Enough-Password-123",

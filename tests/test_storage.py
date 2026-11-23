@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import storage
+from homenest.data import storage
 
 
 class StorageTests(unittest.TestCase):
@@ -64,7 +64,7 @@ class StorageTests(unittest.TestCase):
             with self.subTest(store=save.__name__):
                 save(payload)
                 self.assertEqual(load(), payload)
-        self.assertEqual(sorted(path.name for path in self.root.iterdir()),
+        self.assertEqual(sorted(path.name for path in self.root.glob("*.json")),
                          ["forum.json", "messages.json", "properties.json", "users.json"])
 
     def test_failed_serialization_preserves_existing_file_and_cleans_tempfile(self):
@@ -75,7 +75,8 @@ class StorageTests(unittest.TestCase):
             storage.save_properties([{"not_serializable": object()}])
 
         self.assertEqual(storage.DATA_FILE.read_bytes(), original)
-        self.assertEqual(list(self.root.iterdir()), [storage.DATA_FILE])
+        self.assertEqual(list(self.root.glob("*.json")), [storage.DATA_FILE])
+        self.assertEqual(list(self.root.glob("*.tmp")), [])
 
     def test_failed_replace_preserves_existing_file_and_cleans_tempfile(self):
         original = b"[]\n"
@@ -86,20 +87,26 @@ class StorageTests(unittest.TestCase):
                 storage.save_properties([{"id": 1}])
 
         self.assertEqual(storage.DATA_FILE.read_bytes(), original)
-        self.assertEqual(list(self.root.iterdir()), [storage.DATA_FILE])
+        self.assertEqual(list(self.root.glob("*.json")), [storage.DATA_FILE])
+        self.assertEqual(list(self.root.glob("*.tmp")), [])
 
-    def test_missing_properties_file_still_initializes_samples(self):
+    def test_missing_properties_file_initializes_empty_production_catalog(self):
         loaded = storage.load_properties()
 
-        self.assertEqual(loaded, storage.default_properties())
+        self.assertEqual(loaded, [])
         self.assertEqual(json.loads(storage.DATA_FILE.read_text(encoding="utf-8")), loaded)
 
-    def test_missing_forum_file_initializes_pinned_home_nest_topics(self):
+    def test_missing_forum_file_initializes_empty_forum(self):
         loaded = storage.load_forum_posts()
 
-        self.assertEqual(loaded, storage.default_forum_posts())
+        self.assertEqual(loaded, [])
         self.assertEqual(json.loads(storage.FORUM_FILE.read_text(encoding="utf-8")), loaded)
-        self.assertTrue(all(post["pinned"] for post in loaded))
+
+    def test_new_install_has_no_sample_profiles_or_conversations(self):
+        self.assertEqual(storage.load_users(), {})
+        self.assertEqual(storage.load_messages(), [])
+        self.assertEqual(json.loads(storage.USERS_FILE.read_text(encoding='utf-8')), {})
+        self.assertEqual(json.loads(storage.MESSAGES_FILE.read_text(encoding='utf-8')), [])
 
     def test_invalid_existing_json_stores_are_preserved_and_reported(self):
         stores = (

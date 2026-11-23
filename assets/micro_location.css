@@ -1,0 +1,54 @@
+/* All layout refinements stay inside the dedicated micro-location workspace. */
+.st-key-hn-micro-location {
+  --micro-ink: var(--hn-ink, #38291f);
+  --micro-line: var(--hn-line, #e9ddd2);
+  --micro-muted: var(--hn-muted, #796b60);
+}
+.st-key-hn-micro-location h1 {
+  color: var(--micro-ink);
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+.st-key-hn-micro-location h3 { color: var(--micro-ink); }
+.st-key-hn-micro-location .st-key-micro_subject_card,
+.st-key-hn-micro-location .st-key-micro_result_card {
+  border-color: var(--micro-line);
+  border-radius: 14px;
+  background: var(--hn-card, #fffdf9);
+  padding: clamp(1rem, 2vw, 1.6rem);
+}
+.st-key-hn-micro-location [data-testid="stMetricValue"] > div {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  color: var(--micro-ink);
+}
+.st-key-hn-micro-location [class*="_metrics"] {
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+.st-key-hn-micro-location [class*="_metrics"] > div {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.st-key-hn-micro-location [data-testid="stTabs"] [data-baseweb="tab-list"] {
+  gap: .65rem;
+  margin-bottom: 1rem;
+}
+.st-key-hn-micro-location iframe { border-radius: 12px; }
+@media (max-width: 760px) {
+  .st-key-hn-micro-location [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap;
+    gap: .8rem;
+  }
+  .st-key-hn-micro-location [data-testid="stColumn"] {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+  .st-key-hn-micro-location [data-baseweb="tab"] {
+    white-space: normal;
+    height: auto;
+    padding-block: .7rem;
+  }
+}

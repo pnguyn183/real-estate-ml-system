@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import browser_auth
-from api_client import ValuationAPIError
+from homenest.auth import browser_auth
+from homenest.integrations.api_client import ValuationAPIError
 
 
 class BrowserAuthTests(unittest.TestCase):

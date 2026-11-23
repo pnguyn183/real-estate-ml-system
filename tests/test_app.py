@@ -13,7 +13,7 @@ from unittest.mock import patch
 import requests
 from streamlit.testing.v1 import AppTest
 
-import storage
+from homenest.data import storage
 
 
 APP_FILE = Path(__file__).resolve().parents[1] / "app.py"
@@ -24,7 +24,11 @@ class AppInteractionTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="homenest-app-test-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        data_directory = patch.dict(os.environ, {"HOMENEST_DATA_DIR": str(self.root)})
+        data_directory.start()
+        self.addCleanup(data_directory.stop)
         paths = {
+            "DATA_DIR": self.root,
             "DATA_FILE": self.root / "properties.json",
             "USERS_FILE": self.root / "users.json",
             "MESSAGES_FILE": self.root / "messages.json",
@@ -35,12 +39,27 @@ class AppInteractionTests(unittest.TestCase):
         isolation = patch.multiple(storage, **paths)
         isolation.start()
         self.addCleanup(isolation.stop)
+        # Integration cases drive the durable queue explicitly. Never leave a
+        # background worker following patched fixture paths between tests.
+        publication_worker = patch('homenest.listings.publication_service.ensure_publication_worker')
+        publication_worker.start()
+        self.addCleanup(publication_worker.stop)
+        integrity_worker = patch('homenest.listings.listing_integrity_service.ensure_integrity_worker')
+        integrity_worker.start()
+        self.addCleanup(integrity_worker.stop)
+        # AppTest does not execute the browser activity bridge. Its Runtime is
+        # recreated between cases, so unrelated page tests use an inactive tab;
+        # feedback tests and real-browser checks supply activity explicitly.
+        feedback_activity = patch('homenest.community.feedback_view._activity_state', return_value={
+            'visible': False, 'quiet': False, 'dialog_open': False})
+        feedback_activity.start()
+        self.addCleanup(feedback_activity.stop)
         # Exercise the real API routes in-process while isolating storage.
         from fastapi.testclient import TestClient
         import api
         from api import app as api_app
-        import auth_store
-        from auth_store import AccountStore
+        from homenest.auth import auth_store
+        from homenest.auth.auth_store import AccountStore
         client = TestClient(api_app)
         self.addCleanup(client.close)
         auth_secret = patch.dict(os.environ, {
@@ -52,6 +71,14 @@ class AppInteractionTests(unittest.TestCase):
         account_store = patch.object(api, 'AccountStore', return_value=self.auth_store)
         account_store.start()
         self.addCleanup(account_store.stop)
+        # Signup must exercise email verification without contacting SMTP.
+        from homenest.auth import registration_mail
+        registration_ready = patch.object(registration_mail, 'registration_mail_configured', return_value=True)
+        self.registration_ready = registration_ready.start()
+        self.addCleanup(registration_ready.stop)
+        registration_sender = patch.object(registration_mail, 'send_registration_code', return_value=True)
+        self.registration_sender = registration_sender.start()
+        self.addCleanup(registration_sender.stop)
         fast_passwords = patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000)
         fast_passwords.start()
         self.addCleanup(fast_passwords.stop)
@@ -63,7 +90,7 @@ class AppInteractionTests(unittest.TestCase):
         }
         for email, full_name, password, role in self.accounts.values():
             self.auth_store.create_account(email, full_name, password, role)
-        import api_client
+        from homenest.integrations import api_client
         def as_requests_response(response, method, url):
             result = requests.Response()
             result.status_code = response.status_code
@@ -93,6 +120,10 @@ class AppInteractionTests(unittest.TestCase):
         # Copy the built-in samples; keep a legacy record without display metadata,
         # an owned listing, a listing above the former 10-billion budget cap, and rent.
         self.records = copy.deepcopy(storage.default_properties()[:5])
+        # Public-catalog tests use distinct properties, rather than the built-in
+        # demonstrations that Customer Portal intentionally excludes.
+        for record in self.records:
+            record['title'] = 'Integration property · ' + record['title']
         for key in ("user_id", "rating", "reviews", "images"):
             self.records[0].pop(key, None)
         self.records[2]["user_id"] = "alice@example.test"
@@ -154,12 +185,32 @@ class AppInteractionTests(unittest.TestCase):
         self.assertEqual(self.app.session_state.role, role)
 
     def navigate(self, view):
+        if view == 'duplicates' and self.app.session_state.role == 'Admin':
+            view = 'integrity'
         self.app.button(key=f"nav_{view}").click().run()
         self.assert_no_exception()
         self.assertEqual(self.app.session_state.view, view)
+        if view == 'valuation':
+            # These legacy analytics/map cases explicitly open the retained tool.
+            # The User landing/default valuation flow is covered separately.
+            self.app.segmented_control(key='cp_valuation_tool').set_value('Phân tích hiện có').run()
+            self.assert_no_exception()
+
+    def scan_integrity(self, source='catalog'):
+        from homenest.listings import listing_integrity_service as service
+        service.request_integrity_scan(actor='admin@example.test', role='Admin', source=source)
+        service.process_integrity_jobs(limit=10)
 
     def prefix(self):
         return f"editor_{self.app.session_state.editor_revision}"
+
+    def fill_editor_address(self, *, province='01', ward='00004', street='Phan Đình Phùng', house_number='12'):
+        prefix = self.prefix()
+        self.app.selectbox(key=f'{prefix}_province').select(province).run()
+        self.app.selectbox(key=f'{prefix}_ward').select(ward).run()
+        self.app.text_input(key=f'{prefix}_street').set_value(street)
+        self.app.text_input(key=f'{prefix}_house_number').set_value(house_number)
+        self.assert_no_exception()
 
     def stored_records(self):
         return json.loads(storage.DATA_FILE.read_text(encoding="utf-8"))
@@ -255,42 +306,25 @@ class AppInteractionTests(unittest.TestCase):
                     contents = " ".join(element.value for element in self.app.markdown)
                     self.assertIn("Message for Alice", contents)
                     self.assertNotIn("Message for Bob", contents)
-        self.assertEqual(self.app.metric[0].label, "Tin đang bán")
-        self.assertEqual(self.app.metric[0].value, "4")
-        self.assertEqual(self.app.metric[1].label, "Tin cho thuê")
-        self.assertEqual(self.app.metric[1].value, "1")
-        self.assertEqual(self.app.metric[2].label, "Lựa chọn đang có")
-        self.assertEqual(self.app.metric[2].value, "5")
+        self.assertEqual(self.app.metric[0].label, "Tin đang chờ duyệt")
+        self.assertEqual(self.app.metric[0].value, "0")
+        self.assertEqual(self.app.metric[1].label, "Tin đã công khai")
+        self.assertEqual(self.app.metric[1].value, "2")
+        self.assertEqual(self.app.metric[3].label, "Kết quả định giá đã lưu")
+        self.assertEqual(self.app.metric[3].value, "0")
 
-    def test_user_login_starts_on_marketing_home_with_featured_properties(self):
+    def test_user_login_starts_on_customer_dashboard_with_owned_metrics(self):
         self.login()
         self.assertEqual(self.app.session_state.view, "overview")
-        copy = " ".join(element.value for element in self.app.markdown)
-        captions = " ".join(element.value for element in self.app.caption)
-        self.assertIn("HOMENEST · KHÔNG GIAN SỐNG CỦA BẠN", captions)
-        self.assertIn("Ảnh minh họa · Thông tin và giá tham khảo theo danh mục HomeNest",
-                      captions)
-        self.assertIn("Dự án & bất động sản tiêu biểu", copy)
-        self.assertIn("Tìm hiểu kỹ hơn trước khi lựa chọn", copy)
-        self.assertIn("Một nền tảng, nhiều cách tìm thấy tổ ấm", copy)
-        self.assertIn(
-            "không đại diện giá giao dịch hay định giá độc lập",
-            copy,
-        )
-
+        self.assertTrue(any('Chào Alice' in element.value for element in self.app.title))
+        self.assertTrue(any(element.value == 'Tin đăng của tôi' for element in self.app.subheader))
+        self.assertTrue(any('Bạn chưa lưu kết quả' in element.value for element in self.app.caption))
         button_keys = {button.key for button in self.app.button}
         self.assertTrue({
-            "home_explore", "home_price_guide", "home_all_properties",
-            "home_final_explore", "home_story_explore",
-            "home_story_valuation", "home_story_forum",
+            "home_explore", "home_price_guide", "cp_home_create",
+            "cp_home_mine", "cp_home_history", "cp_home_notifications",
         } <= button_keys)
-        featured_detail_buttons = [
-            button for button in self.app.button
-            if button.key and button.key.startswith("home_featured_detail_")
-        ]
-        self.assertEqual(len(featured_detail_buttons), 3)
-
-        self.app.button(key="home_all_properties").click().run()
+        self.app.button(key="home_explore").click().run()
         self.assert_no_exception()
         self.assertEqual(self.app.session_state.view, "explore")
         self.assertTrue(any(button.key == "search_fav_1" for button in self.app.button))
@@ -315,20 +349,22 @@ class AppInteractionTests(unittest.TestCase):
         self.login_as_role("Admin")
         keys = {button.key for button in self.app.button}
         self.assertTrue({
-            "nav_overview", "nav_listings", "nav_accounts", "nav_duplicates",
+            "nav_overview", "nav_listings", "nav_accounts", "nav_integrity",
             "nav_reports", "nav_settings", "nav_messages", "nav_editor",
             "primary_nav_admin_home", "primary_nav_admin_listings",
+            "primary_nav_admin_integrity", "primary_nav_admin_publication",
             "primary_nav_admin_accounts", "primary_nav_admin_reports",
             "primary_nav_admin_messages",
+            "nav_graph_analysis",
         } <= keys)
         self.assertFalse({
-            "nav_valuation", "nav_explore", "nav_mine", "nav_favorites", "nav_profile",
+            "nav_valuation", "nav_micro_valuation", "nav_explore", "nav_mine", "nav_favorites", "nav_profile",
             "primary_nav_home", "primary_nav_location", "primary_nav_plan",
             "primary_nav_amenities", "primary_nav_design", "primary_nav_forum",
             "primary_nav_contact", "overview_explore", "overview_valuation",
             "overview_find",
         } & keys)
-        for view in ("explore", "valuation", "market", "services", "design",
+        for view in ("explore", "valuation", "micro_valuation", "market", "services", "design",
                      "forum", "contact", "mine", "favorites", "profile"):
             with self.subTest(view=view):
                 self.app.session_state.view = view
@@ -502,7 +538,7 @@ class AppInteractionTests(unittest.TestCase):
         self.assertEqual(self.app.number_input(key=f"{prefix}_price").value, 0)
 
         self.app.text_input(key=f"{prefix}_title").set_value("New apartment")
-        self.app.text_input(key=f"{prefix}_location").set_value("Test district")
+        self.fill_editor_address()
         self.app.text_input(key=f"{prefix}_contact").set_value("0901234567")
         self.app.text_area(key=f"{prefix}_description").set_value("A bright apartment.")
         self.app.number_input(key=f"{prefix}_price").set_value(3_500_000_000)
@@ -525,6 +561,77 @@ class AppInteractionTests(unittest.TestCase):
         self.assert_no_exception()
         self.assertEqual(len(self.app.success), 0)
 
+    def test_corrupt_listing_upload_is_rejected_before_any_files_or_records_are_saved(self):
+        from io import BytesIO
+        from PIL import Image
+
+        self.login()
+        self.navigate("editor")
+        prefix = self.prefix()
+        self.app.text_input(key=f"{prefix}_title").set_value("Listing with a damaged photo")
+        self.fill_editor_address()
+        self.app.text_input(key=f"{prefix}_contact").set_value("0901234567")
+        self.app.text_area(key=f"{prefix}_description").set_value("The draft must remain available.")
+        self.app.number_input(key=f"{prefix}_price").set_value(1_000_000_000)
+        self.app.number_input(key=f"{prefix}_area").set_value(50.0)
+        valid_image = BytesIO()
+        Image.new("RGB", (10, 10)).save(valid_image, format="PNG")
+        uploads = [SimpleNamespace(name="valid.png", getvalue=valid_image.getvalue),
+                   SimpleNamespace(name="broken.jpg", getvalue=lambda: b"not-a-valid-image")]
+        with patch("streamlit.file_uploader", return_value=uploads):
+            self.app.button(key="submit_editor").click().run()
+        self.assert_no_exception()
+        self.assertEqual(self.stored_records(), self.records)
+        self.assertEqual(list(storage.IMAGES_DIR.iterdir()), [])
+        self.assertEqual(self.app.session_state.view, "editor")
+        self.assertEqual(self.app.text_input(key=f"{prefix}_title").value, "Listing with a damaged photo")
+        self.assertTrue(any("không hợp lệ" in error.value for error in self.app.error))
+
+    def test_corrupt_legacy_listing_photo_uses_fallback_in_cards_and_detail(self):
+        (storage.IMAGES_DIR / "broken.jpg").write_bytes(b"not-a-valid-image")
+        self.records[0]["images"] = ["broken.jpg"]
+        storage.save_properties(self.records)
+        self.app = AppTest.from_file(str(APP_FILE), default_timeout=20).run()
+        self.login()
+        self.navigate("explore")
+        self.assert_no_exception()
+        self.assertTrue(any("Ảnh tham khảo" in caption.value for caption in self.app.caption))
+        self.app.button(key="search_detail_1").click().run()
+        self.assert_no_exception()
+        self.assertEqual(self.app.session_state.selected_id, 1)
+        self.assertTrue(any("Chưa có ảnh thực tế khả dụng" in caption.value for caption in self.app.caption))
+        self.assertEqual(self.stored_records(), self.records)
+
+    def test_valid_listing_upload_is_saved_as_jpeg_without_camera_metadata(self):
+        from io import BytesIO
+        from PIL import Image
+
+        self.login()
+        self.navigate("editor")
+        prefix = self.prefix()
+        self.app.text_input(key=f"{prefix}_title").set_value("New listing with a photo")
+        self.fill_editor_address()
+        self.app.text_input(key=f"{prefix}_contact").set_value("0901234567")
+        self.app.text_area(key=f"{prefix}_description").set_value("Photo upload integration test.")
+        self.app.number_input(key=f"{prefix}_price").set_value(1_000_000_000)
+        self.app.number_input(key=f"{prefix}_area").set_value(50.0)
+        source = BytesIO()
+        metadata = Image.Exif()
+        metadata[270] = "Private camera data"
+        Image.new("RGB", (12, 8), "teal").save(source, format="PNG", exif=metadata.tobytes())
+        upload = SimpleNamespace(name="camera.png", getvalue=source.getvalue)
+        with patch("streamlit.file_uploader", return_value=[upload]):
+            self.app.button(key="submit_editor").click().run()
+        self.assert_no_exception()
+        saved = self.stored_records()[-1]
+        self.assertEqual(saved["title"], "New listing with a photo")
+        self.assertEqual(len(saved["images"]), 1)
+        photo = storage.IMAGES_DIR / saved["images"][0]
+        self.assertEqual(photo.suffix, ".jpg")
+        with Image.open(photo) as image:
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(dict(image.getexif()), {})
+
     def test_edit_restores_original_and_preserves_listing_metadata(self):
         self.login()
         self.navigate("mine")
@@ -539,6 +646,7 @@ class AppInteractionTests(unittest.TestCase):
         prefix = self.prefix()
         self.app.text_input(key=f"{prefix}_title").set_value("Updated land listing")
         self.app.number_input(key=f"{prefix}_price").set_value(2_100_000_000)
+        self.fill_editor_address()
         self.app.button(key="submit_editor").click().run()
         self.assert_no_exception()
         self.assertEqual(self.app.session_state.view, "detail")
@@ -552,6 +660,56 @@ class AppInteractionTests(unittest.TestCase):
         self.app.button(key="detail_edit").click().run()
         self.app.button(key="editor_back").click().run()
         self.assertEqual(self.app.session_state.view, "mine")
+
+    def test_catalog_reflects_other_sessions_without_requiring_logout(self):
+        self.login()
+        updated = self.stored_records()
+        updated[0]["title"] = "Listing updated in another session"
+        storage.save_properties(updated)
+        self.navigate("explore")
+        self.assert_no_exception()
+        self.assertIn("Listing updated in another session", [item.value for item in self.app.subheader])
+
+    def test_stale_editor_cannot_overwrite_a_concurrent_change(self):
+        self.login()
+        self.navigate("mine")
+        self.app.selectbox(key="manage_selected").set_value(3).run()
+        self.app.button(key="manage_edit").click().run()
+        prefix = self.prefix()
+        self.app.text_input(key=f"{prefix}_title").set_value("My stale form title")
+        self.fill_editor_address()
+        updated = self.stored_records()
+        record = next(item for item in updated if item["id"] == 3)
+        record.update(title="Saved by another session", price=2_900_000_000)
+        storage.save_properties(updated)
+
+        self.app.button(key="submit_editor").click().run()
+        self.assert_no_exception()
+        self.assertTrue(any("phiên khác" in error.value for error in self.app.error))
+        latest = next(item for item in self.stored_records() if item["id"] == 3)
+        self.assertEqual(latest["title"], "Saved by another session")
+        self.assertEqual(latest["price"], 2_900_000_000)
+
+        self.app.button(key="reset_editor").click().run()
+        self.assertEqual(self.app.text_input(key=f"{self.prefix()}_title").value,
+                         "Saved by another session")
+        self.app.text_input(key=f"{self.prefix()}_title").set_value("Edit based on current data")
+        self.fill_editor_address()
+        self.app.button(key="submit_editor").click().run()
+        self.assert_no_exception()
+        latest = next(item for item in self.stored_records() if item["id"] == 3)
+        self.assertEqual(latest["title"], "Edit based on current data")
+        self.assertEqual(latest["price"], 2_900_000_000)
+
+    def test_favorites_toggle_merges_with_other_sessions_saved_choices(self):
+        self.login()
+        self.navigate("explore")
+        users = storage.load_users()
+        users["alice@example.test"]["favorites"] = [2]
+        storage.save_users(users)
+        self.app.button(key="search_fav_1").click().run()
+        self.assert_no_exception()
+        self.assertEqual(set(storage.load_users()["alice@example.test"]["favorites"]), {1, 2})
 
     def test_delete_can_be_cancelled_then_confirmed(self):
         self.login()
@@ -598,6 +756,7 @@ class AppInteractionTests(unittest.TestCase):
         self.navigate("explore")
         self.assertEqual(self.app.number_input(key="search_budget").value, 0)
         self.assertTrue(any(button.key == "search_detail_4" for button in self.app.button))
+        self.app.selectbox(key='cp_search_transaction').select('sale').run()
         self.app.number_input(key="search_budget").set_value(10_000_000_000).run()
         self.assertFalse(any(button.key == "search_detail_4" for button in self.app.button))
         self.app.number_input(key="search_budget").set_value(13_000_000_000).run()
@@ -680,9 +839,10 @@ class AppInteractionTests(unittest.TestCase):
 
     def test_manager_can_view_method_and_use_batch_feature(self):
         self.login_as_role('Manager')
-        self.assertEqual(self.app.metric[0].value, "4")
-        self.assertEqual(self.app.metric[1].value, "1")
-        self.assertEqual(self.app.metric[2].value, "5")
+        self.assertEqual(self.app.metric[0].label, "Tin đang chờ duyệt")
+        self.assertEqual(self.app.metric[0].value, "0")
+        self.assertEqual(self.app.metric[1].value, "0")
+        self.assertEqual(self.app.metric[2].value, "0")
         self.navigate('valuation')
         self.assertTrue(any(button.key == 'batch_submit' for button in self.app.button))
         self.app.button(key='model_info_load').click().run()
@@ -696,13 +856,15 @@ class AppInteractionTests(unittest.TestCase):
             button.key for button in self.app.sidebar.button if button.key
         }
         self.assertTrue({
-            "nav_overview", "nav_valuation", "nav_explore", "nav_mine",
+            "nav_overview", "nav_valuation", "nav_micro_valuation", "nav_explore", "nav_mine",
             "nav_favorites", "nav_messages", "nav_profile", "nav_editor", "logout",
         } <= sidebar_keys)
         sidebar_copy = " ".join(element.value for element in self.app.sidebar.caption)
-        self.assertIn("PHÂN TÍCH", sidebar_copy)
-        self.assertIn("DANH MỤC", sidebar_copy)
-        self.assertIn("TÀI KHOẢN", sidebar_copy)
+        self.assertIn("BẮT ĐẦU", sidebar_copy)
+        sidebar_groups = {element.label for element in self.app.sidebar.expander}
+        self.assertTrue({
+            "TÌM & LỰA CHỌN", "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM",
+        } <= sidebar_groups)
 
         nav_buttons = {
             button.key: button
@@ -710,7 +872,8 @@ class AppInteractionTests(unittest.TestCase):
             if button.key and button.key.startswith("primary_nav_")
         }
         self.assertTrue({
-            "primary_nav_home", "primary_nav_location", "primary_nav_plan",
+            "primary_nav_home", "primary_nav_location", "primary_nav_valuation",
+            "primary_nav_mine", "primary_nav_comparison", "primary_nav_plan",
             "primary_nav_amenities", "primary_nav_design", "primary_nav_forum",
             "primary_nav_contact",
         } <= nav_buttons.keys())
@@ -730,6 +893,8 @@ class AppInteractionTests(unittest.TestCase):
                 self.app.button(key=f"primary_nav_{key}").click().run()
                 self.assert_no_exception()
                 self.assertEqual(self.app.session_state.view, view)
+
+        self.navigate("micro_valuation")
 
         self.app.button(key="primary_nav_design").click().run()
         self.app.button(key="design_category_0").click().run()
@@ -787,7 +952,7 @@ class AppInteractionTests(unittest.TestCase):
         self.login()
         custom_records = copy.deepcopy(self.records)
         custom_records[0]["type"] = "Nhà vườn"
-        self.app.session_state.properties = custom_records
+        storage.save_properties(custom_records)
         self.app.button(key="primary_nav_design").click().run()
         self.assert_no_exception()
         kinds = ["Biệt thự", "Căn hộ", "Khác", "Nhà phố", "Nhà vườn", "Đất nền"]
@@ -821,7 +986,7 @@ class AppInteractionTests(unittest.TestCase):
 
         self.app.button(key="primary_nav_design").click().run()
         self.app.pills(key="design_kind").select("Tất cả").run()
-        self.app.session_state.properties = []
+        storage.save_properties([])
         self.app.run()
         self.assert_no_exception()
         fixed_kinds = ["Biệt thự", "Căn hộ", "Khác", "Nhà phố", "Đất nền"]
@@ -835,7 +1000,7 @@ class AppInteractionTests(unittest.TestCase):
         self.assertEqual(self.app.session_state.view, "explore")
         self.assertFalse(any(button.key and button.key.startswith("search_detail_")
                              for button in self.app.button))
-        self.assertEqual(self.stored_records(), self.records)
+        self.assertEqual(self.stored_records(), [])
 
     def test_design_hero_and_support_actions_open_their_destinations(self):
         self.login()
@@ -867,6 +1032,8 @@ class AppInteractionTests(unittest.TestCase):
         tools = {
             "services_explore": "explore",
             "services_valuation": "valuation",
+            "services_micro_valuation": "micro_valuation",
+            "services_recommendations": "recommendations",
             "services_create": "editor",
             "services_favorites": "favorites",
             "services_market": "market",
@@ -879,7 +1046,8 @@ class AppInteractionTests(unittest.TestCase):
         self.assert_no_exception()
         self.assertEqual(
             tools.keys() & {button.key for button in self.app.button},
-            {"services_explore", "services_valuation", "services_favorites", "services_market"},
+            {"services_explore", "services_valuation", "services_micro_valuation",
+             "services_recommendations", "services_favorites", "services_market"},
         )
         self.app.segmented_control(key="services_goal").set_value("Đăng & quản lý").run()
         self.assert_no_exception()
@@ -923,7 +1091,8 @@ class AppInteractionTests(unittest.TestCase):
         self.login()
         self.app.button(key="primary_nav_amenities").click().run()
         tool_keys = {"services_explore", "services_valuation", "services_create",
-                     "services_mine", "services_favorites", "services_market"}
+                     "services_mine", "services_favorites", "services_market",
+                     "services_micro_valuation", "services_recommendations"}
 
         def assert_tools(expected):
             self.assert_no_exception()
@@ -933,12 +1102,12 @@ class AppInteractionTests(unittest.TestCase):
                            if 'class="hn-tools-results"' in item.proto.body)
             visible_text = re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", counter)).strip()
             self.assertEqual(visible_text,
-                             f"Đang hiển thị {len(expected)} / 6 tiện ích")
+                             f"Đang hiển thị {len(expected)} / 8 tiện ích")
 
         assert_tools(tool_keys)
         # Unaccented, uppercase input and extra whitespace should find the same tool.
         self.app.text_input(key="services_search").set_value("  DINH   GIA  ").run()
-        assert_tools({"services_valuation"})
+        assert_tools({"services_valuation", "services_micro_valuation"})
         self.app.segmented_control(key="services_goal").set_value("Đăng & quản lý").run()
         assert_tools(set())
         self.assertTrue(any(item.value == "Chưa tìm thấy tiện ích phù hợp"
@@ -1039,6 +1208,17 @@ class AppInteractionTests(unittest.TestCase):
                             for element in self.app.success))
         self.assertEqual(len(storage.load_messages()), len(saved_messages) + 1)
 
+    def test_corrupt_forum_upload_preview_shows_feedback_without_crashing(self):
+        self.login()
+        original = storage.load_forum_posts()
+        upload = SimpleNamespace(name="broken.jpg", getvalue=lambda: b"not-a-valid-image")
+        with patch("streamlit.file_uploader", return_value=[upload]):
+            self.app.button(key="primary_nav_forum").click().run()
+        self.assert_no_exception()
+        self.assertTrue(any("không hợp lệ" in warning.value for warning in self.app.warning))
+        self.assertEqual(storage.load_forum_posts(), original)
+        self.assertEqual(list(storage.IMAGES_DIR.iterdir()), [])
+
     def test_forum_supports_publishing_replies_likes_and_search(self):
         self.login()
         self.app.button(key="primary_nav_forum").click().run()
@@ -1085,6 +1265,7 @@ class AppInteractionTests(unittest.TestCase):
         ))
 
     def test_forum_category_tags_and_featured_navigation(self):
+        storage.save_forum_posts(storage.default_forum_posts())
         self.login()
         self.app.button(key="primary_nav_forum").click().run()
         self.assert_no_exception()
@@ -1166,9 +1347,24 @@ class AppInteractionTests(unittest.TestCase):
         self.assertIn('register_full_name', [widget.key for widget in self.app.text_input])
         self.app.text_input(key='register_full_name').set_value('New HomeNest User')
         self.app.text_input(key='register_email').set_value('new.user@example.test')
+        self.app.text_input(key='register_phone').set_value('0912345678')
+        self.app.text_input(key='register_city').set_value('Hà Nội')
+        self.app.selectbox(key='register_purpose').select('research')
+        self.app.text_area(key='register_bio').set_value('Tìm hiểu thị trường bất động sản tại Hà Nội.')
         self.app.text_input(key='register_password').set_value('Unique-Password-123')
         self.app.text_input(key='register_password_confirm').set_value('Unique-Password-123')
         self.app.button(key='register_submit').click().run()
+        self.assert_no_exception()
+        self.assertFalse(self.app.session_state.logged_in)
+        self.assertIsNone(self.auth_store.get_user('new.user@example.test'))
+        self.assertNotIn('new.user@example.test', storage.load_users())
+        self.assertNotIn('register_password', self.app.session_state)
+        self.assertNotIn('register_password_confirm', self.app.session_state)
+        self.assertEqual(self.registration_sender.call_args.args[0], 'new.user@example.test')
+        code = self.registration_sender.call_args.args[1]
+        self.assertRegex(code, r'^[0-9]{6}$')
+        self.app.text_input(key='register_code').set_value(code)
+        self.app.button(key='register_verify').click().run()
         self.assert_no_exception()
         self.assertTrue(self.app.session_state.logged_in,
                         ' | '.join(element.value for element in self.app.error))
@@ -1191,6 +1387,53 @@ class AppInteractionTests(unittest.TestCase):
         self.assert_no_exception()
         self.assertTrue(self.app.session_state.logged_in)
         self.assertEqual(self.app.session_state.auth_mode, 'internal')
+
+    def test_signup_rejects_existing_email_without_sending_registration_code(self):
+        self._fill_registration_for_verification(email='alice@example.test')
+        self.app.button(key='register_submit').click().run()
+        self.assert_no_exception()
+        self.assertFalse(self.app.session_state.logged_in)
+        self.registration_sender.assert_not_called()
+        self.assertFalse(any(widget.key == 'register_code' for widget in self.app.text_input))
+        self.assertTrue(any('đã được đăng ký' in item.value for item in self.app.error))
+
+    def test_signup_when_gmail_unconfigured_cannot_advance_to_confirmation_or_create_account(self):
+        self.registration_ready.return_value = False
+        self._fill_registration_for_verification()
+        self.app.button(key='register_submit').click().run()
+        self.assert_no_exception()
+        self.assertFalse(self.app.session_state.logged_in)
+        self.registration_sender.assert_not_called()
+        self.assertIsNone(self.auth_store.get_user('verify.signup@example.test'))
+        self.assertFalse(any(widget.key == 'register_code' for widget in self.app.text_input))
+        self.assertTrue(any('chưa sẵn sàng' in item.value for item in self.app.error))
+
+    def test_failed_signup_mail_cannot_be_used_to_register_with_the_generated_code(self):
+        self.registration_sender.return_value = False
+        self._fill_registration_for_verification()
+        self.app.button(key='register_submit').click().run()
+        self.assert_no_exception()
+        self.assertFalse(self.app.session_state.logged_in)
+        self.assertIsNone(self.auth_store.get_user('verify.signup@example.test'))
+        code = self.registration_sender.call_args.args[1]
+        self.app.text_input(key='register_code').set_value(code)
+        self.app.button(key='register_verify').click().run()
+        self.assert_no_exception()
+        self.assertFalse(self.app.session_state.logged_in)
+        self.assertIsNone(self.auth_store.get_user('verify.signup@example.test'))
+        self.assertNotIn('verify.signup@example.test', storage.load_users())
+        self.assertEqual(self.app.text_input(key='register_code').value, '')
+
+    def _fill_registration_for_verification(self, email='verify.signup@example.test'):
+        self.app.button(key='show_register').click().run()
+        self.app.text_input(key='register_full_name').set_value('Verified Signup User')
+        self.app.text_input(key='register_email').set_value(email)
+        self.app.text_input(key='register_phone').set_value('0912345678')
+        self.app.text_input(key='register_city').set_value('Hà Nội')
+        self.app.selectbox(key='register_purpose').select('buy')
+        self.app.text_area(key='register_bio').set_value('Tôi muốn tìm căn hộ cho gia đình.')
+        self.app.text_input(key='register_password').set_value('Signup-Password-123')
+        self.app.text_input(key='register_password_confirm').set_value('Signup-Password-123')
 
     def test_valuation_optional_fields_validate_and_batch_is_manager_feature(self):
         self.login()
@@ -1217,7 +1460,7 @@ class AppInteractionTests(unittest.TestCase):
         first, second = records[:2]
         first.update(latitude=10.71, longitude=106.72,
                      address='Địa chỉ thử nghiệm tại Quận 7')
-        self.app.session_state.properties = records
+        storage.save_properties(records)
         self.navigate('valuation')
         self.assertIsNone(self.app.selectbox(key='valuation_listing').value)
         self.assertNotIn('marker', self.valuation_map_query())
@@ -1249,10 +1492,10 @@ class AppInteractionTests(unittest.TestCase):
         self.assertNotIn('marker', self.valuation_map_query())
 
     def test_valuation_map_requires_pair_accepts_zero_and_reset_keeps_cached_estimate(self):
-        import valuation
+        from homenest.valuation import valuation
 
         self.login()
-        with patch('valuation.predict', wraps=valuation.predict) as predict:
+        with patch('homenest.valuation.valuation.predict', wraps=valuation.predict) as predict:
             self.navigate('valuation')
             self.assertEqual(predict.call_count, 1)
             self.assertNotIn('marker', self.valuation_map_query())
@@ -1278,7 +1521,7 @@ class AppInteractionTests(unittest.TestCase):
         first = records[0]
         first.update(latitude=10.71, longitude=106.72,
                      address='Địa chỉ thử nghiệm tại Quận 7')
-        self.app.session_state.properties = records
+        storage.save_properties(records)
         self.navigate('valuation')
         self.app.selectbox(key='valuation_listing').set_value(first['id']).run()
 
@@ -1300,7 +1543,7 @@ class AppInteractionTests(unittest.TestCase):
 
         candidates = [dict(latitude=21.03, longitude=105.85,
                            label='Khu vực thử nghiệm', kind='area')]
-        with patch('property_map.geocode_address', return_value=candidates) as lookup:
+        with patch('homenest.listings.property_map.geocode_address', return_value=candidates) as lookup:
             self.app.text_input(key='valuation_map_address').set_value('Địa chỉ tra cứu').run()
             self.app.button(key='valuation_map_search').click().run()
             self.app.selectbox(key='valuation_map_candidate').set_value(0).run()
@@ -1309,7 +1552,7 @@ class AppInteractionTests(unittest.TestCase):
             lookup.assert_called_once_with('Địa chỉ tra cứu')
 
     def test_valuation_map_remains_available_when_estimate_fails_or_has_no_comparables(self):
-        from api_client import ValuationAPIError
+        from homenest.integrations.api_client import ValuationAPIError
 
         self.login()
         self.navigate('valuation')
@@ -1324,7 +1567,7 @@ class AppInteractionTests(unittest.TestCase):
                     del self.app.session_state['_valuation_cached_result']
                 kwargs = ({'side_effect': response} if isinstance(response, Exception)
                           else {'return_value': response})
-                with patch('valuation.predict', **kwargs) as predict:
+                with patch('homenest.valuation.valuation.predict', **kwargs) as predict:
                     self.app.run()
                 self.assert_no_exception()
                 predict.assert_called_once()
@@ -1341,7 +1584,7 @@ class AppInteractionTests(unittest.TestCase):
         self.navigate('valuation')
         candidates = [dict(latitude=10.71, longitude=106.72,
                            label='Địa chỉ thử nghiệm tại Quận 7', kind='address')]
-        with patch('property_map.geocode_address', return_value=candidates) as lookup:
+        with patch('homenest.listings.property_map.geocode_address', return_value=candidates) as lookup:
             self.app.text_input(key='valuation_map_address').set_value('Địa chỉ thử nghiệm').run()
             lookup.assert_not_called()
             self.app.button(key='valuation_map_search').click().run()
@@ -1375,14 +1618,14 @@ class AppInteractionTests(unittest.TestCase):
                 self.assertIn(widget, [element.key for element in self.app.text_input])
 
     def refresh_from_browser_session(self, user, route):
-        import api_client
+        from homenest.integrations import api_client
         email, _, password, _ = self.accounts[user]
         account = api_client.login_account(email, password)
         handle = api_client.create_browser_session(account["access_token"])["browser_session"]
         self.app = AppTest.from_file(str(APP_FILE), default_timeout=20)
         self.app.query_params.update(route)
-        with patch("browser_auth.enabled", return_value=True), \
-                patch("browser_auth.browser_handle", return_value=handle):
+        with patch("homenest.auth.browser_auth.enabled", return_value=True), \
+                patch("homenest.auth.browser_auth.browser_handle", return_value=handle):
             self.app.run()
         self.assert_no_exception()
         self.assertTrue(self.app.session_state.logged_in)

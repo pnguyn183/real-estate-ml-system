@@ -32,6 +32,25 @@ class KafkaDeliveryError(RuntimeError):
     """Delivery is unconfirmed; leave the current URL replayable on the next run."""
 
 
+def publish_event(producer, topic: str, key: str, event: dict, delivery_timeout: float) -> None:
+    """Wait for broker acknowledgment before allowing a source checkpoint to advance."""
+    encoded = json.dumps(event, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    delivered = []
+
+    def on_delivery(error, message):
+        delivered.append(error)
+
+    try:
+        producer.produce(topic, key=key, value=encoded, callback=on_delivery)
+        pending = producer.flush(delivery_timeout)
+    except (KafkaException, BufferError, OSError) as exc:
+        raise KafkaDeliveryError(
+            "Kafka delivery failed; source checkpoint was not advanced"
+        ) from exc
+    if pending or not delivered or delivered[0] is not None:
+        raise KafkaDeliveryError("Kafka delivery not acknowledged; source checkpoint was not advanced")
+
+
 def publish_records(producer, records, topic: str, delivery_timeout: float) -> int:
     """At-least-once handoff: never checkpoint an unacknowledged message.
 
@@ -42,19 +61,9 @@ def publish_records(producer, records, topic: str, delivery_timeout: float) -> i
     iterator = iter(records)
     try:
         for record in iterator:
-            delivered = []
-
-            def on_delivery(error, message):
-                delivered.append(error)
-
-            producer.produce(
-                topic, key=record["url"],
-                value=json.dumps(record, ensure_ascii=False).encode("utf-8"),
-                callback=on_delivery,
+            publish_event(
+                producer, topic, record["url"], record, delivery_timeout
             )
-            pending = producer.flush(delivery_timeout)
-            if pending or not delivered or delivered[0] is not None:
-                raise KafkaDeliveryError("Kafka delivery not acknowledged; scrape checkpoint was not advanced")
             published_count += 1
             if published_count % 20 == 0:
                 logger.info("Acknowledged %s messages to topic %s so far", published_count, topic)

@@ -82,7 +82,7 @@ rather than temporal split.
 ## Constraints and external dependencies
 
 The supported runtime is a local/single-host Docker Compose stack using Python,
-Kafka 7.5.3, Zookeeper, MongoDB 7, scikit-learn, React/Vite, Prometheus and
+Kafka 7.5.3, Zookeeper, MongoDB 7, scikit-learn, Streamlit, Prometheus and
 Grafana. The scraper depends on Batdongsan availability and terms of service.
 Secrets are supplied through ignored `.env`/environment variables; examples
 contain placeholders only. External AI is off by default and requires

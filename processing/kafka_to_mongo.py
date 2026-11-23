@@ -42,7 +42,23 @@ import signal
 import threading
 from utils.logging_utils import log_structured, get_logger
 from processing.feature_engineering import enrich_geographic_features
+from processing.external_data_store import (
+    ExternalMongoStore,
+    external_mongo_config,
+    payload_digest,
+    validate_external_test_kafka_servers,
+)
 from processing.llm_review import OptionalLLMReviewer
+from processing.real_data_contract import (
+    BATCH_EVENT_TYPE,
+    LISTING_EVENT_TYPE,
+    ExternalDataContractError,
+    validate_r2_source,
+)
+from processing.real_data_pipeline import (
+    process_external_listing,
+    validate_external_event,
+)
 from processing.price_anomaly import (
     PriceAnomalyConfig,
     PriceAnomalyDetector,
@@ -77,6 +93,15 @@ processor_ai_enqueue_duration = Histogram(
 )
 processor_synthetic_rejected = Counter(
     "processor_synthetic_rejected_total", "Records rejected by live/stress isolation checks"
+)
+external_ingestion_events = Counter(
+    "external_ingestion_events_total",
+    "External source event processing outcomes",
+    ["outcome"],
+)
+external_ingestion_retries = Counter(
+    "external_ingestion_retries_total",
+    "Bounded external source persistence retries",
 )
 
 TRACE_FIELDS = (
@@ -467,6 +492,31 @@ class KafkaToMongoPipeline:
         self.invalid_collection = self.db["invalid_records"]
         self.dlq_collection = self.db["dlq_raw"]
         self.anomaly_threshold_collection = self.db["price_anomaly_thresholds"]
+        self.external_ingestion_enabled = (
+            origin == "real"
+            and os.environ.get("HOMENEST_EXTERNAL_INGESTION_ENABLED", "false").lower()
+            in {"1", "true", "yes"}
+        )
+        self.external_mongo_client = None
+        self.external_store = None
+        self.crosswalk_rows = ()
+        self.mapping_source = os.environ.get("HOMENEST_CROSSWALK_SOURCE", "")
+        self.mapping_version = os.environ.get("HOMENEST_CROSSWALK_VERSION", "")
+        self.mapping_legal_reference = os.environ.get("HOMENEST_CROSSWALK_LEGAL_REFERENCE", "")
+        if self.external_ingestion_enabled:
+            if os.environ.get("KAFKA_EXTERNAL_TEST_BOOTSTRAP_SERVERS", "").strip() != kafka_bootstrap_servers:
+                raise ValueError("External ingestion requires the explicitly configured Kafka TEST endpoint.")
+            validate_external_test_kafka_servers(kafka_bootstrap_servers)
+            external_uri, external_database = external_mongo_config(os.environ)
+            if external_database == mongo_db:
+                raise ValueError("External TEST data must use a separate Mongo database.")
+            self.external_mongo_client = MongoClient(external_uri)
+            self.external_store = ExternalMongoStore(self.external_mongo_client[external_database])
+            crosswalk_path = os.environ.get("HOMENEST_CROSSWALK_CSV", "").strip()
+            if crosswalk_path:
+                from homenest.listings.address_normalization import load_crosswalk_csv
+
+                self.crosswalk_rows = load_crosswalk_csv(Path(crosswalk_path))
         self.price_anomaly_detector = PriceAnomalyDetector(PriceAnomalyConfig.from_env())
         self.llm_reviewer = OptionalLLMReviewer()
         self._logger = get_logger(__name__)
@@ -520,6 +570,113 @@ class KafkaToMongoPipeline:
             [("group_id", 1), ("topic", 1), ("partition", 1)],
             unique=True,
         )
+
+    def process_external_event(self, event: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.external_ingestion_enabled or self.external_store is None:
+            raise RuntimeError("External ingestion is disabled outside an explicitly configured TEST processor.")
+        event_type = validate_external_event(event)
+        validate_r2_source(event["source"])
+        if event_type == LISTING_EVENT_TYPE:
+            processed = process_external_listing(
+                event,
+                crosswalk_rows=self.crosswalk_rows,
+                mapping_source=self.mapping_source,
+                mapping_version=self.mapping_version,
+                legal_reference=self.mapping_legal_reference,
+            )
+            stored = self.external_store.persist_listing(event, processed)
+            from shared_data.external_data import ExternalDataRepository
+
+            ExternalDataRepository().persist_listing(event, stored)
+            outcome = "quarantined" if stored["stage_statuses"].get("QUARANTINED") else (
+                "review_required" if stored["stage_statuses"].get("REVIEW_REQUIRED") else "stored"
+            )
+            external_ingestion_events.labels(outcome=outcome).inc()
+            return stored
+        if event_type == BATCH_EVENT_TYPE:
+            self.external_store.persist_batch_event(event)
+            from shared_data.external_data import ExternalDataRepository
+
+            ExternalDataRepository().persist_batch_event(event)
+            external_ingestion_events.labels(outcome=event["import"]["status"]).inc()
+            return {
+                "event_id": event["event_id"],
+                "process_status": event["import"]["status"],
+                "batch_id": event["import"]["batch_id"],
+            }
+        raise ExternalDataContractError("unsupported_event_type")
+
+    def process_external_event_with_retry(self, event: Dict[str, Any]) -> Dict[str, Any]:
+        import psycopg
+        from pymongo.errors import PyMongoError
+
+        for attempt in range(3):
+            try:
+                return self.process_external_event(event)
+            except ExternalDataContractError:
+                raise
+            except (PyMongoError, psycopg.Error, OSError) as exc:
+                if attempt == 2:
+                    raise
+                external_ingestion_retries.inc()
+                log_structured(
+                    logging.WARNING,
+                    "external_event_persistence_retry",
+                    event_id=event.get("event_id"),
+                    attempt=attempt + 1,
+                    error=type(exc).__name__,
+                )
+                time.sleep(0.2 * (2 ** attempt))
+        raise RuntimeError("External ingestion retry loop exited unexpectedly.")
+
+    def persist_external_invalid_event(
+        self,
+        *,
+        payload: bytes | None,
+        topic: str,
+        partition: int,
+        offset: int,
+        error_code: str,
+    ) -> None:
+        if not self.external_ingestion_enabled or self.external_store is None:
+            raise RuntimeError("External ingestion is disabled outside an explicitly configured TEST processor.")
+        digest = payload_digest(payload)
+        event_id = hashlib.sha256(
+            f"{topic}\x1f{partition}\x1f{offset}\x1f{digest}".encode("utf-8")
+        ).hexdigest()
+        self.external_store.persist_invalid(
+            event_id=event_id,
+            payload_sha256=digest,
+            error_code=error_code,
+            topic=topic,
+            partition=partition,
+            offset=offset,
+        )
+        from shared_data.external_data import ExternalDataRepository
+
+        ExternalDataRepository().persist_invalid_event(
+            event_id=event_id,
+            payload_sha256=digest,
+            error_code=error_code,
+            topic=topic,
+            partition=partition,
+            offset=offset,
+        )
+
+    def commit_external_offset_checkpoint(self, message) -> None:
+        if self.external_store is None:
+            raise RuntimeError("External offset checkpoint store is unavailable.")
+        try:
+            self.external_store.commit_offset_checkpoint(message, self.group_id)
+        except Exception as exc:
+            log_structured(
+                logging.ERROR,
+                "external_offset_checkpoint_failed",
+                topic=message.topic(),
+                partition=message.partition(),
+                offset=message.offset(),
+                error=type(exc).__name__,
+            )
 
     def _enqueue_ai(self, payload: Dict[str, Any], event_id: str) -> Dict[str, Any]:
         """Never acknowledge the input offset before the AI request is delivered."""
@@ -781,16 +938,34 @@ class KafkaToMongoPipeline:
                 kafka_messages_consumed.inc()
                 self.update_consumer_lag(message)
                 is_ai_result = message.topic() == self.ai_result_topic
+                is_external_event = False
+                external_invalid = False
                 if message.topic() == self.raw_topic or is_ai_result:
                     pipeline = self
                 elif message.topic() == self.stress_topic and self.stress_pipeline is not None:
                     pipeline = self.stress_pipeline
                 else:
                     raise RuntimeError("Consumer received an unconfigured topic")
+                if pipeline is None:
+                    raise RuntimeError("Consumer pipeline is unavailable")
+                raw_value = message.value()
+                external_candidate = (
+                    message.topic() == self.raw_topic
+                    and raw_value is not None
+                    and b"homenest.external" in raw_value
+                )
                 try:
-                    payload = json.loads(message.value().decode("utf-8"))
-                    if not isinstance(payload, dict):
+                    decoded_payload = json.loads(message.value().decode("utf-8"))
+                    if not isinstance(decoded_payload, dict):
                         raise ValueError("Listing payload must be a JSON object")
+                    payload: dict[str, Any] = decoded_payload
+                    event_type = payload.get("event_type")
+                    is_external_event = (
+                        not is_ai_result
+                        and message.topic() == self.raw_topic
+                        and isinstance(event_type, str)
+                        and event_type.startswith("homenest.external")
+                    )
                     if is_ai_result:
                         from agents.results import validate_result_envelope
                         origin, _, _, _ = validate_result_envelope(payload)
@@ -798,31 +973,54 @@ class KafkaToMongoPipeline:
                         if pipeline is None:
                             raise ValueError("Missing isolated pipeline for stress AI result")
                 except Exception as exc:
-                    log_structured(logging.ERROR, "kafka_deserialize_failed", error=str(exc))
+                    if pipeline is None:
+                        raise RuntimeError(
+                            "Cannot audit a malformed event without its isolated pipeline."
+                        ) from exc
+                    log_structured(
+                        logging.ERROR,
+                        "kafka_deserialize_failed",
+                        error=type(exc).__name__ if external_candidate else str(exc),
+                    )
                     kafka_messages_failed.inc()
-                    # Preserve arbitrary bytes, including invalid UTF-8/tombstones.
-                    # Failed DLQ persistence must leave the input offset uncommitted.
                     try:
-                        identity = {"topic": message.topic(), "partition": message.partition(), "offset": message.offset()}
-                        pipeline.dlq_collection.update_one(
-                            identity,
-                            {"$set": dict(
+                        if external_candidate:
+                            pipeline.persist_external_invalid_event(
+                                payload=raw_value,
+                                topic=message.topic(),
+                                partition=message.partition(),
+                                offset=message.offset(),
+                                error_code="malformed_external_event",
+                            )
+                            external_ingestion_events.labels(outcome="invalid").inc()
+                        else:
+                            identity = {
+                                "topic": message.topic(),
+                                "partition": message.partition(),
+                                "offset": message.offset(),
+                            }
+                            pipeline.dlq_collection.update_one(
                                 identity,
-                                raw_base64=base64.b64encode(message.value() or b"").decode("ascii"),
-                                is_tombstone=message.value() is None,
-                                error=type(exc).__name__,
-                            )},
-                            upsert=True,
-                        )
+                                {"$set": dict(
+                                    identity,
+                                    raw_base64=base64.b64encode(raw_value or b"").decode("ascii"),
+                                    is_tombstone=raw_value is None,
+                                    error=type(exc).__name__,
+                                )},
+                                upsert=True,
+                            )
                         db_writes_success.inc()
                     except Exception:
                         db_writes_failed.inc()
                         processor_input_outcomes.labels(message.topic(), "failed").inc()
-                        log_structured(logging.ERROR, "malformed_message_dlq_failed", topic=message.topic())
+                        log_structured(logging.ERROR, "malformed_message_audit_failed", topic=message.topic())
                         raise
                     try:
                         self.consumer.commit(message=message, asynchronous=False)
-                        pipeline.commit_offset_checkpoint(message)
+                        if external_candidate:
+                            pipeline.commit_external_offset_checkpoint(message)
+                        else:
+                            pipeline.commit_offset_checkpoint(message)
                     except Exception:
                         processor_input_outcomes.labels(message.topic(), "failed").inc()
                         raise
@@ -837,21 +1035,68 @@ class KafkaToMongoPipeline:
                     if is_ai_result:
                         from agents.results import handle_ai_result
                         normalized = handle_ai_result(payload, pipeline)
+                    elif is_external_event:
+                        try:
+                            normalized = pipeline.process_external_event_with_retry(payload)
+                        except ExternalDataContractError as exc:
+                            pipeline.persist_external_invalid_event(
+                                payload=message.value(),
+                                topic=message.topic(),
+                                partition=message.partition(),
+                                offset=message.offset(),
+                                error_code=exc.code,
+                            )
+                            external_invalid = True
+                            external_ingestion_events.labels(outcome="invalid").inc()
+                            normalized = {
+                                "event_id": hashlib.sha256(message.value() or b"").hexdigest(),
+                                "process_status": "invalid",
+                                "error_code": exc.code,
+                            }
                     else:
                         normalized = pipeline.process_payload(payload)
                     count += 1
-                    log_structured(
-                        logging.INFO, "prepared_features", url=normalized.get("url"),
-                        topic=message.topic(), partition=message.partition(), offset=message.offset(),
-                        group_id=self.group_id, origin=pipeline.origin,
-                        processing_method=normalized.get("processing_method", "deterministic"),
-                        ai_status=normalized.get("ai_status"),
-                        listing_review_status=normalized.get("listing_review_status"),
-                    )
+                    if is_external_event:
+                        log_structured(
+                            logging.INFO,
+                            "external_event_handled",
+                            event_id=normalized.get("event_id"),
+                            topic=message.topic(),
+                            partition=message.partition(),
+                            offset=message.offset(),
+                            process_status=normalized.get("process_status"),
+                            address_mapping_status=normalized.get("address_mapping_status"),
+                            quality_reason_count=len(normalized.get("quality_reasons", [])),
+                            error_code=normalized.get("error_code"),
+                        )
+                    else:
+                        log_structured(
+                            logging.INFO, "prepared_features", url=normalized.get("url"),
+                            topic=message.topic(), partition=message.partition(), offset=message.offset(),
+                            group_id=self.group_id, origin=pipeline.origin,
+                            processing_method=normalized.get("processing_method", "deterministic"),
+                            ai_status=normalized.get("ai_status"),
+                            listing_review_status=normalized.get("listing_review_status"),
+                        )
                     try:
                         self.consumer.commit(message=message, asynchronous=False)
-                        pipeline.commit_offset_checkpoint(message)
-                        outcome = "invalid" if normalized.get("validation_errors") else "handled"
+                        if is_external_event:
+                            pipeline.commit_external_offset_checkpoint(message)
+                        else:
+                            pipeline.commit_offset_checkpoint(message)
+                        stage_statuses = normalized.get("stage_statuses")
+                        stage_review_required = (
+                            isinstance(stage_statuses, dict)
+                            and stage_statuses.get("REVIEW_REQUIRED") is True
+                        )
+                        outcome = (
+                            "dlq" if external_invalid
+                            else "invalid" if normalized.get("validation_errors")
+                            or normalized.get("process_status") == "QUARANTINED"
+                            else "review_required" if normalized.get("process_status") == "REVIEW_REQUIRED"
+                            or stage_review_required
+                            else "handled"
+                        )
                         processor_input_outcomes.labels(message.topic(), outcome).inc()
                         processor_input_handling.labels(message.topic()).observe(time.monotonic() - input_started)
                         sent_at = payload.get("stress_sent_at")
@@ -860,13 +1105,19 @@ class KafkaToMongoPipeline:
                                 and math.isfinite(sent_at) and 0 < sent_at <= now):
                             processor_input_end_to_end.labels(message.topic()).observe(now - sent_at)
                     except Exception as exc:
-                        log_structured(logging.WARNING, "commit_failed", error=str(exc))
+                        log_structured(
+                            logging.WARNING, "commit_failed",
+                            error=type(exc).__name__ if is_external_event else str(exc),
+                        )
                         # Do not poll/commit a higher offset after a failed commit.
                         # Restart resumes from Kafka's last durable checkpoint.
                         raise
                 except Exception as exc:
                     # processing failed; do not commit so message can be retried
-                    log_structured(logging.ERROR, "processing_failed", error=str(exc))
+                    log_structured(
+                        logging.ERROR, "processing_failed",
+                        error=type(exc).__name__ if is_external_event else str(exc),
+                    )
                     kafka_messages_failed.inc()
                     processor_input_outcomes.labels(message.topic(), "failed").inc()
                     raise
@@ -885,17 +1136,27 @@ class KafkaToMongoPipeline:
             if self.consumer is not None:
                 self.consumer.close()
             self.mongo_client.close()
+            if self.external_mongo_client is not None:
+                self.external_mongo_client.close()
             if self.stress_pipeline is not None:
                 self.stress_pipeline.close()
 
     def update_consumer_lag(self, message) -> None:
         try:
+            consumer = self.consumer
+            if consumer is None:
+                log_structured(
+                    logging.DEBUG,
+                    "consumer_lag_update_skipped",
+                    reason="consumer_unavailable",
+                )
+                return
             partition = TopicPartition(message.topic(), message.partition())
             # A network ListOffsets request here can queue behind a blocking
             # Fetch on the same broker connection for every buffered record.
             # Keep this per-partition monitoring hint nonblocking; it is not
             # a measurement of committed consumer-group lag across all partitions.
-            _, high = self.consumer.get_watermark_offsets(partition, cached=True)
+            _, high = consumer.get_watermark_offsets(partition, cached=True)
             if high >= 0:
                 kafka_consumer_lag.set(max(high - message.offset() - 1, 0))
         except Exception as exc:

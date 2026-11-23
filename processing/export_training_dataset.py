@@ -12,7 +12,8 @@ if str(PROJECT_ROOT) not in sys.path:
 import pandas as pd
 from pymongo import MongoClient
 from processing.price_anomaly import add_anomaly_training_filter
-from agents.safety import real_data_query, real_records
+from processing.listing_integrity_guard import filter_integrity_training_records
+from agents.safety import real_data_query
 
 # Export training candidate documents from MongoDB into dataset files
 
@@ -25,6 +26,8 @@ def main() -> None:
     parser.add_argument("--collection", default="training_features")
     parser.add_argument("--output", type=Path, default=Path("artifacts") / "training_dataset.parquet")
     parser.add_argument("--format", choices=["parquet", "csv", "jsonl"], default="parquet")
+    parser.add_argument("--integrity-report", type=Path,
+                        default=Path("artifacts") / "training_dataset_integrity_report.json")
     parser.add_argument("--only-candidates", action="store_true", default=True)
     args = parser.parse_args()
 
@@ -32,9 +35,15 @@ def main() -> None:
     try:
         query = {"is_model_candidate": True} if args.only_candidates else {}
         query = real_data_query(add_anomaly_training_filter(query))
-        records = real_records(client[args.mongo_db][args.collection].find(query, {"_id": 0}))
+        records, report = filter_integrity_training_records(
+            client[args.mongo_db][args.collection].find(query, {"_id": 0}), source='mongo')
     finally:
         client.close()
+
+    args.integrity_report.parent.mkdir(parents=True, exist_ok=True)
+    args.integrity_report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not report["scan_complete"] or not records:
+        raise SystemExit("Integrity screening did not produce a complete, eligible training export.")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     frame = pd.DataFrame(records)

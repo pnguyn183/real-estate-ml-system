@@ -5,8 +5,8 @@ from unittest.mock import patch
 import requests
 from fastapi.testclient import TestClient
 from api import app
-from api_client import _error_message, predict, ValuationAPIError
-from storage import DataStoreError
+from homenest.integrations.api_client import _error_message, predict, ValuationAPIError
+from homenest.data.storage import DataStoreError
 
 
 class APITests(unittest.TestCase):
@@ -56,6 +56,9 @@ class APITests(unittest.TestCase):
         health = self.client.get('/health')
         self.assertEqual(health.status_code, 200)
         self.assertTrue(health.json()['estimator_ready'])
+        self.assertTrue(health.json()['capabilities']['recommendation_preferences'])
+        self.assertTrue(health.json()['capabilities']['listing_integrity_automation'])
+        self.assertTrue(health.json()['capabilities']['unified_listing_review'])
         self.assertEqual(health.json()['comparable_listing_count'], 1)
         response = self.client.post('/api/v1/valuations', json=self.subject,
                                     headers=self.headers())
@@ -116,7 +119,7 @@ class APITests(unittest.TestCase):
 
     def test_connection_error_is_explicit(self):
         import requests
-        with patch('api_client.requests.post', side_effect=requests.ConnectionError):
+        with patch('homenest.integrations.api_client.requests.post', side_effect=requests.ConnectionError):
             with self.assertRaises(ValuationAPIError):
                 predict(self.subject, 'user-token')
 
@@ -125,6 +128,6 @@ class APITests(unittest.TestCase):
         response = requests.Response()
         response.status_code = 403
         response._content = b'{"detail":"forbidden"}'
-        with patch('api_client.requests.post', return_value=response):
+        with patch('homenest.integrations.api_client.requests.post', return_value=response):
             with self.assertRaisesRegex(ValuationAPIError, 'không có quyền'):
                 predict(self.subject, 'user-token')

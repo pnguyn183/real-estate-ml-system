@@ -120,11 +120,11 @@ python scripts/check_crawl_sources.py --sources alonhadat,homedy --limit 2 --out
 
 # Kiểm thử offline và kiểm tra cấu hình.
 python -m pytest -q
-docker compose config --quiet
-docker compose exec -T prometheus promtool check rules /etc/prometheus/alert_rules.yml
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml exec -T prometheus promtool check rules /etc/prometheus/alert_rules.yml
 
 # Tích hợp Kafka/Mongo bằng fixture có đánh dấu synthetic, không ghi DB chính.
-docker compose exec -T scraper python scripts/verify_source_pipeline.py
+docker compose -f docker-compose.yml exec -T scraper python scripts/verify_source_pipeline.py
 ```
 
 Kết quả lần chạy cuối được lưu tại `runtime/crawl_review/validation.json`.

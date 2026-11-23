@@ -52,5 +52,97 @@
     "email": "vynguyen@gmail.com",
     "phone": "0908 777 110",
     "bio": "Tư vấn phòng trọ và căn hộ cho thuê ngắn hạn."
+  },
+  "thaiminhhue355@gmail.com": {
+    "full_name": "Hòa",
+    "phone": "",
+    "email": "thaiminhhue355@gmail.com",
+    "bio": "",
+    "default_listing_status": "Bán",
+    "page_size": 9,
+    "header_background": "cover",
+    "recommendation_preferences": {
+      "address": "Dương Quãng Hàm",
+      "district": "phường An Nhơn",
+      "latitude": null,
+      "longitude": null,
+      "radius_km": 10.0,
+      "property_types": [],
+      "budget_min": null,
+      "budget_max": null,
+      "transaction": "all"
+    }
+  },
+  "demo_user01": {
+    "full_name": "Nguyễn Minh An",
+    "email": "demo-user01@demo.homenest.invalid",
+    "phone": "0000000001",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user02": {
+    "full_name": "Trần Gia Bảo",
+    "email": "demo-user02@demo.homenest.invalid",
+    "phone": "0000000002",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user03": {
+    "full_name": "Lê Thu Hà",
+    "email": "demo-user03@demo.homenest.invalid",
+    "phone": "0000000003",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user04": {
+    "full_name": "Phạm Hoàng Khang",
+    "email": "demo-user04@demo.homenest.invalid",
+    "phone": "0000000004",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user05": {
+    "full_name": "Võ Ngọc Linh",
+    "email": "demo-user05@demo.homenest.invalid",
+    "phone": "0000000005",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user06": {
+    "full_name": "Đặng Thanh Mai",
+    "email": "demo-user06@demo.homenest.invalid",
+    "phone": "0000000006",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user07": {
+    "full_name": "Hoàng Đức Nam",
+    "email": "demo-user07@demo.homenest.invalid",
+    "phone": "0000000007",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user08": {
+    "full_name": "Bùi Khánh Vy",
+    "email": "demo-user08@demo.homenest.invalid",
+    "phone": "0000000008",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user09": {
+    "full_name": "Đỗ Quang Huy",
+    "email": "demo-user09@demo.homenest.invalid",
+    "phone": "0000000009",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_user10": {
+    "full_name": "Vũ Thị Oanh",
+    "email": "demo-user10@demo.homenest.invalid",
+    "phone": "0000000010",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_admin01": {
+    "full_name": "Quản trị Kiểm duyệt A",
+    "email": "demo-admin01@demo.homenest.invalid",
+    "phone": "0000000001",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
+  },
+  "demo_admin02": {
+    "full_name": "Quản trị Kiểm duyệt B",
+    "email": "demo-admin02@demo.homenest.invalid",
+    "phone": "0000000002",
+    "bio": "Hồ sơ giả lập của HomeNest demo."
   }
 }

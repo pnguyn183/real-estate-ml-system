@@ -7,8 +7,8 @@ from fastapi import HTTPException
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 
-from identity import resolve_role
-from oidc import verify_id_token
+from homenest.auth.identity import resolve_role
+from homenest.auth.oidc import verify_id_token
 
 
 class IdentityTests(unittest.TestCase):
@@ -47,7 +47,7 @@ class IdentityTests(unittest.TestCase):
         def mock_json(url):
             return metadata if url.endswith('openid-configuration') else jwks
 
-        lookup = patch('oidc._get_json', side_effect=mock_json)
+        lookup = patch('homenest.auth.oidc._get_json', side_effect=mock_json)
         lookup.start()
         self.addCleanup(lookup.stop)
 

@@ -9,8 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-import property_map
-from property_map import (
+from homenest.listings import property_map
+from homenest.listings.property_map import (
     GeocodingError, geocode_address, google_maps_url, listing_coordinates,
     osm_embed_url, reset_map_context, validate_coordinates,
 )
@@ -25,7 +25,7 @@ class MapDocumentTests(unittest.TestCase):
     """The browser receives safe state and locally available rendering code."""
 
     def document(self, *args, **kwargs):
-        from property_map_view import render_map_html
+        from homenest.listings.property_map_view import render_map_html
         document = render_map_html(*args, **kwargs)
         config_tag = re.search(
             r'<script\b(?=[^>]*\bid=[\"\']homenest-map-config[\"\'])[^>]*>(.*?)</script\s*>',
@@ -109,7 +109,7 @@ class MapDocumentTests(unittest.TestCase):
                 document, config = self.document(*pair)
                 self.assertIsNone(config['point'])
                 self.assertNotIn(payload, document)
-        from property_map_view import render_map_html
+        from homenest.listings.property_map_view import render_map_html
         with self.assertRaises(TypeError):
             render_map_html(address=payload)
 
@@ -327,7 +327,7 @@ class MapStateTests(unittest.TestCase):
 class MapInteractionTests(unittest.TestCase):
     SCRIPT = """
 import streamlit as st
-from property_map import render_property_map
+from homenest.listings.property_map import render_property_map
 st.session_state['_test_map_result'] = render_property_map(
     st.session_state.get('_test_location', 'TP.HCM'),
     st.session_state.get('_test_record'))

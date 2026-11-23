@@ -135,8 +135,8 @@ or stress panels/alerts. Agent series are nevertheless scraped and queryable.
 - Trainer metrics: `http://localhost:8001/metrics`.
 
 ```bash
-docker compose up -d prometheus grafana processor processor-2 processor-3 trainer ai-agent stress-agent
-docker compose logs --tail=200 prometheus grafana ai-agent stress-agent
-docker compose exec -T ai-agent curl -fsS http://localhost:8006/metrics
-docker compose exec -T stress-agent curl -fsS http://localhost:8007/metrics
+docker compose -f docker-compose.yml up -d prometheus grafana processor processor-2 processor-3 trainer ai-agent stress-agent
+docker compose -f docker-compose.yml logs --tail=200 prometheus grafana ai-agent stress-agent
+docker compose -f docker-compose.yml exec -T ai-agent curl -fsS http://localhost:8006/metrics
+docker compose -f docker-compose.yml exec -T stress-agent curl -fsS http://localhost:8007/metrics
 ```

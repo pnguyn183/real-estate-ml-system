@@ -4,13 +4,15 @@ For the current main-branch stress/extraction baseline, see
 [README.md](../README.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 The credentials/blocker statements
 below describe the dated September 9–10 experiments, not today's configuration.
+This verification predates the Streamlit ML UI migration; frontend-serving and
+browser-prediction rows below are historical evidence, not current UI coverage.
 
 Agent-pipeline verification: 2026-09-09. Source-trial follow-up: 2026-09-10.
 Scope: the existing single-host Docker Compose project;
 this is not a production-HA certification. Verification continues from the
 previous implementation, not a redesign. Architecture contracts are in
 [ARCHITECTURE.md](ARCHITECTURE.md); friendly and technical visuals are in
-[flow_diagram.md](../flow_diagram.md).
+[flow_diagram.md](architecture/flow_diagram.md).
 
 ## Homedy source trial — 2026-09-10
 
@@ -19,7 +21,7 @@ scraper, Compose, Kafka, Processors, agents or training pipeline. It is **partia
 runtime-verified, not ready for bulk ingestion**. No old source was removed.
 
 - Docker Engine 29.6.2 was available after the operator opened Docker Desktop.
-  `docker compose config --quiet` and `docker compose build scraper` passed.
+  `docker compose -f docker-compose.yml config --quiet` and `docker compose -f docker-compose.yml build scraper` passed.
 - The actual command `python -m scraper.homedy_scraper --limit 5 --delay 3`
   ran in a disposable container from the existing scraper image, with ignored
   `runtime/` bind-mounted for the report. No dependency services were recreated.
@@ -145,9 +147,9 @@ fully in sync.
 
 ```text
 python -m pytest -q                         PASS: 198 tests, 26.85 s
-docker compose config --quiet              PASS
-docker compose build --quiet               PASS: all 10 buildable service images
-docker compose up -d                       PASS
+docker compose -f docker-compose.yml config --quiet              PASS
+docker compose -f docker-compose.yml build --quiet               PASS: all 10 buildable service images
+docker compose -f docker-compose.yml up -d                       PASS
 promtool check config /etc/prometheus/prometheus.yml
                                            PASS: configuration + six alert rules
 ```

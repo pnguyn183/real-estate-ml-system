@@ -168,8 +168,9 @@ def make_pipeline(monkeypatch, tmp_path):
     module._shutdown_event.clear()
 
     def create(**kwargs):
+        kafka_bootstrap_servers = kwargs.pop("kafka_bootstrap_servers", "kafka:29092")
         pipeline = module.KafkaToMongoPipeline(
-            "kafka:29092", "real_estate_raw", "real_estate_features",
+            kafka_bootstrap_servers, "real_estate_raw", "real_estate_features",
             "real_estate_training_pipeline", "mongodb://mongo/",
             kwargs.pop("mongo_db", "real_estate_db"), **kwargs,
         )

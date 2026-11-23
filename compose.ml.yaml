@@ -1,0 +1,35 @@
+# Add to compose.yaml; the existing business-data volume is retained.
+services:
+  ml:
+    build:
+      context: .
+      dockerfile: modeling/Dockerfile.export
+    environment:
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?Configure an independent ML signing key}
+      HOMENEST_ML_SERVICE_TOKEN: ${HOMENEST_ML_SERVICE_TOKEN:?Configure a random server-to-server key}
+      HOMENEST_MODEL_EXPORT_DIR: /opt/export
+      MODEL_PATH: /opt/export/model/price_model.joblib
+    volumes:
+      - ../real-estate-price-model-20261120_092027:/opt/export:ro
+      - homenest-ml-auth:/app/artifacts/auth
+    ports:
+      - "127.0.0.1:8010:8010"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/ready', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+  api:
+    environment:
+      ML_PREDICTION_API_URL: http://ml:8010
+      HOMENEST_ML_SERVICE_TOKEN: ${HOMENEST_ML_SERVICE_TOKEN:?Configure a random server-to-server key}
+    depends_on:
+      ml:
+        condition: service_healthy
+  web:
+    environment:
+      ML_PREDICTION_API_URL: http://ml:8010
+volumes:
+  homenest-ml-auth:

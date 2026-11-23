@@ -13,6 +13,10 @@ services:
       AUTH_MANAGER_GROUPS: ${AUTH_MANAGER_GROUPS:-homenest-manager}
       AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
       AUTH_MANAGER_EMAILS: ${AUTH_MANAGER_EMAILS:-}
+      HOMENEST_GMAIL_ENABLED: ${HOMENEST_GMAIL_ENABLED:-false}
+      HOMENEST_GMAIL_SENDER: ${HOMENEST_GMAIL_SENDER:-}
+      HOMENEST_GMAIL_APP_PASSWORD: ${HOMENEST_GMAIL_APP_PASSWORD:-}
+      HOMENEST_FEEDBACK_ADMIN_EMAIL: ${HOMENEST_FEEDBACK_ADMIN_EMAIL:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -29,6 +33,16 @@ services:
     build: .
     environment:
       VALUATION_API_URL: http://api:8000
+      ML_PREDICTION_API_URL: ${ML_PREDICTION_API_URL:-http://host.docker.internal:8010}
+      MONGO_URI: ${HOMENEST_REVIEW_MONGO_URI:-}
+      MONGO_DB: ${MONGO_DB:-real_estate_db}
+      MONGO_FEATURE_COLLECTION: ${MONGO_FEATURE_COLLECTION:-training_features}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      HOMENEST_GRAPH_URL: ${HOMENEST_GRAPH_DOCKER_URL:-http://host.docker.internal:7474}
+      HOMENEST_GRAPH_USER: ${HOMENEST_GRAPH_USER:-neo4j}
+      HOMENEST_GRAPH_PASSWORD: ${HOMENEST_GRAPH_PASSWORD:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8501:8501"
     volumes:

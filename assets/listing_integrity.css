@@ -1,0 +1,64 @@
+/* Scoped to the administrator's integrity workspace. */
+.st-key-integrity_header {
+  border-color: var(--hn-line, #e9ddd2) !important;
+  background: linear-gradient(120deg, var(--hn-cream, #fbf7f2), var(--hn-card, #fffdf9) 76%);
+  border-radius: 18px !important;
+}
+.st-key-integrity_header h1 { font-size: clamp(1.55rem, 3vw, 2.25rem); }
+.st-key-integrity_kpis { gap: 12px; align-items: stretch; }
+.st-key-integrity_kpis > [data-testid="stElementContainer"] {
+  flex: 1 1 160px; min-width: 0;
+}
+.st-key-integrity_kpis [data-testid="stMetric"] {
+  background: var(--hn-card, #fffdf9); border-color: var(--hn-line, #e9ddd2); border-radius: 13px;
+}
+.st-key-integrity_kpis [data-testid="stMetricValue"] { color: var(--hn-ink, #38291f); }
+.st-key-integrity_scan_panel, .st-key-integrity_group_heading,
+.st-key-integrity_recommendation, .st-key-integrity_decision_panel {
+  border-radius: 15px !important;
+  border-color: var(--hn-line, #e9ddd2) !important;
+  background: var(--hn-card, #fffdf9);
+}
+.st-key-integrity_recommendation, .st-key-integrity_group_heading { background: var(--hn-cream, #fbf7f2); }
+.st-key-integrity_header, .st-key-integrity_scan_panel,
+.st-key-integrity_group_heading, .st-key-integrity_recommendation { min-width: 0; overflow-wrap: anywhere; }
+.st-key-integrity_pair_navigation {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: var(--hn-soft, #f5ede5);
+}
+.st-key-integrity_sample_workspace {
+  border-color: var(--hn-line, #e9ddd2) !important;
+  border-radius: 13px !important;
+  background: var(--hn-card, #fffdf9);
+  min-width: 0;
+}
+.st-key-integrity_sample_workspace [data-testid="stText"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.st-key-integrity_pair_case_brief,
+[class*="st-key-integrity_pair_listing_"] {
+  min-width: 0;
+  border-color: var(--hn-line, #e9ddd2) !important;
+  background: var(--hn-card, #fffdf9);
+  border-radius: 13px !important;
+}
+[class*="st-key-integrity_pair_listing_"] [data-testid="stText"] {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+[class*="st-key-integrity_pair_listing_"] [data-testid="stMetricValue"] {
+  color: var(--hn-ink, #38291f);
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .st-key-integrity_kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-key-integrity_kpis > [data-testid="stElementContainer"] { width: 100% !important; }
+  .st-key-integrity_pair_case_brief { padding: 0.8rem !important; }
+  .st-key-integrity_pair_navigation { gap: 0.5rem; }
+}
+@media (max-width: 360px) {
+  .st-key-integrity_kpis { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,251 @@
+"""Independent user valuation over HomeNest's existing evidence-based engines."""
+from uuid import uuid4
+
+import streamlit as st
+
+from homenest.integrations.api_client import ValuationAPIError
+from customer_portal import client
+from customer_portal.repositories.store import PortalError
+from customer_portal.services.catalog import public_catalog, demo_catalog_enabled
+from customer_portal.services.valuation import normalize_subject, checked_result, INSUFFICIENT_MESSAGE
+from customer_portal.services.valuation_handoff import listing_draft
+from customer_portal.valuation_history_view import render_snapshot
+from customer_portal.ui import flash
+from homenest.listings.listing_address import (is_current_address_record, primary_address, province_options,
+                             resolve_province, resolve_ward, wards_for_province)
+from homenest.valuation.micro_location_engine import FEATURE_SPECS, TYPE_VALUES
+from homenest.valuation.micro_location_view import VALUE_LABELS
+
+
+def _province_changed():
+    st.session_state.cp_value_ward_code = None
+
+
+def _seed_subject():
+    seeded = st.session_state.pop('_cp_value_subject', None)
+    if seeded is None:
+        return
+    st.session_state.pop('_cp_valuation_preview', None)
+    st.session_state.pop('_cp_valuation_error', None)
+    st.session_state.cp_value_listing = seeded.get('listing_id')
+    for field in ('location', 'title', 'street', 'house_number', 'apartment_number', 'segment_from', 'segment_to'):
+        st.session_state['cp_value_' + field] = seeded.get(field) or ''
+    st.session_state.cp_value_type = seeded.get('type') if seeded.get('type') in TYPE_VALUES else TYPE_VALUES[0]
+    st.session_state.cp_value_area = float(seeded.get('area') or 0)
+    st.session_state.cp_value_mode = st.session_state.pop('_cp_value_mode', 'micro')
+    st.session_state.cp_value_transaction = seeded.get('status') or ('Cho thuê' if seeded.get('transaction') == 'rent' else 'Bán')
+    st.session_state.cp_value_period = seeded.get('rental_period') or 'month'
+    province = resolve_province(seeded.get('province_code') or seeded.get('province'))
+    ward = resolve_ward(province.code, seeded.get('ward_code') or seeded.get('ward')) if province else None
+    st.session_state.cp_value_province_code = province.code if province else None
+    st.session_state.cp_value_ward_code = ward.code if ward else None
+    for field in FEATURE_SPECS:
+        st.session_state['cp_value_feature_' + field] = (seeded.get('micro_features') or {}).get(field)
+    st.session_state.cp_value_land_use = seeded.get('land_use')
+    context = seeded.get('government_context') or {}
+    for field, default in (('standard_case', False), ('depth_m', None), ('road_surface', None), ('position_code', None)):
+        st.session_state['cp_value_gov_' + field] = context.get(field, default)
+
+
+def _features(kind):
+    apartment = {'project_id', 'building_id', 'floor', 'orientation', 'view', 'noise_level', 'furnishing', 'internal_amenity_distance_m'}
+    land = {'access_type', 'alley_width_m', 'alley_depth_m', 'main_road_distance_m', 'car_access', 'road_surface', 'terrain', 'flood_risk'}
+    features = {}
+    with st.expander('Đặc điểm vị trí · tùy chọn'):
+        st.caption('Chỉ nhập điều bạn biết. Dữ kiện tự khai chỉ được dùng khi có mẫu xác minh hoặc model phù hợp; không áp hệ số tăng/giảm cố định.')
+        for field, spec in FEATURE_SPECS.items():
+            if field not in (apartment if kind == 'Căn hộ' else land):
+                continue
+            key = 'cp_value_feature_' + field
+            if spec['type'] == 'choice':
+                value = st.selectbox(spec['label'], [None, *spec['options']],
+                    format_func=lambda v: 'Chưa biết' if v is None else VALUE_LABELS.get(v, v), key=key, persist_state='session')
+            elif spec['type'] in {'number', 'integer'}:
+                integer = spec['type'] == 'integer'
+                cast = int if integer else float
+                value = st.number_input(spec['label'], min_value=cast(spec['min']), max_value=cast(spec['max']),
+                    value=None, step=1 if integer else 0.5, key=key, persist_state='session')
+            elif spec['type'] == 'boolean':
+                value = st.selectbox(spec['label'], [None, True, False],
+                    format_func=lambda v: 'Chưa biết' if v is None else 'Có' if v else 'Không', key=key, persist_state='session')
+            else:
+                value = st.text_input(spec['label'], max_chars=spec['max_length'], key=key, persist_state='session') or None
+            if value is not None:
+                features[field] = value
+    return features
+
+
+def _government_inputs(kind):
+    if kind == 'Căn hộ':
+        return {}
+    from homenest.listings.publication_price_view import LAND_USES, SURFACES
+    with st.expander('Tra cứu giá đất Nhà nước · thông tin bổ sung'):
+        st.caption('Nguồn hành chính hiển thị riêng. Không cần nhập giá bán và không dùng bảng giá này để điều chỉnh kết quả HomeNest.')
+        land_use = st.selectbox('Loại đất theo hồ sơ', list(LAND_USES), format_func=LAND_USES.get,
+                               key='cp_value_land_use', persist_state='session')
+        start = st.text_input('Đoạn đường bắt đầu từ', max_chars=200, key='cp_value_segment_from', persist_state='session',
+                              help='Nhập mốc đúng theo bảng giá đã xác minh; không tự đoán tên đoạn đường.')
+        end = st.text_input('Đoạn đường kết thúc tại', max_chars=200, key='cp_value_segment_to', persist_state='session')
+        position = st.selectbox('Vị trí trong bảng giá nếu đã biết', [None, 'VT1', 'VT2', 'VT3', 'VT4'],
+            format_func=lambda v: v or 'Chưa xác định', key='cp_value_gov_position_code', persist_state='session')
+        depth = st.number_input('Độ sâu áp dụng theo bảng giá (m)', min_value=0.0, max_value=1e6,
+                                value=None, key='cp_value_gov_depth_m', persist_state='session')
+        surface = st.selectbox('Bề mặt lối vào theo hồ sơ', list(SURFACES), format_func=SURFACES.get,
+                               key='cp_value_gov_road_surface', persist_state='session')
+        standard = st.checkbox('Theo hồ sơ, thửa đất thuộc trường hợp tiêu chuẩn của bảng giá',
+                                key='cp_value_gov_standard_case', persist_state='session')
+    return {'land_use': land_use, 'segment_from': start, 'segment_to': end,
+            'government_context': {'administrative_system': 'current_2025', 'standard_case': standard,
+                                   'depth_m': depth, 'road_surface': surface, 'position_code': position}}
+
+
+def _inputs():
+    kind = st.selectbox('Loại bất động sản *', TYPE_VALUES, key='cp_value_type', persist_state='session')
+    area = st.number_input('Diện tích định giá (m²) *', min_value=0.0, max_value=1e9, step=1.0,
+        key='cp_value_area', persist_state='session', help='Dùng cùng cơ sở diện tích với tin so sánh: diện tích đất hoặc sử dụng/sàn. Không cộng hai loại diện tích.')
+    provinces = {unit.code: unit.name for unit in province_options()}
+    province_code = st.selectbox('Tỉnh/thành phố', list(provinces), index=None, format_func=provinces.get,
+        key='cp_value_province_code', on_change=_province_changed, persist_state='session')
+    wards = {unit.code: unit.name for unit in wards_for_province(province_code)}
+    if st.session_state.get('cp_value_ward_code') not in wards:
+        st.session_state.cp_value_ward_code = None
+    ward_code = st.selectbox('Phường/xã', list(wards), index=None, format_func=wards.get,
+        disabled=not province_code, key='cp_value_ward_code', persist_state='session')
+    street = st.text_input('Tên đường hoặc khu vực', max_chars=200, key='cp_value_street', persist_state='session')
+    with st.expander('Địa chỉ chi tiết hoặc khu vực đối chiếu khác'):
+        st.text_input('Số nhà / lô / thửa · tùy chọn', max_chars=60, key='cp_value_house_number', persist_state='session')
+        if kind == 'Căn hộ':
+            st.text_input('Số căn / phòng · tùy chọn', max_chars=60, key='cp_value_apartment_number', persist_state='session')
+        location = st.text_input('Khu vực đối chiếu', max_chars=200, key='cp_value_location', persist_state='session',
+            help='Dùng tên khu vực đầy đủ khớp tin cũ nếu chưa chọn tỉnh/thành và phường/xã. Không đối chiếu chỉ theo tên đường.')
+        title = st.text_input('Tên tài sản · tùy chọn', max_chars=200, key='cp_value_title', persist_state='session')
+    with st.expander('Tùy chọn phương pháp và giao dịch'):
+        modes = ['micro', 'basic'] if demo_catalog_enabled() else ['ml', 'micro', 'basic']
+        if st.session_state.get('cp_value_mode') not in (None, *modes):
+            st.session_state.cp_value_mode = modes[0]
+        mode = st.selectbox('Phương pháp', modes,
+            format_func={'ml': 'Model ML xuất ngày 20/11/2026', 'micro': 'Đối chiếu vị trí vi mô', 'basic': 'Trung vị tin chào bán cùng khu vực (dữ liệu cũ)'}.get,
+            key='cp_value_mode', persist_state='session')
+        transaction = st.selectbox('Nhu cầu tài sản', ['Bán', 'Cho thuê'], key='cp_value_transaction', persist_state='session')
+        period = st.selectbox('Kỳ thuê', ['month', 'day', 'year'], format_func={'month': 'Tháng', 'day': 'Ngày', 'year': 'Năm'}.get,
+            key='cp_value_period', persist_state='session') if transaction == 'Cho thuê' else None
+    subject = {'type': kind, 'area': area, 'status': transaction,
+        'transaction': 'rent' if transaction == 'Cho thuê' else 'sale', 'location': location, 'title': title,
+        'province': provinces.get(province_code, ''), 'ward': wards.get(ward_code, ''), 'street': street,
+        'house_number': st.session_state.get('cp_value_house_number', '')}
+    if province_code:
+        subject['province_code'] = province_code
+    if ward_code:
+        subject['ward_code'] = ward_code
+    if kind == 'Căn hộ':
+        subject['apartment_number'] = st.session_state.get('cp_value_apartment_number', '')
+    if period:
+        subject['rental_period'] = period
+    if mode == 'micro':
+        subject['micro_features'] = _features(kind)
+    elif mode == 'ml':
+        with st.expander('Thông tin bổ sung cho model ML · chỉ nhập dữ kiện đã biết'):
+            for field, label in (('bedrooms', 'Phòng ngủ'), ('bathrooms', 'Phòng tắm'), ('floors', 'Số tầng')):
+                value = st.number_input(label, min_value=0, max_value=100, value=None,
+                    step=1, key='cp_value_ml_' + field, persist_state='session')
+                if value is not None:
+                    subject[field] = value
+            for field, label in (('frontage', 'Mặt tiền (m)'), ('road_width', 'Độ rộng đường (m)')):
+                value = st.number_input(label, min_value=0.1, value=None,
+                    key='cp_value_ml_' + field, persist_state='session')
+                if value is not None:
+                    subject[field] = value
+            description = st.text_area('Mô tả tài sản', max_chars=3000, key='cp_value_ml_description', persist_state='session')
+            if description:
+                subject['description'] = description
+        st.caption('Trường chưa biết được để thiếu để model xử lý; không dùng giá chào làm đặc trưng dự đoán.')
+    else:
+        st.caption('Phương pháp cơ bản chỉ dùng khu vực, loại tài sản và diện tích; chưa kiểm tra độ mới hay điều chỉnh vị trí vi mô.')
+    if transaction != 'Cho thuê':
+        subject.update(_government_inputs(kind))
+    return subject, mode
+
+
+def start_listing(snapshot, ui):
+    st.session_state._cp_listing_draft = listing_draft(snapshot['subject'])
+    ui.navigate('editor')
+
+
+def render_valuation(records, ui):
+    ui.heading('Định giá bất động sản', 'Nhập thông tin → phân tích → xem giá tham khảo → có thể đăng bán. Không cần đăng tin trước.', 'query_stats')
+    if '_cp_value_subject' in st.session_state:
+        st.session_state.cp_valuation_tool = 'Định giá và lưu'
+    elif st.session_state.get('_open_batch_from_services'):
+        st.session_state.cp_valuation_tool = 'Phân tích hiện có'
+    tool = st.segmented_control('Công cụ định giá', ['Định giá và lưu', 'Phân tích hiện có', 'Đối chiếu vị trí vi mô'],
+        default='Định giá và lưu', key='cp_valuation_tool', persist_state='session')
+    if tool == 'Phân tích hiện có':
+        from homenest.valuation.valuation import render_valuation as existing_valuation
+        existing_valuation([row for row in public_catalog(records) if row.get('status') == 'Bán'])
+        return
+    if tool == 'Đối chiếu vị trí vi mô':
+        from homenest.valuation.micro_location_view import render_micro_location
+        render_micro_location(public_catalog(records))
+        return
+    _seed_subject()
+    inputs, results = st.columns([1, 1], gap='large')
+    with inputs, st.container(border=True):
+        st.subheader('1. Thông tin bất động sản', anchor=False)
+        st.caption('Nhập diện tích và tỉnh/thành + phường/xã, hoặc khu vực đối chiếu. Các đặc điểm khác là tùy chọn.')
+        catalog = {row['id']: row for row in public_catalog(records)}
+        if st.session_state.get('cp_value_listing') not in (None, *catalog):
+            st.session_state.cp_value_listing = None
+        selected = st.selectbox('Tin công khai hoặc tài sản tự nhập', [None, *catalog],
+            format_func=lambda v: 'Nhập thông tin tài sản' if v is None else f"#{v} · {catalog[v].get('title', '')}",
+            key='cp_value_listing', persist_state='session')
+        if selected is None:
+            subject, mode = _inputs()
+        else:
+            current_address = is_current_address_record(catalog[selected])
+            st.text(primary_address(catalog[selected]))
+            if not current_address:
+                st.warning('Tin chưa xác minh địa chỉ hành chính mới. Hãy cập nhật tin trước khi dùng làm tài sản định giá.')
+            st.caption('Thông tin lấy từ tin công khai trên server; không dùng chính tin đó làm mẫu giá.')
+            modes = ['micro', 'basic'] if demo_catalog_enabled() else ['ml', 'micro', 'basic']
+            mode = st.selectbox('Phương pháp cho tin đã chọn', modes,
+                format_func={'ml': 'Model ML xuất ngày 20/11/2026', 'micro': 'Đối chiếu vị trí vi mô',
+                             'basic': 'Trung vị tin chào bán'}.get, key='cp_value_selected_mode')
+            subject = {'listing_id': selected}
+        if st.button('Định giá ngay', type='primary', icon=':material/query_stats:', key='cp_value_estimate',
+                     width='stretch', disabled=selected is not None and not is_current_address_record(catalog[selected])):
+            st.session_state.pop('_cp_valuation_preview', None)
+            st.session_state.pop('_cp_valuation_error', None)
+            try:
+                if selected is None:
+                    subject = normalize_subject(subject)
+                with st.spinner('Đang kiểm tra dữ liệu, phạm vi và các mẫu định giá…'):
+                    response = client.post('/valuation-previews', {'mode': mode, 'subject': subject})
+                preview = response.get('preview')
+                if (not isinstance(preview, dict) or not isinstance(preview.get('result'), dict)
+                        or not isinstance(preview.get('subject'), dict) or not isinstance(preview.get('id'), str)):
+                    raise ValuationAPIError(INSUFFICIENT_MESSAGE)
+                canonical = normalize_subject(preview['subject'])
+                checked_result(preview['result'], canonical['area'])
+                st.session_state._cp_valuation_preview = preview
+                st.session_state._cp_valuation_request = str(uuid4())
+            except (ValuationAPIError, PortalError) as error:
+                st.session_state._cp_valuation_error = str(error)
+    with results, st.container(border=True):
+        st.subheader('2. Kết quả định giá', anchor=False)
+        if st.session_state.get('_cp_valuation_error'):
+            st.error(st.session_state._cp_valuation_error)
+        preview = st.session_state.get('_cp_valuation_preview')
+        if preview:
+            st.caption('Kết quả theo thông tin tại lần bấm Định giá gần nhất. Bấm lại nếu bạn đã chỉnh sửa thông tin.')
+            render_snapshot(preview, 'cp_value_preview')
+            if st.button('Lưu kết quả này vào lịch sử', key='cp_value_save', icon=':material/save:'):
+                saved = client.post('/valuations', {'preview_id': preview['id'], 'request_id': st.session_state._cp_valuation_request})
+                st.session_state._cp_last_saved_valuation = saved['valuation']['id']
+                flash('Đã lưu kết quả định giá vào lịch sử riêng của bạn.')
+            if preview['subject'].get('transaction') != 'rent' and preview['subject'].get('status') != 'Cho thuê':
+                st.button('Đăng bán bất động sản này', type='primary', key='cp_value_sell', icon=':material/add_home:',
+                    on_click=start_listing, args=(preview, ui), width='stretch')
+                st.caption('Chuyển thông tin sang biểu mẫu để chỉnh sửa và tự nhập giá chào. Tin chỉ công khai sau khi Admin phê duyệt.')
+        else:
+            st.info('Nhập thông tin bên cạnh rồi chọn Định giá ngay để xem kết quả từ dữ liệu HomeNest.')
+    st.button('Xem lịch sử định giá', on_click=ui.navigate, args=('valuation_history',), key='cp_value_history')

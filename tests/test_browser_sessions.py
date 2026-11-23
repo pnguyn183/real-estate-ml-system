@@ -15,10 +15,10 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import api
-import api_client
-import auth_store
-from auth_store import AccountStore
-from internal_auth import _token_payload, issue_token
+from homenest.integrations import api_client
+from homenest.auth import auth_store
+from homenest.auth.auth_store import AccountStore
+from homenest.auth.internal_auth import _token_payload, issue_token
 
 
 class BrowserSessionTests(unittest.TestCase):
@@ -89,14 +89,14 @@ class BrowserSessionTests(unittest.TestCase):
         user = self.store.get_user('user@example.test')
         original = issue_token(user, expires_at=now + 60)
         browser = self.create(token=original['access_token']).json()
-        with patch('auth_store.time.time', return_value=now + 40):
+        with patch('homenest.auth.auth_store.time.time', return_value=now + 40):
             restored = self.restore(browser['browser_session'])
         self.assertEqual(restored.status_code, 200)
         self.assertEqual(restored.json()['expires_at'], now + 60)
         self.assertEqual(_token_payload(restored.json()['access_token'])['exp'], now + 60)
         with self.store._connection() as connection:
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM browser_sessions').fetchone()[0], 1)
-        with patch('auth_store.time.time', return_value=now + 60):
+        with patch('homenest.auth.auth_store.time.time', return_value=now + 60):
             self.assertEqual(self.restore(browser['browser_session']).status_code, 401)
             with self.assertRaises(ValueError):
                 self.store.create_browser_session(user['email'], 0, now + 60)

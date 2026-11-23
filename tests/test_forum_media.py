@@ -4,7 +4,7 @@ import unittest
 
 from PIL import Image
 
-from forum_media import prepare_forum_images
+from homenest.media.forum_media import prepare_forum_images
 
 
 def uploaded_image(image, image_format="PNG", exif=None):

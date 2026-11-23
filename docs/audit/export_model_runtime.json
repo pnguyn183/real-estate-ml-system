@@ -1,0 +1,79 @@
+{
+  "version": "20261120_092027",
+  "model_path": "C:\\Users\\ADMIN\\Downloads\\final\\real-estate-price-model-20261120_092027\\model\\price_model.joblib",
+  "sha256": "9c21a695703e21bc1411b2f50dfd870a4d21c51bf8dae716350d486d64f6c766",
+  "python": "3.14.7",
+  "dependencies": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.5",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0"
+  },
+  "observed_categories": {
+    "property_type": [
+      "apartment",
+      "house",
+      "land",
+      "office",
+      "shophouse",
+      "villa_townhouse",
+      "warehouse"
+    ],
+    "listing_type": [
+      "Tin VIP Ba\u0323c",
+      "Tin VIP Kim C\u01b0\u01a1ng",
+      "Tin VIP Va\u0300ng",
+      "Tin th\u01b0\u1eddng",
+      "sell"
+    ],
+    "province_slug": [
+      "ba-ria-vung-tau",
+      "bac-ninh",
+      "binh-dinh",
+      "binh-duong",
+      "binh-phuoc",
+      "binh-thuan",
+      "ca-mau",
+      "central-metropolitan",
+      "da-nang",
+      "dak-lak",
+      "dong-nai",
+      "ha-noi",
+      "hai-phong",
+      "ho-chi-minh",
+      "hoa-binh",
+      "hoa-loi",
+      "hue",
+      "khanh-hoa",
+      "lam-dong",
+      "long-an",
+      "my-2",
+      "noi-oriental",
+      "phu-tho",
+      "quang-ngai",
+      "quang-tri",
+      "quy-11",
+      "residence",
+      "tay-46",
+      "tay-ninh",
+      "thai-binh",
+      "thai-son",
+      "tien-giang"
+    ]
+  },
+  "prediction": {
+    "predicted_price_vnd": 1496114158.7086177,
+    "predicted_price_billion_vnd": 1.4961,
+    "price_per_m2_vnd": 14961141.587086176,
+    "confidence_low_vnd": 0.0,
+    "confidence_high_vnd": 6074239460.807999,
+    "confidence_score": 0.708,
+    "feature_quality_score": 1.0,
+    "explanations": [
+      "Area is the strongest numeric signal for the valuation.",
+      "District and province help the model capture local market level.",
+      "Listing text contributes semantic signals such as legal status, furniture, and frontage.",
+      "Confidence range uses the model validation residual, currently about 4.58B VND."
+    ]
+  }
+}

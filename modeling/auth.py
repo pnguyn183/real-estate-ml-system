@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Literal, Optional
 
 from fastapi import HTTPException, status
+from filelock import FileLock
 
 Role = Literal["admin", "manager", "user"]
 
@@ -84,16 +85,37 @@ class FileUserStore:
     def save(self, user: UserRecord) -> UserRecord:
         # Save or update a user record atomically to the JSON store
         with self._lock:
-            data = self._read()
-            users = data.get("users", [])
-            for index, existing in enumerate(users):
-                if existing["id"] == user.id:
-                    users[index] = user.__dict__
-                    break
-            else:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with FileLock(str(self.path) + ".lock"):
+                data = self._read()
+                users = data.get("users", [])
+                for index, existing in enumerate(users):
+                    if existing["id"] == user.id:
+                        users[index] = user.__dict__
+                        break
+                else:
+                    users.append(user.__dict__)
+                data["users"] = users
+                self._write(data)
+        return user
+
+    def create_initial_admin(self, user: UserRecord) -> UserRecord:
+        if user.role != "admin":
+            raise ValueError("Initial administrator must have the admin role")
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with FileLock(str(self.path) + ".lock"):
+                data = self._read()
+                users = data.get("users", [])
+                if any(item.get("role") == "admin" for item in users):
+                    raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                        detail="An administrator already exists")
+                if any(item.get("email") == user.email for item in users):
+                    raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                        detail="Email already registered")
                 users.append(user.__dict__)
-            data["users"] = users
-            self._write(data)
+                data["users"] = users
+                self._write(data)
         return user
 
     def count(self) -> int:
@@ -149,6 +171,13 @@ class AuthService:
 
     def register(self, email: str, password: str, full_name: str = "") -> UserRecord:
         # Register a new user and return the created UserRecord
+        return self.store.save(self._create_user(email, password, full_name, "user"))
+
+    def create_initial_admin(self, email: str, password: str, full_name: str = "") -> UserRecord:
+        user = self._create_user(email, password, full_name, "admin")
+        return self.store.create_initial_admin(user)
+
+    def _create_user(self, email: str, password: str, full_name: str, role: Role) -> UserRecord:
         email = normalize_email(email)
         validate_email(email)
         validate_password(password)
@@ -156,7 +185,6 @@ class AuthService:
         if self.store.get_by_email(email):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
-        role: Role = "admin" if self.store.count() == 0 else "user"
         now = utc_timestamp()
         user = UserRecord(
             id=secrets.token_urlsafe(16),
@@ -168,7 +196,7 @@ class AuthService:
             created_at=now,
             updated_at=now,
         )
-        return self.store.save(user)
+        return user
 
     def authenticate(self, email: str, password: str) -> UserRecord:
         # Authenticate credentials and update last_login_at
@@ -369,10 +397,10 @@ def raise_invalid_token() -> None:
 
 
 def build_auth_service() -> AuthService:
-    # Construct AuthService using environment configuration (dev defaults allowed)
+    # Construct AuthService using explicitly configured environment values.
     users_path = Path(os.environ.get("AUTH_USERS_PATH", "artifacts/auth/users.json"))
     secret = os.environ.get("AUTH_SECRET_KEY", "")
     if not secret:
-        secret = "dev-only-change-this-auth-secret-key-32"
+        raise RuntimeError("AUTH_SECRET_KEY is required; configure a unique secret before starting the API")
     expire_minutes = int(os.environ.get("AUTH_TOKEN_EXPIRE_MINUTES", str(DEFAULT_TOKEN_EXPIRE_MINUTES)))
     return AuthService(FileUserStore(users_path), secret, expire_minutes)

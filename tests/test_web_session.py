@@ -12,7 +12,7 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient
 
 import web
-from api_client import ValuationAPIError
+from homenest.integrations.api_client import ValuationAPIError
 
 
 class WebSessionTests(unittest.TestCase):

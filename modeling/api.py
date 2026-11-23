@@ -6,6 +6,7 @@ Provides REST endpoints for price predictions with comprehensive documentation
 from __future__ import annotations
 
 import json
+import hmac
 import logging
 import os
 import sys
@@ -22,16 +23,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-try:
-    from modeling.auth import ROLES, AuthService, Role, UserRecord, build_auth_service, require_minimum_role
-    from modeling.price_model import RealEstatePriceModel
-except ImportError:
-    from auth import ROLES, AuthService, Role, UserRecord, build_auth_service, require_minimum_role
-    from price_model import RealEstatePriceModel
+from modeling.auth import ROLES, AuthService, Role, UserRecord, build_auth_service, require_minimum_role
+from modeling.price_model import RealEstatePriceModel
+from homenest.ml.export_runtime import (configured_model_path, export_root, verify_export,
+                                        verify_loaded_model, MODEL_SHA256)
 
 
 # Configuration
-MODEL_PATH = Path(os.environ.get("MODEL_PATH", "artifacts/models/price_model.joblib"))
+MODEL_PATH = configured_model_path()
 HOST = os.environ.get("API_HOST", "0.0.0.0")
 PORT = int(os.environ.get("API_PORT", "8000"))
 
@@ -108,7 +107,7 @@ class PropertyFeatures(BaseModel):
 
 class PredictionRequest(BaseModel):
     """Single or batch prediction request"""
-    properties: List[PropertyFeatures] = Field(..., min_length=1, description="List of properties to predict")
+    properties: List[PropertyFeatures] = Field(..., min_length=1, max_length=100, description="List of properties to predict")
     include_confidence: bool = Field(False, description="Include confidence interval in response")
 
 
@@ -125,6 +124,10 @@ class PredictionResponse(BaseModel):
     explanations: List[str] = Field(default_factory=list, description="Human-readable model signals")
     prediction_date: str = Field(..., description="Prediction timestamp")
     latency_ms: float = Field(..., description="Prediction latency in milliseconds")
+    model_version: Optional[str] = None
+    artifact_sha256: Optional[str] = None
+    interval_method: Optional[str] = None
+    quality_note: Optional[str] = None
 
 
 class BatchPredictionFailure(BaseModel):
@@ -158,6 +161,8 @@ class ModelInfo(BaseModel):
     model_metrics: Optional[Dict[str, float]] = Field(None, description="Model metrics (MAE, RMSE, R²)")
     model_path: str = Field(..., description="Model file path")
     last_update: Optional[str] = Field(None, description="Last model update time")
+    artifact_sha256: Optional[str] = None
+    feature_schema: Optional[Dict[str, Any]] = None
 
 
 class UserPublic(BaseModel):
@@ -222,8 +227,29 @@ def get_model() -> RealEstatePriceModel:
     mtime = (model_stat.st_mtime_ns, model_stat.st_size, model_stat.st_ino)
     if _model is None or _model_mtime != mtime:
         logger.info("Loading model from %s", MODEL_PATH)
+        is_export = MODEL_PATH.resolve() == export_root() / 'model/price_model.joblib'
+        if is_export:
+            verify_export()  # Must precede executable joblib deserialization.
+            import modeling.price_model as inference_module
+            if Path(inference_module.__file__).resolve() != export_root() / 'src/modeling/price_model.py':
+                raise RuntimeError('Use scripts/run_export_ml.py for the isolated export runtime')
         loaded = RealEstatePriceModel.load(str(MODEL_PATH))
         metadata = dict(getattr(loaded, "metadata", None) or {})
+        if is_export:
+            metadata = verify_loaded_model(loaded, inference_module.__file__)
+            # Readiness includes an actual forward pass, not merely unpickling.
+            sample = json.loads((export_root() / 'sample_input.json').read_text(encoding='utf-8'))
+            probe = loaded.predict(sample)
+            import math
+            if not math.isfinite(probe['predicted_price_vnd']) or probe['predicted_price_vnd'] <= 0:
+                raise RuntimeError('Export prediction probe failed')
+            metadata = {**metadata, 'artifact_sha256': MODEL_SHA256}
+            categorical = next((transformer, columns) for name, transformer, columns in
+                               loaded.model.named_steps['preprocessor'].transformers_ if name == 'cat')
+            transformer, columns = categorical
+            metadata['observed_categories'] = {name: [str(v) for v in values] for name, values in
+                zip(columns, transformer.named_steps['onehot'].categories_)
+                if name in {'property_type', 'listing_type', 'province_slug'}}
         # Older plain estimators can have metadata matching their versioned name.
         # Stable legacy artifacts without embedded lineage have unknown metadata.
         if not metadata and MODEL_PATH.stem.startswith("price_model_v"):
@@ -285,6 +311,32 @@ def require_roles(*roles: Role) -> Callable[[UserRecord], UserRecord]:
     return dependency
 
 
+def prediction_access(*roles: Role):
+    """A separate server credential grants inference only, never account admin."""
+    def dependency(token: str = Depends(get_bearer_token)):
+        service_key = os.environ.get('HOMENEST_ML_SERVICE_TOKEN', '')
+        if len(service_key.encode('utf-8')) >= 32 and hmac.compare_digest(token.encode(), service_key.encode()):
+            return None
+        user = _auth_service.user_from_token(token)
+        require_minimum_role(user, roles)
+        return user
+    return dependency
+
+
+def validate_export_features(record):
+    if MODEL_PATH.resolve() != export_root() / 'model/price_model.joblib':
+        return
+    if (not record.get('area_m2') or record.get('listing_type') != 'sell'
+            or record.get('property_type') not in {'apartment', 'house', 'land', 'villa_townhouse', 'office', 'shophouse', 'warehouse'}
+            or not record.get('province_slug')):
+        raise HTTPException(422, 'Export inference requires positive area, supported property type, sell and province_slug')
+    if (record.get('latitude') is None) != (record.get('longitude') is None):
+        raise HTTPException(422, 'Coordinates require both latitude and longitude')
+    observed = (_model_metadata or {}).get('observed_categories') or {}
+    if observed.get('property_type') and record['property_type'] not in observed['property_type']:
+        raise HTTPException(422, 'Property type was not observed in the fitted model')
+
+
 def login_rate_limit_key(request: Request, email: str) -> str:
     host = request.client.host if request.client else "unknown"
     return f"{host}:{email.strip().lower()}"
@@ -326,10 +378,11 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for frontend
+# Only explicitly configured browser clients receive CORS access.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")],
+    allow_origins=[origin.strip() for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+                   if origin.strip()],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["Authorization", "Content-Type"],
@@ -352,7 +405,7 @@ async def add_security_headers(request, call_next):
 
 @app.post("/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED, tags=["Auth"])
 async def register_account(request: RegisterRequest):
-    """Register a new account. The first account becomes admin; later accounts become user."""
+    """Register a regular account; administrators are provisioned locally."""
     user = _auth_service.register(request.email, request.password, request.full_name)
     token = _auth_service.create_access_token(user)
     return AuthResponse(
@@ -456,7 +509,7 @@ async def readiness_check():
 
 
 @app.get("/model/info", response_model=ModelInfo, tags=["Model"])
-async def model_info(user: UserRecord = Depends(require_roles("manager", "admin"))):
+async def model_info(user = Depends(prediction_access("manager", "admin"))):
     """Get current model information. Manager or admin only."""
     try:
         if not MODEL_PATH.exists():
@@ -469,7 +522,9 @@ async def model_info(user: UserRecord = Depends(require_roles("manager", "admin"
             training_sample_count=metadata.get("sample_count"),
             model_metrics=metadata.get("metrics"),
             model_path=str(MODEL_PATH),
-            last_update=metadata.get("updated_at")
+            last_update=metadata.get("updated_at"),
+            artifact_sha256=metadata.get('artifact_sha256'),
+            feature_schema=metadata.get('feature_schema'),
         )
     except HTTPException:
         raise
@@ -481,7 +536,7 @@ async def model_info(user: UserRecord = Depends(require_roles("manager", "admin"
 @app.post("/predict", response_model=PredictionResponse, tags=["Predictions"])
 async def predict_single(
     property: PropertyFeatures,
-    user: UserRecord = Depends(require_roles("user", "manager", "admin")),
+    user = Depends(prediction_access("user", "manager", "admin")),
 ):
     """Predict price for a single property. Any authenticated active user."""
     try:
@@ -493,6 +548,7 @@ async def predict_single(
         
         # Convert to dict format expected by model
         record = property.model_dump(exclude_none=False)
+        validate_export_features(record)
         prediction = model.predict(record)
         
         latency_ms = (time.time() - start_time) * 1000
@@ -513,7 +569,11 @@ async def predict_single(
             feature_quality_score=prediction.get("feature_quality_score"),
             explanations=prediction.get("explanations", []),
             prediction_date=datetime.now(timezone.utc).isoformat(),
-            latency_ms=latency_ms
+            latency_ms=latency_ms,
+            model_version=(_model_metadata or {}).get('version'),
+            artifact_sha256=(_model_metadata or {}).get('artifact_sha256'),
+            interval_method='test_residual_p80_with_relative_floor',
+            quality_note='Residual range and completeness score are not calibrated probabilities.',
         )
     except HTTPException:
         raise
@@ -528,7 +588,7 @@ async def predict_single(
 @app.post("/predict/batch", response_model=BatchPredictionResponse, tags=["Predictions"])
 async def predict_batch(
     request: PredictionRequest,
-    user: UserRecord = Depends(require_roles("manager", "admin")),
+    user = Depends(prediction_access("manager", "admin")),
 ):
     """Predict prices for multiple properties. Manager or admin only."""
     try:
@@ -545,6 +605,7 @@ async def predict_batch(
             item_start_time = time.perf_counter()
             try:
                 record = property.model_dump(exclude_none=False)
+                validate_export_features(record)
                 prediction_result = model.predict(record)
                 
                 latency_ms = (time.perf_counter() - item_start_time) * 1000
@@ -561,7 +622,10 @@ async def predict_batch(
                         feature_quality_score=prediction_result.get("feature_quality_score"),
                         explanations=prediction_result.get("explanations", []),
                         prediction_date=datetime.now(timezone.utc).isoformat(),
-                        latency_ms=latency_ms
+                        latency_ms=latency_ms,
+                        model_version=(_model_metadata or {}).get('version'),
+                        artifact_sha256=(_model_metadata or {}).get('artifact_sha256'),
+                        interval_method='test_residual_p80_with_relative_floor',
                     )
                 )
             except Exception as e:

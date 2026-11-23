@@ -1,6 +1,8 @@
 """HomeNest: listing management and comparable asking-price analysis."""
 from datetime import datetime, timedelta, timezone
 from contextlib import nullcontext
+from base64 import b64encode
+from html import escape
 from pathlib import Path
 from statistics import median
 from uuid import uuid4
@@ -8,23 +10,48 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from api_client import (ValuationAPIError, health as valuation_health,
-                        login_account, register_account, update_account_profile)
-from forum_media import MAX_FORUM_IMAGES, prepare_forum_images
-from forum_view import format_forum_time, render_forum_header, render_forum_home
-from services_view import render_services_page
-from design_view import render_design_page
-from session_auth import (current_identity, oidc_auth_configured,
+from homenest.integrations.api_client import (ValuationAPIError, health as valuation_health,
+                        login_account, update_account_profile)
+from homenest.media.forum_media import MAX_FORUM_IMAGES, prepare_forum_images
+from homenest.media.listing_media import MAX_LISTING_IMAGES, prepare_listing_images, readable_listing_image
+from homenest.community.forum_view import format_forum_time, render_forum_header, render_forum_home
+from homenest.pages.services_view import render_services_page
+from homenest.pages.design_view import render_design_page
+from homenest.auth.session_auth import (current_identity, oidc_auth_configured,
                           oidc_id_token_exposed, api_bearer_token)
-from storage import (IMAGES_DIR, load_properties, save_properties, load_users,
+from homenest.data.storage import (IMAGES_DIR, load_properties, save_properties, load_users,
                      save_users, load_messages, save_messages, load_forum_posts,
                      save_forum_posts, DataStoreError)
-from valuation import render_valuation
-from landing import photo_uri, render_landing
-from admin_accounts import render_accounts
-from admin_ui import admin_heading
-import admin_dashboard
-import browser_auth
+from homenest.data.gateway import load_properties
+from homenest.data.storage import transaction
+from homenest.valuation.valuation import render_valuation
+from homenest.valuation.micro_location_view import render_micro_location
+from homenest.listings.listing_integrity_view import render_listing_integrity
+from homenest.pages.landing import photo_uri, render_landing
+from homenest.admin.admin_accounts import render_accounts
+from homenest.admin.admin_ui import admin_heading, positive
+from homenest.admin.admin_agent_view import render_agent_status
+from homenest.admin import admin_dashboard
+from homenest.auth import browser_auth
+from homenest.auth.account_settings import render_account_settings
+from homenest.auth.registration_verification_view import render_registration, clear_registration_state
+from homenest.community.feedback_view import render_feedback_invitation, render_admin_feedback
+from homenest.auth.password_reset_view import render_password_reset, clear_password_reset_state
+from homenest.recommendations.recommendation_view import render_recommendation_section, render_recommendations_page
+from homenest.review.review_case_view import literal_text
+from homenest.listings.publication_visibility import public_listings, can_view_listing
+from homenest.listings.publication_price_view import render_price_review, render_publication_admin
+from homenest.listings.publication_service import queue_publication, ensure_publication_worker, decide_pending_publication
+from homenest.listings.listing_address import (confirm_listing_address, is_current_address_record,
+                             legacy_address_value, primary_address, validate_listing_address)
+from homenest.listings.listing_address_view import render_listing_address
+from homenest.listings.publication_duplicate_history import remember_submission
+from customer_portal.router import render_customer_page
+from customer_portal.ui import PortalUI
+from customer_portal.comparison_view import toggle_comparison
+from customer_portal.editor_context import render_context, validate_context
+from customer_portal.services.catalog import public_catalog
+from customer_portal.utils.display import money as customer_money, price_suffix
 
 st.set_page_config(page_title="HomeNest | Phân tích bất động sản",
                    page_icon=":material/real_estate_agent:", layout="wide")
@@ -78,9 +105,10 @@ FORUM_ILLUSTRATIONS = {
 HERO_PHOTO = PROPERTY_PHOTOS[0]
 LOGIN_PHOTO = PROPERTY_ASSETS / "hero-residence.jpg"
 PROPERTY_TYPES = ["Căn hộ", "Nhà phố", "Đất nền", "Biệt thự", "Khác"]
-ADMIN_VIEWS = {"overview", "listings", "editor", "detail", "accounts", "duplicates", "reports", "settings", "messages"}
-MEMBER_VIEWS = {"overview", "valuation", "explore", "market", "services", "design", "forum", "contact",
-                "detail", "mine", "editor", "favorites", "messages", "profile"}
+ADMIN_VIEWS = {"overview", "listings", "editor", "detail", "accounts", "duplicates", "integrity", "reports", "settings", "messages", "account", "feedback", "price_review", "graph_analysis"}
+MEMBER_VIEWS = {"overview", "valuation", "micro_valuation", "explore", "market", "services", "design", "forum", "contact",
+                "detail", "mine", "editor", "favorites", "messages", "profile", "account", "recommendations",
+                "comparison", "valuation_history", "saved_searches", "notifications", "report_listing"}
 
 
 def allowed_view(view):
@@ -112,8 +140,8 @@ def heading(title, description, symbol="dashboard"):
         with copy:
             st.caption("HOMENEST / KHÔNG GIAN QUẢN TRỊ" if st.session_state.get("role") == "Admin"
                        else "HOMENEST / KHÔNG GIAN BẤT ĐỘNG SẢN")
-            st.title(f"{icon(symbol)} {title}")
-            st.caption(description)
+            st.title(f"{icon(symbol)} {literal_text(title)}")
+            st.caption(literal_text(description))
         with visual:
             image_name = {
                 "travel_explore": "city-residences.jpg",
@@ -131,6 +159,8 @@ def heading(title, description, symbol="dashboard"):
 
 
 def navigate(view, selected=None):
+    if st.session_state.get('role') == 'Admin' and view == 'duplicates':
+        view = 'integrity'
     if not allowed_view(view):
         st.session_state.flash_error = "Bạn không có quyền truy cập mục này."
         return
@@ -169,18 +199,22 @@ def logout():
 
 
 def clear_route_url():
-    for key in ("view", "id", "back", "topic"):
+    for key in ("view", "id", "back", "topic", "review_source"):
         st.query_params.pop(key, None)
 
 
 def write_route_url():
     values = {key: value for key, value in st.query_params.to_dict().items()
-              if key not in {"view", "id", "back", "topic"}}
+              if key not in {"view", "id", "back", "topic", "review_source"}}
     if st.session_state.get("logged_in"):
         view = st.session_state.get("view", "overview")
         if not allowed_view(view):
             return
         values["view"] = view
+        if st.session_state.get('role') == 'Admin' and view == 'integrity':
+            source = st.session_state.get('integrity_source', 'catalog')
+            if source in {'pipeline', 'combined', 'sample'}:
+                values['review_source'] = source
         if view in {"detail", "editor"} and st.session_state.get("selected_id") is not None:
             values["id"] = str(st.session_state.selected_id)
         if view == "detail":
@@ -199,13 +233,19 @@ def restore_route_url():
         return
     st.session_state._route_initialized = True
     requested = st.query_params.get("view")
+    if st.session_state.get('role') == 'Admin' and requested == 'duplicates':
+        requested = 'integrity'
     if not st.session_state.logged_in:
-        if requested in {"login", "register"}:
+        if requested in {"login", "register", "recovery"}:
             st.session_state.public_page = "auth"
             st.session_state.auth_screen = requested
         return
     if requested and allowed_view(requested):
         st.session_state.view = requested
+        if st.session_state.get('role') == 'Admin' and requested == 'integrity':
+            source = st.query_params.get('review_source', 'catalog')
+            if source in {'catalog', 'pipeline', 'combined', 'sample'}:
+                st.session_state.integrity_source = source
         if requested in {"detail", "editor"}:
             try:
                 selected = int(st.query_params.get("id", ""))
@@ -232,7 +272,8 @@ def can_manage(prop):
 
 def image_path(filename):
     candidate = (IMAGES_DIR / str(filename)).resolve()
-    return candidate if candidate.parent == IMAGES_DIR.resolve() and candidate.is_file() else None
+    return candidate if (candidate.parent == IMAGES_DIR.resolve() and candidate.is_file()
+                         and readable_listing_image(candidate)) else None
 
 
 def property_photo(prop):
@@ -248,16 +289,18 @@ def toggle_favorite(property_id):
     identity = current_identity()
     if not identity or identity["role"] == "Admin":
         return
-    favorites = list(st.session_state.favorites)
-    if property_id in favorites:
-        favorites.remove(property_id)
-    else:
-        favorites.append(property_id)
-    users = load_users()
-    users.setdefault(st.session_state.username, {})["favorites"] = favorites
     try:
-        save_users(users)
-    except OSError:
+        with transaction("users"):
+            users = load_users()
+            profile = users.setdefault(identity["username"], {})
+            favorites = list(profile.get("favorites", []))
+            if property_id in favorites:
+                favorites.remove(property_id)
+            else:
+                favorites.append(property_id)
+            profile["favorites"] = favorites
+            save_users(users)
+    except (OSError, DataStoreError):
         st.session_state.flash_error = "Chưa lưu được mục yêu thích. Vui lòng thử lại."
         return
     st.session_state.favorites = favorites
@@ -268,20 +311,27 @@ def render_card(prop, prefix):
         photo, is_actual_photo = property_photo(prop)
         st.image(str(photo), width="stretch")
         if not is_actual_photo:
-            st.caption("Ảnh tham khảo · Chưa có ảnh thực tế")
+            st.caption("Ảnh tham khảo · Chưa có ảnh thực tế khả dụng")
         with st.container(horizontal=True, key=f"property-tags-{prefix}-{prop['id']}"):
-            st.badge(prop.get("status", "Bán"), color="green" if prop.get("status") == "Bán" else "blue")
-            st.badge(prop.get("type", "Khác"), color="gray")
-        st.subheader(prop.get("title", "Chưa có tiêu đề"))
-        st.markdown(f"<span class='hn-property-price'>{money(prop.get('price'), compact=True)}</span>",
+            st.badge(literal_text(prop.get("status") or "Chưa xác định"), color="green" if prop.get("status") == "Bán" else "blue")
+            st.badge(literal_text(prop.get("type") or "Khác"), color="gray")
+        st.subheader(literal_text(prop.get("title") or "Chưa có tiêu đề"))
+        price_label = (customer_money(prop.get('price')) + price_suffix(prop)) if st.session_state.role != 'Admin' else money(prop.get('price'), compact=True)
+        st.markdown(f"<span class='hn-property-price'>{price_label}</span>",
                     unsafe_allow_html=True)
-        st.caption(f"{icon('location_on')} {prop.get('location', '')}")
-        st.caption(f"{icon('square_foot')} {prop.get('area', 0):g} m²  ·  "
-                   f"{icon('bed')} {prop.get('bedrooms', 0)} phòng ngủ")
-        description = prop.get("description", "")
-        st.write(description[:110].rstrip() + ("…" if len(description) > 110 else ""))
-        if prop.get("rating", 0) > 0:
-            st.caption(f"{icon('star')} {prop['rating']:g}/5 · {prop.get('reviews', 0)} đánh giá")
+        st.caption(f"{icon('location_on')} {literal_text(primary_address(prop))}")
+        if not is_current_address_record(prop):
+            st.badge('Địa chỉ cần xác minh', color='orange')
+        area = positive(prop.get('area'))
+        area_label = f'{area:g} m²' if area is not None else 'Chưa rõ diện tích'
+        bedrooms = positive(prop.get('bedrooms')) or 0
+        bedroom_label = f'{bedrooms:g} phòng ngủ' if prop.get('bedrooms') is not None else 'Chưa rõ số phòng'
+        st.caption(f"{icon('square_foot')} {area_label}  ·  {icon('bed')} {bedroom_label}")
+        description = prop.get("description") if isinstance(prop.get("description"), str) else ''
+        st.write(literal_text(description[:110].rstrip() + ("…" if len(description) > 110 else "")))
+        rating = positive(prop.get('rating'))
+        if rating is not None and rating <= 5:
+            st.caption(f"{icon('star')} {rating:g}/5 · {positive(prop.get('reviews')) or 0:g} đánh giá")
         with st.container(horizontal=True, gap="xsmall"):
             st.button("Chi tiết", icon=icon("open_in_new"), key=f"{prefix}_detail_{prop['id']}",
                       on_click=open_detail, args=(prop["id"],), type="primary")
@@ -290,6 +340,10 @@ def render_card(prop, prefix):
                       key=f"{prefix}_fav_{prop['id']}", on_click=toggle_favorite, args=(prop["id"],))
             st.button("Liên hệ", icon=icon("call"), key=f"{prefix}_contact_{prop['id']}",
                       on_click=open_detail, args=(prop["id"], True))
+            if st.session_state.role in {'User', 'Manager'}:
+                compared = prop['id'] in st.session_state.get('_customer_compare_ids', [])
+                st.button('Bỏ so sánh' if compared else 'So sánh', icon=icon('compare_arrows'),
+                          key=f"{prefix}_compare_{prop['id']}", on_click=toggle_comparison, args=(prop['id'],))
 
 
 def render_grid(properties, prefix):
@@ -300,9 +354,15 @@ def render_grid(properties, prefix):
 
 
 def table(properties):
-    rows = [{"ID": p["id"], "Tin đăng": p["title"], "Khu vực": p["location"],
+    rows = [{"ID": p["id"], "Tin đăng": p["title"], "Khu vực": primary_address(p),
+             "Địa chỉ": 'Đã xác nhận' if is_current_address_record(p) else 'Cần xác minh',
              "Loại": p["type"], "Giá chào (₫)": p["price"], "Diện tích (m²)": p["area"],
-             "Trạng thái": p["status"], "Ngày đăng": p.get("created_at", "")} for p in properties]
+             "Trạng thái": p["status"],
+             "Duyệt bài đăng": {'pending_price_review': 'Chờ duyệt, chưa công khai',
+                              'changes_requested': 'Cần chỉnh sửa để gửi lại',
+                            'price_rejected': 'Đã từ chối', 'published': 'Đã công khai'}.get(
+                                p.get('publication_status'), 'Tin hiện có'),
+             "Ngày đăng": p.get("created_at", "")} for p in properties]
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
         "Giá chào (₫)": st.column_config.NumberColumn(format="%,.0f"),
         "Diện tích (m²)": st.column_config.NumberColumn(format="%.1f"),
@@ -374,7 +434,7 @@ def render_overview(properties):
         with st.container(key="hn-member-home-hero"):
             with st.container(key="hn-member-home-hero-content"):
                 st.caption("HOMENEST · KHÔNG GIAN SỐNG CỦA BẠN")
-                st.markdown(f"# {greeting}")
+                st.markdown(f"# {literal_text(greeting)}")
                 st.write(
                     "Khám phá những không gian sống nổi bật, tìm tin phù hợp và tham khảo "
                     "mặt bằng giá — tất cả trong một trải nghiệm bất động sản liền mạch."
@@ -390,6 +450,8 @@ def render_overview(properties):
                     st.metric("Tin cho thuê", rent_count)
                     st.metric("Lựa chọn đang có", len(properties))
                 st.caption("Ảnh minh họa · Thông tin và giá tham khảo theo danh mục HomeNest")
+
+        render_recommendation_section(properties, render_card=render_card, navigate=navigate, limit=3)
 
         st.markdown("### Dự án & bất động sản tiêu biểu")
         st.caption(
@@ -480,7 +542,7 @@ def render_overview(properties):
 
 def render_admin_overview(properties):
     admin_dashboard.render_overview(properties, navigate=navigate, refresh=refresh_properties,
-                                    open_detail=open_detail, messages=load_messages())
+                                    messages=load_messages())
 
 
 def render_explore(properties):
@@ -508,11 +570,13 @@ def render_explore(properties):
     if not filtered:
         st.info("Chưa có kết quả. Hãy thử từ khóa khác hoặc nới bộ lọc.", icon=icon("search_off"))
         return
-    page_count = (len(filtered) - 1) // 9 + 1
+    preference = load_users().get(st.session_state.username, {}).get("page_size", 9)
+    page_size = preference if type(preference) is int and preference in {9, 18, 27} else 9
+    page_count = (len(filtered) - 1) // page_size + 1
     if st.session_state.get("search_page", 1) > page_count:
         st.session_state.search_page = 1
     page = st.selectbox("Trang kết quả", range(1, page_count + 1), key="search_page", persist_state="session")
-    render_grid(filtered[(page - 1) * 9:page * 9], "search")
+    render_grid(filtered[(page - 1) * page_size:page * page_size], "search")
 
 
 def request_delete(property_id):
@@ -525,6 +589,14 @@ def clear_delete():
 
 @st.dialog("Xóa tin đăng", icon=":material/delete:", on_dismiss=clear_delete)
 def confirm_delete(property_id):
+    # Dialog buttons rerun only this fragment, bypassing the app's auth check.
+    identity = current_identity()
+    if identity is None:
+        clear_delete()
+        st.rerun()
+        return
+    st.session_state.update(username=identity["username"], role=identity["role"],
+                            display_name=identity["display_name"])
     current = load_properties()
     prop = next((p for p in current if p["id"] == property_id), None)
     if not prop or not can_manage(prop):
@@ -534,9 +606,17 @@ def confirm_delete(property_id):
     left, right = st.columns(2)
     if left.button("Xóa tin", type="primary", icon=icon("delete"), key="confirm_delete"):
         try:
-            updated = [p for p in current if p["id"] != property_id]
-            save_properties(updated)
-        except OSError:
+            with transaction("properties"):
+                current = load_properties()
+                prop = next((p for p in current if p["id"] == property_id), None)
+                if prop is None or not can_manage(prop):
+                    st.error("Tin không còn tồn tại hoặc bạn không có quyền xóa.")
+                    return
+                if isinstance(prop.get('user_id'), str) and prop['user_id'].strip():
+                    remember_submission(prop)
+                updated = [p for p in current if p["id"] != property_id]
+                save_properties(updated)
+        except (OSError, DataStoreError):
             st.error("Chưa xóa được tin. Vui lòng thử lại.")
             return
         st.session_state.properties = updated
@@ -552,10 +632,39 @@ def render_detail(properties):
     prop = next((p for p in properties if p["id"] == st.session_state.selected_id), None)
     st.button("Quay lại danh sách", icon=icon("arrow_back"), on_click=navigate,
               args=(st.session_state.get("return_view", "overview"),), key="detail_back")
-    if prop is None:
+    if prop is None or not can_view_listing(prop, viewer_id=st.session_state.username, role=st.session_state.role):
         st.info("Tin đăng không còn trong danh mục.", icon=icon("info"))
         return
-    heading(prop["title"], prop["location"], "home_work")
+    heading(prop["title"], primary_address(prop), "home_work")
+    if not is_current_address_record(prop):
+        st.warning('Địa chỉ hành chính mới chưa được xác minh. Tin này chưa đủ căn cứ để đối chiếu theo phường/xã.')
+        if st.session_state.role == 'Admin' or can_manage(prop):
+            legacy = legacy_address_value(prop)
+            if legacy:
+                st.caption('Địa chỉ gốc cần đối chiếu: ' + literal_text(str(legacy)[:500]))
+    if prop.get('publication_status') == 'pending_price_review':
+        job = prop.get('publication_review_job') or {}
+        progress = {
+            'queued': 'Agent đã nhận tin và đang chờ rà soát.',
+            'reviewing': 'Agent đang rà soát thông tin bất động sản và nguồn giá tham chiếu.',
+            'completed': 'Agent đã gửi nhận xét cho admin. Tin đang chờ quyết định phê duyệt.',
+            'failed': 'Agent chưa hoàn tất rà soát tự động. Tin đã được giữ lại để admin kiểm tra.',
+        }.get(job.get('status'), 'Tin đang chờ admin kiểm tra và phê duyệt.')
+        st.warning('Tin chưa công khai. ' + progress, icon=icon('pending_actions'))
+        st.caption('Bạn có thể rời trang này. Chỉ người đăng và admin xem được tin cho đến khi được phê duyệt.')
+        st.button('Cập nhật trạng thái', icon=icon('refresh'), key='publication_status_refresh')
+        gate = (prop.get('pricing_review') or {}).get('publication_gate') or {}
+        if gate.get('status') == 'blocked':
+            st.error(str(gate.get('reason') or 'Giá chưa phù hợp với dữ liệu đối chiếu. Hãy chỉnh sửa để gửi rà soát lại.'),
+                     icon=icon('price_change'))
+        if (prop.get('duplicate_review') or {}).get('status') == 'needs_admin_review':
+            st.info('Tin có dấu hiệu trùng với lịch sử đăng của bạn và đã được chuyển admin xử lý.',
+                    icon=icon('content_copy'))
+    elif prop.get('publication_status') == 'changes_requested':
+        st.warning('Admin yêu cầu chỉnh sửa tin trước khi đăng. Xem nhận xét bên dưới và gửi lại sau khi cập nhật.',
+                   icon=icon('edit_note'))
+    elif prop.get('publication_status') == 'price_rejected':
+        st.error('Tin đã bị từ chối sau rà soát và chưa được công khai. Bạn có thể chỉnh sửa để gửi rà soát lại.')
     left, right = st.columns([2, 1])
     with left:
         images = [path for name in prop.get("images", []) if (path := image_path(name))]
@@ -566,26 +675,42 @@ def render_detail(properties):
                     st.image([str(path) for path in images[1:]], width="stretch")
         else:
             st.image(str(property_photo(prop)[0]), width="stretch")
-            st.caption("Ảnh tham khảo HomeNest · Người đăng chưa cung cấp ảnh thực tế.")
+            st.caption("Ảnh tham khảo HomeNest · Chưa có ảnh thực tế khả dụng.")
         st.subheader("Thông tin bất động sản")
         with st.container(horizontal=True):
-            st.metric("Diện tích", f"{prop['area']:g} m²", border=True)
-            st.metric("Phòng ngủ", prop["bedrooms"], border=True)
-            st.metric("Phòng tắm", prop["bathrooms"], border=True)
+            area = positive(prop.get('area'))
+            st.metric("Diện tích", f"{area:g} m²" if area is not None else 'Chưa xác định', border=True)
+            st.metric("Phòng ngủ", f"{positive(prop.get('bedrooms')) or 0:g}", border=True)
+            st.metric("Phòng tắm", f"{positive(prop.get('bathrooms')) or 0:g}", border=True)
         st.subheader("Mô tả chi tiết")
-        st.write(prop.get("description") or "Chưa có mô tả.")
+        st.write(literal_text(prop.get("description") or "Chưa có mô tả."))
+        declared = []
+        for field, labels in (
+            ('access_type', {'frontage': 'Mặt tiền đường', 'alley': 'Trong hẻm / ngõ'}),
+            ('terrain', {'flat': 'Tương đối bằng phẳng', 'slope': 'Có độ dốc', 'low_lying': 'Trũng, thấp'}),
+        ):
+            if prop.get(field) in labels:
+                declared.append(labels[prop[field]])
+        if declared or prop.get('disadvantages'):
+            from homenest.listings.publication_price_view import DISADVANTAGES
+            st.caption('ĐIỀU KIỆN DO NGƯỜI ĐĂNG KHAI BÁO · CHƯA XÁC MINH ĐỘC LẬP')
+            for fact in declared:
+                st.text(fact)
+            for fact in (prop.get('disadvantages') or []):
+                if isinstance(fact, str) and fact in DISADVANTAGES:
+                    st.text('Lưu ý: ' + DISADVANTAGES[fact])
     with right, st.container(border=True):
-        st.badge(prop["status"], color="green")
+        st.badge(literal_text(prop.get("status") or 'Chưa xác định'), color="green")
         st.subheader(money(prop["price"], True))
         st.caption(money(prop["price"]))
-        if prop.get("area", 0) > 0:
-            st.caption(f"Đơn giá · {money(prop['price'] / prop['area'])}/m²")
+        if area is not None and (unit_price := positive((positive(prop.get('price')) or 0) / area)) is not None:
+            st.caption(f"Đơn giá · {money(unit_price)}/m²")
         st.markdown(f"**{icon('call')} {'Thông tin liên hệ' if st.session_state.role == 'Admin' else 'Liên hệ người đăng'}**")
-        st.write(prop.get("contact") or "Chưa có thông tin liên hệ")
+        st.write(literal_text(prop.get("contact") or "Chưa có thông tin liên hệ"))
         owner = prop.get("user_id")
         users = load_users()
-        st.caption(f"Người đăng · {users.get(owner, {}).get('full_name') or owner or 'Ẩn danh'}")
-        st.caption(f"Ngày đăng · {prop.get('created_at', 'Chưa có thông tin')}")
+        st.caption(literal_text(f"Người đăng · {users.get(owner, {}).get('full_name') or owner or 'Ẩn danh'}"))
+        st.caption(literal_text(f"Ngày đăng · {prop.get('created_at', 'Chưa có thông tin')}"))
         if st.session_state.get("contact_mode"):
             st.info("Bạn có thể liên hệ trực tiếp qua số điện thoại ở trên.", icon=icon("contact_phone"))
         if st.session_state.role != "Admin":
@@ -597,6 +722,18 @@ def render_detail(properties):
                       args=("editor", prop["id"]), width="stretch", key="detail_edit")
             st.button("Xóa tin đăng", icon=icon("delete_outline"), width="stretch", key="detail_delete",
                       on_click=request_delete, args=(prop["id"],))
+    manual = prop.get('admin_price_decision')
+    if can_manage(prop) and isinstance(manual, dict) and st.session_state.role != 'Admin':
+        st.caption('Nhận xét của admin')
+        st.text(str(manual.get('reason') or 'Chưa có nhận xét.'))
+    if st.session_state.role == 'Admin' and prop.get('pricing_review'):
+        with st.expander('Kết quả rà soát đơn giá của tin', expanded=prop.get('publication_status') != 'published'):
+            render_price_review(prop['pricing_review'])
+            manual = prop.get('admin_price_decision')
+            if isinstance(manual, dict):
+                st.text('Quyết định admin: ' + {'approve': 'Cho phép công khai', 'reject': 'Từ chối',
+                    'request_changes': 'Yêu cầu chỉnh sửa'}.get(manual.get('decision'), 'Đang xử lý'))
+                st.text('Lý do: ' + str(manual.get('reason', '')))
 
 
 def render_listing_management(properties, mine=False):
@@ -638,84 +775,173 @@ def render_editor(properties):
         st.error("Tin đăng không tồn tại hoặc bạn không có quyền chỉnh sửa.")
         return
     heading("Chỉnh sửa tin đăng" if prop else "Đăng bất động sản mới",
-            "Thông tin rõ ràng giúp người mua dễ so sánh và liên hệ. Các trường có * là bắt buộc.", "edit_note" if prop else "add_home")
+            "Nhập thông tin căn bán hoặc cho thuê. Hệ thống sẽ rà soát và gửi admin duyệt trước khi hiển thị.",
+            "edit_note" if prop else "add_home")
     prefix = f"editor_{st.session_state.editor_revision}"
-    defaults = prop or {}
+    valuation_draft = st.session_state.pop('_cp_listing_draft', None)
+    if valuation_draft is not None and prop is None:
+        st.session_state._editor_valuation_seed = (prefix, valuation_draft)
+    snapshot_key = (prefix, selected)
+    if st.session_state.get("_editor_snapshot_key") != snapshot_key:
+        st.session_state._editor_snapshot_key = snapshot_key
+        st.session_state._editor_snapshot = prop
+    seed = st.session_state.get('_editor_valuation_seed')
+    defaults = prop or (seed[1] if seed and seed[0] == prefix else {})
+    if prop is None and seed and seed[0] == prefix:
+        st.info('Đã điền thông tin từ lần định giá. Hãy kiểm tra, bổ sung thông tin và tự nhập giá chào bán trước khi gửi Admin duyệt.')
+    preferred_status = load_users().get(st.session_state.username, {}).get("default_listing_status", "Bán")
     types = list(dict.fromkeys(PROPERTY_TYPES + ([defaults["type"]] if defaults.get("type") else [])))
-    with st.form(prefix, border=True):
-        st.subheader("Thông tin cơ bản")
+    # Location selectors must rerun immediately. Keyed inputs retain the draft.
+    with st.container(border=True):
+        st.subheader("Thông tin bất động sản", anchor=False)
         title = st.text_input("Tiêu đề *", value=defaults.get("title", ""), key=f"{prefix}_title",
-                              placeholder="Ví dụ: Căn hộ 2 phòng ngủ, ban công rộng")
+                              max_chars=200, placeholder="Ví dụ: Căn hộ 2 phòng ngủ, ban công rộng")
         a, b = st.columns(2)
         with a:
             kind = st.selectbox("Loại bất động sản *", types, index=types.index(defaults.get("type", "Căn hộ")), key=f"{prefix}_type")
-            location = st.text_input("Khu vực / địa chỉ *", value=defaults.get("location", ""), key=f"{prefix}_location")
+            status = st.selectbox("Nhu cầu *", ["Bán", "Cho thuê"], index=0 if defaults.get("status", preferred_status) == "Bán" else 1, key=f"{prefix}_status")
             price = st.number_input("Giá chào (VNĐ) *", min_value=0, value=int(defaults.get("price", 0)), step=1000000, key=f"{prefix}_price")
-            status = st.selectbox("Nhu cầu *", ["Bán", "Cho thuê"], index=0 if defaults.get("status", "Bán") == "Bán" else 1, key=f"{prefix}_status")
+            rental_period = defaults.get('rental_period') if defaults.get('rental_period') in ('month', 'day', 'year') else 'month'
+            if status == 'Cho thuê':
+                rental_period = st.selectbox('Kỳ thanh toán tiền thuê', ['month', 'day', 'year'],
+                    index=['month', 'day', 'year'].index(rental_period),
+                    format_func={'month': 'Theo tháng', 'day': 'Theo ngày', 'year': 'Theo năm'}.get,
+                    key=f'{prefix}_rental_period')
         with b:
             area = st.number_input("Diện tích (m²) *", min_value=0.0, value=float(defaults.get("area", 0)), step=1.0, key=f"{prefix}_area")
             bedrooms = st.number_input("Phòng ngủ", min_value=0, value=int(defaults.get("bedrooms", 0)), step=1, key=f"{prefix}_bedrooms")
             bathrooms = st.number_input("Phòng tắm", min_value=0, value=int(defaults.get("bathrooms", 0)), step=1, key=f"{prefix}_bathrooms")
-            contact = st.text_input("Số điện thoại liên hệ *", value=defaults.get("contact", ""), key=f"{prefix}_contact")
-        description = st.text_area("Mô tả chi tiết *", value=defaults.get("description", ""), height=150, key=f"{prefix}_description")
-        st.subheader("Hình ảnh bất động sản")
+            contact = st.text_input("Số điện thoại liên hệ *", value=defaults.get("contact", ""), max_chars=40, key=f"{prefix}_contact")
+        description = st.text_area("Mô tả chi tiết *", value=defaults.get("description", ""), height=150,
+                                   max_chars=10000, key=f"{prefix}_description")
+    address_fields = render_listing_address(defaults, prefix, kind)
+    declared_context = render_context(defaults, prefix)
+    with st.container(border=True):
+        st.subheader("Hình ảnh bất động sản", anchor=False)
         existing = defaults.get("images", [])
         replace_images = st.checkbox("Thay thế toàn bộ ảnh hiện tại", value=False, key=f"{prefix}_replace") if existing else False
         if existing:
             st.caption(f"Tin đang có {len(existing)} ảnh. Ảnh mới sẽ được bổ sung nếu bạn không chọn thay thế.")
         files = st.file_uploader("Ảnh thực tế (tổng cộng tối đa 5 ảnh)", type=["jpg", "jpeg", "png"],
-                                 accept_multiple_files=True, key=f"{prefix}_images")
-        submitted = st.form_submit_button("Lưu thay đổi" if prop else "Đăng tin", type="primary",
-                                          icon=icon("save" if prop else "publish"), width="stretch", key="submit_editor")
+                                 accept_multiple_files=True, max_upload_size=5,
+                                 help="Mỗi ảnh tối đa 5 MB. Ảnh được kiểm tra và gỡ metadata trước khi lưu.",
+                                 key=f"{prefix}_images")
+    st.caption('Sau khi gửi, Agent rà soát trong nền và chuyển nhận xét cho admin. '
+               'Bài đăng chỉ hiển thị công khai sau khi admin phê duyệt.')
+    submitted = st.button("Gửi lại để duyệt" if prop else "Đăng tin", type="primary",
+                          icon=icon("save" if prop else "publish"), width="stretch", key="submit_editor")
     with st.container(horizontal=True):
         st.button("Khôi phục nội dung" if prop else "Xóa form", icon=icon("restart_alt"), on_click=reset_editor, key="reset_editor")
         st.button("Về danh sách", icon=icon("arrow_back"), on_click=navigate,
                   args=("listings" if st.session_state.role == "Admin" else "mine",), key="editor_back")
+    if st.session_state.role in {'User','Manager'}:
+        from homenest.government_land.government_land_view import render_editor_price_check
+        render_editor_price_check({'price':price,'area':area,'type':kind,'status':status,
+            'rental_period':rental_period,**address_fields,**declared_context},prefix)
     if not submitted:
         return
-    missing = [label for label, value in [("Tiêu đề", title), ("Khu vực", location), ("Liên hệ", contact), ("Mô tả", description)] if not value.strip()]
-    if price <= 0:
+    publishing_identity = current_identity()
+    if publishing_identity is None:
+        st.error('Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại trước khi đăng tin.')
+        return
+    st.session_state.update(username=publishing_identity['username'], role=publishing_identity['role'])
+    try:
+        address_fields = validate_listing_address(address_fields)
+        declared_context = validate_context(declared_context)
+    except ValueError as error:
+        st.error(literal_text(str(error)))
+        return
+    missing = [label for label, value in [("Tiêu đề", title), ("Liên hệ", contact), ("Mô tả", description)]
+               if not isinstance(value, str) or not value.strip()]
+    if kind not in types or status not in {'Bán', 'Cho thuê'} or rental_period not in {'month', 'day', 'year'}:
+        missing.append('Loại bất động sản hoặc nhu cầu không hợp lệ')
+    if any(isinstance(value, str) and len(value) > limit
+           for value, limit in ((title, 200), (contact, 40), (description, 10000))):
+        missing.append('Tiêu đề, liên hệ hoặc mô tả vượt quá độ dài cho phép')
+    if positive(price) is None:
         missing.append("Giá phải lớn hơn 0")
-    if area <= 0:
+    if positive(area) is None:
         missing.append("Diện tích phải lớn hơn 0")
     images = [] if replace_images else list(existing)
-    if len(images) + len(files) > 5:
+    if len(images) + len(files) > MAX_LISTING_IMAGES:
         missing.append("Tổng số ảnh không được vượt quá 5")
     if missing:
         st.error("Vui lòng kiểm tra: " + "; ".join(missing) + ".", icon=icon("error_outline"))
         return
-    current = load_properties()
-    latest = next((p for p in current if p["id"] == selected), None) if prop else None
-    if prop and (latest is None or not can_manage(latest)):
-        st.error("Tin đã thay đổi hoặc bị xóa. Hãy tải lại danh sách.")
+    try:
+        prepared_images = prepare_listing_images(files, existing_count=len(images))
+    except ValueError as error:
+        st.error(str(error), icon=icon("error_outline"))
         return
-    pid = prop["id"] if prop else max((p["id"] for p in current), default=0) + 1
     written = []
     try:
-        for upload in files:
-            filename = f"{pid}_{uuid4().hex}{Path(upload.name).suffix.lower()}"
-            target = IMAGES_DIR / filename
-            written.append(target)
-            target.write_bytes(upload.getbuffer())
-            images.append(filename)
-        record = {**(latest or {}), "id": pid, "title": title.strip(), "type": kind,
-                  "location": location.strip(), "price": int(price), "area": float(area),
-                  "bedrooms": int(bedrooms), "bathrooms": int(bathrooms), "status": status,
-                  "description": description.strip(), "contact": contact.strip(), "images": images}
-        if not prop:
-            record.update(user_id=st.session_state.username, rating=0, reviews=0,
-                          created_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-        else:
-            record["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        updated = [record if p["id"] == pid else p for p in current] if prop else current + [record]
-        save_properties(updated)
-    except OSError:
+        with transaction("properties"):
+            current = load_properties()
+            latest = next((p for p in current if p["id"] == selected), None) if prop else None
+            if prop and (latest is None or not can_manage(latest)):
+                st.error("Tin đã thay đổi hoặc bị xóa. Hãy tải lại danh sách.")
+                return
+            snapshot = st.session_state._editor_snapshot or {}
+            internal = {'pricing_review', 'publication_review_job', 'duplicate_review'}
+            if prop and ({key: value for key, value in latest.items() if key not in internal}
+                         != {key: value for key, value in snapshot.items() if key not in internal}):
+                st.error("Tin đã được cập nhật từ phiên khác. Chọn Khôi phục nội dung để tải bản mới trước khi sửa tiếp.")
+                return
+            if latest and isinstance(latest.get('user_id'), str) and latest['user_id'].strip():
+                remember_submission(latest)
+            pid = prop["id"] if prop else max((p["id"] for p in current), default=0) + 1
+            record = {**(latest or {}), "id": pid, "title": title.strip(), "type": kind,
+                      "price": int(price), "area": float(area),
+                      "bedrooms": int(bedrooms), "bathrooms": int(bathrooms), "status": status,
+                      "description": description.strip(), "contact": contact.strip(), "images": images}
+            record = confirm_listing_address(
+                record, address_fields, confirmed_by=publishing_identity['username'])
+            record.update(unit_number=address_fields.get('apartment_number', ''), rental_period=rental_period)
+            # Remove old self-declared location factors when resubmitting.
+            for field in ('district', 'segment_from', 'segment_to', 'land_use', 'price_scope', 'area_basis',
+                          'land_area_m2', 'access_type', 'alley_width_m', 'alley_depth_m', 'alley_turns',
+                          'terrain', 'road_surface', 'disadvantages'):
+                record.pop(field, None)
+            record.update(declared_context)
+            # These aliases belong to imported source snapshots. The editor's
+            # canonical values replace them together, before the price gate.
+            for alias in ('price_vnd', 'area_m2', 'property_type', 'transaction', 'transaction_type', 'listing_type', 'position_code'):
+                record.pop(alias, None)
+            if not prop:
+                record.update(user_id=st.session_state.username, property_uid=uuid4().hex, rating=0, reviews=0,
+                              created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            else:
+                record["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            for image_data in prepared_images:
+                filename = f"{pid}_{uuid4().hex}.jpg"
+                target = IMAGES_DIR / filename
+                written.append(target)
+                target.write_bytes(image_data)
+                images.append(filename)
+            record = queue_publication(record)
+            updated = [record if p["id"] == pid else p for p in current] if prop else current + [record]
+            save_properties(updated)
+    except ValueError as error:
+        for path in written:
+            path.unlink(missing_ok=True)
+        st.error(literal_text(str(error)), icon=icon('error_outline'))
+        return
+    except (OSError, DataStoreError):
         for path in written:
             path.unlink(missing_ok=True)
         st.error("Chưa lưu được tin đăng. Nội dung nhập vẫn được giữ để bạn thử lại.")
         return
+    history_delayed = False
+    try:
+        remember_submission(record)
+    except DataStoreError:
+        # The durable job can recover this write; the saved listing remains private.
+        history_delayed = True
+    ensure_publication_worker()
     st.session_state.properties = updated
-    st.session_state.flash = "Đã cập nhật tin đăng." if prop else "Tin đăng của bạn đã được lưu thành công."
+    st.session_state.flash = 'Đã nhận tin đăng. Agent sẽ rà soát và gửi admin phê duyệt; tin chưa công khai.'
+    if history_delayed:
+        st.session_state.flash += ' Lịch sử bài đăng đang chờ hệ thống hoàn tất kiểm tra.'
     st.session_state.return_view = "listings" if st.session_state.role == "Admin" else "mine"
     navigate("detail", pid)
     st.rerun()
@@ -730,10 +956,19 @@ def render_favorites(properties):
         st.info("Bạn chưa lưu tin nào. Chọn Lưu tin khi khám phá bất động sản.", icon=icon("bookmark_add"))
 
 
+def decide_publication(listing_id, **decision):
+    identity = current_identity()
+    if identity is None or identity['role'] != 'Admin':
+        raise PermissionError('Chỉ quản trị viên đã xác thực mới được duyệt tin.')
+    return decide_pending_publication(listing_id, actor=identity['username'], role=identity['role'], **decision)
+
+
 def render_messages():
     is_admin = st.session_state.role == "Admin"
     if is_admin:
         admin_dashboard.render_support(load_messages())
+        from customer_portal.report_view import render_admin_report_queue
+        render_admin_report_queue()
         return
     heading("Hộp thư hỗ trợ" if is_admin else "Hộp thư",
             "Yêu cầu hỗ trợ và tin nhắn nhận được." if is_admin
@@ -757,41 +992,11 @@ def render_messages():
 
 
 def render_profile():
-    heading("Hồ sơ cá nhân", "Cập nhật thông tin giúp người quan tâm dễ kết nối với bạn.", "account_circle")
-    username = st.session_state.username
-    user = load_users().get(username, {})
-    if st.session_state.get("auth_mode") == "internal":
-        user = {"full_name": st.session_state.display_name, "email": username, **user}
-    with st.form("profile_form"):
-        a, b = st.columns(2)
-        full_name = a.text_input("Họ và tên", value=user.get("full_name", ""))
-        phone = b.text_input("Số điện thoại", value=user.get("phone", ""))
-        email = st.text_input("Email", value=user.get("email", ""))
-        bio = st.text_area("Giới thiệu", value=user.get("bio", ""))
-        if st.form_submit_button("Lưu hồ sơ", type="primary", icon=icon("save")):
-            if st.session_state.get("auth_mode") == "internal":
-                try:
-                    account = update_account_profile({"full_name": full_name.strip(), "phone": phone.strip(),
-                                                       "contact_email": email.strip(), "bio": bio.strip()},
-                                                      api_bearer_token())
-                except (ValuationAPIError, RuntimeError) as error:
-                    st.error(str(error))
-                else:
-                    st.session_state.display_name = account["user"]["full_name"]
-                    st.success("Hồ sơ đã được cập nhật.", icon=icon("check_circle"))
-                return
-            users = load_users()
-            users[username] = {**users.get(username, {}), "full_name": full_name.strip(),
-                               "email": email.strip(), "phone": phone.strip(), "bio": bio.strip()}
-            try:
-                save_users(users)
-                st.success("Hồ sơ đã được cập nhật.", icon=icon("check_circle"))
-            except OSError:
-                st.error("Chưa lưu được hồ sơ. Vui lòng thử lại.")
+    render_account_settings(on_logout=logout)
 
 
 def render_duplicates(properties):
-    admin_dashboard.render_duplicates(properties, open_detail=open_detail)
+    render_listing_integrity(open_detail=open_detail)
 
 
 def render_reports(properties):
@@ -808,6 +1013,8 @@ def cached_valuation_health():
 
 
 def establish_internal_session(account):
+    clear_password_reset_state()
+    clear_registration_state()
     username = account["email"]
     st.session_state.update(
         logged_in=True,
@@ -836,36 +1043,7 @@ def establish_internal_session(account):
 
 
 def render_user_registration():
-    with st.form("register_form", border=False):
-        full_name = st.text_input("Họ và tên", max_chars=120, key="register_full_name")
-        email = st.text_input("Email", max_chars=254, key="register_email")
-        password = st.text_input(
-            "Mật khẩu", type="password", max_chars=128,
-            help="Dùng tối thiểu 12 ký tự.", key="register_password")
-        password_confirm = st.text_input(
-            "Nhập lại mật khẩu", type="password", max_chars=128,
-            key="register_password_confirm")
-        submitted = st.form_submit_button(
-            "Tạo tài khoản User", icon=icon("person_add"),
-            type="primary", width="stretch", key="register_submit")
-    if not submitted:
-        return
-    if password != password_confirm:
-        st.error("Hai mật khẩu không trùng khớp.", icon=icon("error_outline"))
-        return
-    if len(password) < 12:
-        st.error("Mật khẩu cần có ít nhất 12 ký tự.", icon=icon("password"))
-        return
-    try:
-        with st.spinner("Đang tạo tài khoản an toàn…"):
-            account = register_account(email.strip(), full_name.strip(), password)
-    except ValuationAPIError as error:
-        st.error(str(error), icon=icon("error_outline"))
-        return
-    if account.get("role") != "User":
-        st.error("Máy chủ trả về role đăng ký không hợp lệ. Hãy liên hệ quản trị viên.")
-        return
-    establish_internal_session(account)
+    render_registration(on_registered=establish_internal_session)
 
 
 def render_internal_login():
@@ -888,6 +1066,10 @@ def render_internal_login():
 
 
 def set_auth_screen(screen, destination_view=None):
+    if screen != 'recovery':
+        clear_password_reset_state()
+    if screen != 'register':
+        clear_registration_state()
     st.session_state.public_page = "auth"
     st.session_state.auth_screen = screen
     if destination_view:
@@ -898,6 +1080,8 @@ def set_auth_screen(screen, destination_view=None):
 
 
 def show_landing():
+    clear_password_reset_state()
+    clear_registration_state()
     st.session_state.public_page = "landing"
     st.session_state.auth_screen = "login"
     st.session_state.pop("_post_auth_view", None)
@@ -910,6 +1094,7 @@ def render_login(properties):
     if notice := st.session_state.pop("auth_notice", None):
         st.warning(notice)
     is_register = st.session_state.get("auth_screen", "login") == "register"
+    is_recovery = st.session_state.get("auth_screen") == "recovery"
     with st.container(key="hn-auth-shell"):
         with st.container(horizontal=True, vertical_alignment="center",
                           horizontal_alignment="distribute", key="hn-auth-topbar"):
@@ -920,10 +1105,12 @@ def render_login(properties):
         with st.container(key="hn-auth-workspace-label"):
             st.caption("HOMENEST / KHÔNG GIAN THÀNH VIÊN")
             st.markdown(
-                f"## {'Tạo tài khoản và bắt đầu hành trình' if is_register else 'Chào mừng bạn trở lại'}"
+                f"## {'Khôi phục tài khoản' if is_recovery else 'Tạo tài khoản và bắt đầu hành trình' if is_register else 'Chào mừng bạn trở lại'}"
             )
             st.caption(
-                "Tạo tài khoản User miễn phí để lưu tin, đăng bất động sản và khám phá HomeNest."
+                "Xác minh email đăng ký bằng mã xác nhận để đặt lại mật khẩu và đăng nhập."
+                if is_recovery else
+                "Điền hồ sơ và xác thực email bằng mã 6 chữ số để tạo tài khoản User miễn phí."
                 if is_register else
                 "Đăng nhập để tiếp tục khám phá bất động sản, tin đã lưu và các công cụ HomeNest."
             )
@@ -946,10 +1133,12 @@ def render_login(properties):
                 st.badge("Tham khảo giá theo dữ liệu", icon=icon("query_stats"), color="gray")
         with right, st.container(border=True, key="hn-auth-card"):
             st.caption("CỔNG THÀNH VIÊN HOMENEST")
-            st.subheader("Tạo tài khoản" if is_register else "Đăng nhập")
-            st.caption("Đăng ký tài khoản User miễn phí." if is_register
+            st.subheader("Quên tài khoản" if is_recovery else "Tạo tài khoản" if is_register else "Đăng nhập")
+            st.caption("Nhập email đã dùng để đăng ký HomeNest." if is_recovery else "Hoàn tất hồ sơ và xác thực email chính chủ." if is_register
                        else "Đăng nhập để tiếp tục khám phá và quản lý bất động sản.")
-            if is_register:
+            if is_recovery:
+                render_password_reset(on_login=lambda: set_auth_screen('login'))
+            elif is_register:
                 st.button("Quay lại đăng nhập", icon=icon("arrow_back"),
                           on_click=set_auth_screen, args=("login",),
                           key="back_to_login")
@@ -957,13 +1146,15 @@ def render_login(properties):
                 render_user_registration()
             else:
                 render_internal_login()
+                st.button("Quên tài khoản", icon=icon("lock_reset"), key="forgot_account",
+                          type="tertiary", on_click=set_auth_screen, args=("recovery",))
                 with st.container(horizontal=True, key="hn-register-prompt"):
                     st.caption("Chưa có tài khoản?")
                     st.button("Tạo tài khoản", icon=icon("person_add"),
                               on_click=set_auth_screen, args=("register",),
                               key="show_register")
 
-        if oidc_auth_configured():
+        if oidc_auth_configured() and not is_recovery:
             with right:
                 st.divider()
                 st.caption("Dành cho nhân viên và quản trị viên được cấp quyền.")
@@ -976,30 +1167,89 @@ def render_login(properties):
 
 def render_brandbar():
     role_labels = {"Admin": "Quản trị viên", "Manager": "Quản lý", "User": "Người dùng"}
+    profile = load_users().get(st.session_state.username, {})
+    display_name = str(profile.get("full_name") or st.session_state.get("display_name")
+                       or st.session_state.username).strip()
+    avatar = image_path(profile.get("avatar_image")) if profile.get("avatar_image") else None
+    background = None
+    background_choice = profile.get("header_background", "cover")
+    if background_choice != "solid":
+        background = photo_uri("hero-residence.jpg")
+        cover = image_path(profile.get("cover_image")) if profile.get("cover_image") else None
+        if background_choice == "cover" and cover:
+            try:
+                background = "data:image/jpeg;base64," + b64encode(cover.read_bytes()).decode("ascii")
+            except OSError:
+                pass
+    background_image = f"url('{background}')" if background else "none"
+    st.html(f"<style>.st-key-hn-header {{ --hn-header-image: {background_image}; }}</style>")
+    name_parts = display_name.split()
+    initials = (name_parts[0][0] + name_parts[-1][0] if len(name_parts) > 1
+                else display_name[:2]).upper() or "HN"
+    menu_label = display_name.replace("\\", "\\\\")
+    for character in "*_`[]()~":
+        menu_label = menu_label.replace(character, "\\" + character)
+
     with st.container(key="hn-brandbar", horizontal=True,
-                      vertical_alignment="center", horizontal_alignment="distribute"):
+                      gap="small", vertical_alignment="center",
+                      horizontal_alignment="distribute"):
         brand_caption = "Không gian quản trị" if st.session_state.role == "Admin" else "Không gian bất động sản"
         st.html('<div class="hn-brand-lockup hn-brand-lockup-compact">'
                 '<span class="hn-brand-icon">H</span>'
-                f'<span><strong>HomeNest</strong><small>{brand_caption}</small></span></div>')
-        with st.container(horizontal=True, vertical_alignment="center", key="hn-brandbar-user"):
-            st.badge(role_labels.get(st.session_state.role, "Người dùng"),
-                     icon=icon("verified_user"), color="green")
-            st.caption(st.session_state.get("display_name", st.session_state.username))
+                f'<span><strong>HomeNest</strong><small>{brand_caption}</small></span></div>',
+                width="content")
+        with st.container(horizontal=True, gap="xsmall", width="content",
+                          vertical_alignment="center", key="hn-brandbar-user"):
+            with st.container(width="content", key="hn-header-role"):
+                st.text(role_labels.get(st.session_state.role, "Người dùng"))
+            if avatar:
+                st.image(str(avatar), width=36)
+            else:
+                st.html(f'<span class="hn-header-avatar" role="img" '
+                        f'aria-label="Ảnh đại diện của {escape(display_name, quote=True)}">'
+                        f'{escape(initials)}</span>', width="content")
+            with st.container(width="content", key="header_account_menu"):
+                with st.popover(menu_label, key=f"header_account_popover_{st.session_state.view}",
+                                width="stretch", help="Mở menu tài khoản"):
+                    with st.container(key="hn-account-menu", gap="xsmall"):
+                        st.text(display_name)
+                        st.caption(st.session_state.username)
+                        st.caption(role_labels.get(st.session_state.role, "Người dùng"))
+                        st.divider()
+                        if st.button("Cài đặt tài khoản", icon=icon("manage_accounts"), type="tertiary",
+                                     width="stretch", key="header_account_settings"):
+                            navigate("account")
+                            st.rerun(scope="app")
+                        if st.session_state.role != "Admin":
+                            if st.button("Hồ sơ cá nhân", icon=icon("person"), type="tertiary",
+                                         width="stretch", key="header_profile"):
+                                navigate("profile")
+                                st.rerun(scope="app")
+                        st.button("Đăng xuất", icon=icon("logout"), type="tertiary", width="stretch",
+                                  key="header_logout", on_click=logout)
 
 
 def render_primary_nav():
-    items = [
+    is_admin = st.session_state.role == "Admin"
+    primary = [
         ("admin_home", "Tổng quan", "overview", "dashboard"),
         ("admin_listings", "Tin đăng", "listings", "inventory_2"),
+        ("admin_publication", "Duyệt tin", "price_review", "price_check"),
+        ("admin_integrity", "Rà soát", "integrity", "fact_check"),
+    ] if is_admin else [
+        ("home", "Trang chủ", "overview", "home"),
+        ("location", "Khám phá", "explore", "travel_explore"),
+        ("valuation", "Định giá", "valuation", "query_stats"),
+        ("mine", "Tin đăng của tôi", "mine", "inventory_2"),
+    ]
+    secondary = [
         ("admin_accounts", "Tài khoản", "accounts", "manage_accounts"),
         ("admin_reports", "Báo cáo", "reports", "assessment"),
         ("admin_messages", "Hỗ trợ", "messages", "support_agent"),
-    ] if st.session_state.role == "Admin" else [
-        ("home", "Trang chủ", "overview", "home"),
-        ("location", "Vị trí", "explore", "location_on"),
-        ("plan", "Mặt bằng", "market", "monitoring"),
-        ("amenities", "Tiện ích", "services", "apartment"),
+    ] if is_admin else [
+        ("comparison", "So sánh", "comparison", "compare_arrows"),
+        ("plan", "Mặt bằng giá", "market", "monitoring"),
+        ("amenities", "Dịch vụ", "services", "apartment"),
         ("design", "Thiết kế", "design", "chair"),
         ("forum", "Diễn đàn", "forum", "forum"),
         ("contact", "Liên hệ", "contact", "support_agent"),
@@ -1007,8 +1257,8 @@ def render_primary_nav():
     active_view = st.session_state.view
     if active_view == "detail":
         active_view = st.session_state.get("return_view", "overview")
-    with st.container(horizontal=True, key="hn-primary-nav",
-                      horizontal_alignment="distribute", vertical_alignment="center"):
+
+    def render_items(items):
         for key, label, view, symbol in items:
             st.button(
                 label,
@@ -1020,6 +1270,13 @@ def render_primary_nav():
                 on_click=navigate,
                 args=(view,),
             )
+
+    with st.container(horizontal=True, key="hn-primary-nav", gap="xsmall",
+                      horizontal_alignment="left", vertical_alignment="center"):
+        render_items(primary)
+        with st.popover("Khác", icon=icon("more_horiz"), key="hn-primary-nav-more"):
+            st.caption("Các chức năng khác")
+            render_items(secondary)
 
 
 def render_market_overview(properties):
@@ -1084,7 +1341,7 @@ def render_market_overview(properties):
 
 
 def render_services():
-    render_services_page(st.session_state.properties, navigate=navigate,
+    render_services_page(public_catalog(st.session_state.properties), navigate=navigate,
                          on_batch=open_services_batch)
 
 
@@ -1097,6 +1354,7 @@ def open_services_batch():
 
 def open_property_category(category):
     st.session_state.search_type = category
+    st.session_state._cp_apply_filters = {'property_type': category}
     st.session_state.search_page = 1
     navigate("explore")
 
@@ -1132,18 +1390,22 @@ def toggle_forum_like(post_id):
     identity = current_identity()
     if not identity or identity["role"] == "Admin":
         return
-    posts = load_forum_posts()
-    post = next((item for item in posts if item.get("id") == post_id), None)
-    if post is None:
-        return
-    likes = list(post.get("likes", []))
-    username = st.session_state.username
-    if username in likes:
-        likes.remove(username)
-    else:
-        likes.append(username)
-    post["likes"] = likes
-    save_forum_posts(posts)
+    try:
+        with transaction("forum"):
+            posts = load_forum_posts()
+            post = next((item for item in posts if item.get("id") == post_id), None)
+            if post is None:
+                return
+            likes = list(post.get("likes", []))
+            username = identity["username"]
+            if username in likes:
+                likes.remove(username)
+            else:
+                likes.append(username)
+            post["likes"] = likes
+            save_forum_posts(posts)
+    except (OSError, DataStoreError):
+        st.session_state.flash_error = "Chưa lưu được lượt thích. Vui lòng thử lại."
 
 
 def render_forum_detail(post, posts):
@@ -1215,14 +1477,25 @@ def render_forum_detail(post, posts):
         if len(comment_text.strip()) < 3:
             st.error("Phản hồi cần có ít nhất 3 ký tự.")
         else:
-            comments.append({
+            comment = {
                 "id": uuid4().hex,
                 "author": st.session_state.get("display_name", st.session_state.username),
                 "author_id": st.session_state.username,
                 "content": comment_text.strip(),
                 "created_at": datetime.now(timezone(timedelta(hours=7))).isoformat(timespec="minutes"),
-            })
-            save_forum_posts(posts)
+            }
+            try:
+                with transaction("forum"):
+                    latest_posts = load_forum_posts()
+                    latest_post = next((item for item in latest_posts if item.get("id") == post["id"]), None)
+                    if latest_post is None:
+                        st.error("Chủ đề đã bị xóa. Vui lòng quay lại diễn đàn.")
+                        return
+                    latest_post.setdefault("comments", []).append(comment)
+                    save_forum_posts(latest_posts)
+            except (OSError, DataStoreError):
+                st.error("Chưa gửi được phản hồi. Vui lòng thử lại.")
+                return
             st.rerun()
 
 
@@ -1239,12 +1512,15 @@ def render_forum_compose(posts):
             key="forum_new_images",
         )
         if post_images:
-            preview_columns = st.columns(min(len(post_images), MAX_FORUM_IMAGES))
-            for column, upload in zip(preview_columns, post_images[:MAX_FORUM_IMAGES]):
-                with column:
-                    st.image(upload, caption=upload.name, width="stretch")
-            if len(post_images) > MAX_FORUM_IMAGES:
-                st.warning(f"Mỗi chủ đề được đính kèm tối đa {MAX_FORUM_IMAGES} ảnh.")
+            try:
+                previews = prepare_forum_images(post_images)
+            except ValueError as error:
+                st.warning(str(error))
+            else:
+                preview_columns = st.columns(len(previews))
+                for column, upload, preview in zip(preview_columns, post_images, previews):
+                    with column:
+                        st.image(preview, caption=upload.name, width="stretch")
         with st.form("forum_new_post_form", clear_on_submit=True):
             post_category = st.selectbox(
                 "Danh mục", FORUM_CATEGORIES, key="forum_new_category"
@@ -1296,8 +1572,10 @@ def render_forum_compose(posts):
                             "likes": [],
                             "comments": [],
                     }
-                    posts.append(post)
-                    save_forum_posts(posts)
+                    with transaction("forum"):
+                        latest_posts = load_forum_posts()
+                        latest_posts.append(post)
+                        save_forum_posts(latest_posts)
                 except (OSError, DataStoreError) as error:
                     for path in written_images:
                         path.unlink(missing_ok=True)
@@ -1319,7 +1597,7 @@ def render_forum():
             return
         st.session_state.pop("forum_selected_id", None)
         render_forum_home(
-            posts, st.session_state.properties,
+            posts, public_catalog(st.session_state.properties),
             categories=FORUM_CATEGORIES, post_images=forum_post_images,
             open_post=open_forum_post, like_post=toggle_forum_like,
             create_post=lambda: render_forum_compose(posts), navigate=navigate,
@@ -1359,16 +1637,18 @@ def render_contact():
                 feedback.error("Vui lòng nhập tiêu đề và nội dung yêu cầu.", icon=icon("error_outline"))
             else:
                 try:
-                    messages = load_messages()
-                    messages.append({
+                    message = {
                         "from": st.session_state.username,
                         "to": "support",
                         "subject": f"{topic} · {subject.strip()}",
                         "content": content.strip(),
                         "created_at": datetime.now(timezone(timedelta(hours=7))).isoformat(timespec="minutes"),
-                    })
-                    save_messages(messages)
-                except OSError:
+                    }
+                    with transaction("messages"):
+                        messages = load_messages()
+                        messages.append(message)
+                        save_messages(messages)
+                except (OSError, DataStoreError):
                     feedback.error("Chưa gửi được yêu cầu. Vui lòng thử lại.", icon=icon("error_outline"))
                 else:
                     st.session_state.support_request_sent = True
@@ -1399,29 +1679,65 @@ def render_sidebar():
                      icon=icon(role_icons.get(st.session_state.role, "person")), color="orange")
         groups = ({"QUẢN TRỊ": [("overview", "Tổng quan quản trị", "admin_panel_settings"),
                                 ("accounts", "Quản lý tài khoản User", "manage_accounts")],
-                  "NỘI DUNG": [("listings", "Quản lý tin đăng", "inventory_2"), ("duplicates", "Kiểm tra tin trùng", "difference"),
-                                 ("reports", "Báo cáo & xuất dữ liệu", "assessment"),
+                  "DUYỆT & RÀ SOÁT": [("integrity", "Rà soát tin đăng", "fact_check"),
+                                      ("price_review", "Duyệt tin & giá", "price_check")],
+                  "NỘI DUNG": [("listings", "Quản lý tin đăng", "inventory_2"),
+                                 ("reports", "Báo cáo & xuất CSV", "assessment"),
                                  ("messages", "Hộp thư hỗ trợ", "inbox")],
-                  "HỆ THỐNG": [("settings", "Cài đặt dữ liệu", "settings")]}
+                  "CẤU HÌNH & CÔNG CỤ": [("settings", "Cài đặt dữ liệu", "settings"),
+                                          ("feedback", "Đánh giá người dùng", "reviews"),
+                                          ("account", "Cài đặt tài khoản", "manage_accounts")]}
                   if is_admin else {
-                      "PHÂN TÍCH": [("overview", "Tổng quan", "space_dashboard"), ("valuation", "Phân tích & định giá", "query_stats")],
-                      "DANH MỤC": [("explore", "Khám phá bất động sản", "travel_explore"), ("mine", "Bài đăng của tôi", "inventory_2"),
-                                   ("favorites", "Tin đã lưu", "bookmarks"), ("messages", "Hộp thư", "inbox")],
-                      "TÀI KHOẢN": [("profile", "Hồ sơ cá nhân", "account_circle")]})
-        group_keys = {"QUẢN TRỊ": "admin", "NỘI DUNG": "content", "HỆ THỐNG": "system",
-                      "PHÂN TÍCH": "analytics", "DANH MỤC": "catalog", "TÀI KHOẢN": "account"}
+                      "BẮT ĐẦU": [("overview", "Tổng quan", "space_dashboard"),
+                                  ("explore", "Khám phá bất động sản", "travel_explore"),
+                                  ("valuation", "Định giá bất động sản", "query_stats"),
+                                  ("mine", "Tin đăng của tôi", "inventory_2")],
+                      "TÌM & LỰA CHỌN": [("comparison", "So sánh bất động sản", "compare_arrows"),
+                                        ("favorites", "Tin yêu thích", "bookmarks"),
+                                        ("saved_searches", "Tìm kiếm đã lưu", "saved_search")],
+                      "CÁ NHÂN & HỖ TRỢ": [("notifications", "Thông báo", "notifications"),
+                                           ("valuation_history", "Lịch sử định giá", "history"),
+                                           ("contact", "Liên hệ / Hỗ trợ", "support_agent"),
+                                           ("messages", "Hộp thư", "inbox"),
+                                           ("report_listing", "Phản ánh tin đăng", "flag"),
+                                           ("profile", "Hồ sơ cá nhân", "account_circle"),
+                                           ("account", "Cài đặt tài khoản", "manage_accounts")],
+                      "KHÁM PHÁ THÊM": [("micro_valuation", "Vị trí vi mô", "location_searching"),
+                                        ("recommendations", "Dành cho bạn", "recommend"),
+                                        ("market", "Mặt bằng giá", "monitoring"),
+                                        ("services", "Dịch vụ", "apartment"),
+                                        ("design", "Thiết kế", "chair"),
+                                        ("forum", "Diễn đàn", "forum")]})
+        group_keys = {"QUẢN TRỊ": "admin", "DUYỆT & RÀ SOÁT": "agents", "NỘI DUNG": "content",
+                      "CẤU HÌNH & CÔNG CỤ": "system", "BẮT ĐẦU": "start",
+                      "TÌM & LỰA CHỌN": "choices", "CÁ NHÂN & HỖ TRỢ": "personal",
+                      "KHÁM PHÁ THÊM": "discover"}
         for group, entries in groups.items():
-            with st.container(key=f"hn-sidebar-group-{group_keys[group]}"):
-                st.caption(group)
+            expanded = st.session_state.view in {entry[0] for entry in entries}
+            container = (st.expander(group, expanded=expanded)
+                         if group in {"CẤU HÌNH & CÔNG CỤ", "TÌM & LỰA CHỌN",
+                                      "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM"}
+                         else st.container(key=f"hn-sidebar-group-{group_keys[group]}"))
+            with container:
+                if group not in {"CẤU HÌNH & CÔNG CỤ", "TÌM & LỰA CHỌN",
+                                 "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM"}:
+                    st.caption(group)
                 for view, label, symbol in entries:
                     st.button(label, icon=icon(symbol), key=f"nav_{view}", width="stretch",
                               type="primary" if st.session_state.view == view else "tertiary",
                               on_click=navigate, args=(view,))
+        if is_admin:
+            with st.expander("Công cụ nâng cao", expanded=st.session_state.view == "graph_analysis"):
+                st.button("Mối liên hệ tin đăng", icon=icon("hub"), key="nav_graph_analysis",
+                          width="stretch", type="primary" if st.session_state.view == "graph_analysis"
+                          else "tertiary", on_click=navigate, args=("graph_analysis",))
         with st.container(key="hn-sidebar-publish"):
             st.button("Đăng tin mới", icon=icon("add_home"), width="stretch",
                       on_click=navigate, args=("editor",), key="nav_editor")
         with st.container(key="hn-sidebar-system"):
-            st.caption("TRẠNG THÁI HỆ THỐNG")
+            st.caption("TÌNH TRẠNG DỊCH VỤ")
+        if is_admin:
+            render_agent_status(navigate)
         try:
             status = cached_valuation_health()
             api_online = status.get("api_ready") is True
@@ -1430,13 +1746,17 @@ def render_sidebar():
                 st.badge("API đang hoạt động" if api_online else "API chưa sẵn sàng",
                          icon=icon("cloud_done" if api_online else "cloud_off"),
                          color="green" if api_online else "red")
-                if not is_admin:
+                if is_admin:
+                    with st.expander("Chi tiết kết nối", expanded=False):
+                        st.caption(f"Phản hồi API · {status['_client_response_time_ms']} ms")
+                        if not status.get("catalog_ready"):
+                            st.caption("Danh mục chưa có dữ liệu.")
+                else:
                     st.caption("Bộ ước tính sẵn sàng" if estimator_ready else "Bộ ước tính chưa sẵn sàng")
-                st.caption(f"Phản hồi API · {status['_client_response_time_ms']} ms")
-                if not is_admin:
+                    st.caption(f"Phản hồi API · {status['_client_response_time_ms']} ms")
                     st.caption(f"Tin so sánh hợp lệ · {status.get('comparable_listing_count', 0)}")
-                if not status.get("catalog_ready"):
-                    st.caption("Danh mục chưa có dữ liệu.")
+                    if not status.get("catalog_ready"):
+                        st.caption("Danh mục chưa có dữ liệu.")
         except ValuationAPIError:
             with st.container(key="hn-sidebar-health"):
                 st.badge("Không kết nối được API", icon=icon("cloud_off"), color="red")
@@ -1496,20 +1816,27 @@ else:
         "public_page": "landing",
     }.items():
         st.session_state.setdefault(name, value)
-if "properties" not in st.session_state:
-    st.session_state.properties = load_properties()
+# Read a fresh catalog on every full rerun so other sessions' changes are visible.
+st.session_state.properties = load_properties()
 properties = st.session_state.properties
+public_properties = public_catalog(properties)
 restore_route_url()
+if st.session_state.get('role') == 'Admin' and st.session_state.get('view') == 'duplicates':
+    st.session_state.view = 'integrity'
+if st.session_state.logged_in and st.session_state.role != 'Admin' and st.session_state.view == 'feedback':
+    # Older bookmarks return to the app; satisfaction is now an automatic prompt.
+    navigate('overview')
 browser_auth.sync_cookie()
 
 if not st.session_state.logged_in:
     if st.session_state.public_page == "auth":
-        render_login(properties)
+        render_login(public_properties)
     else:
-        render_landing(properties, on_login=set_auth_screen)
+        render_landing(public_properties, on_login=set_auth_screen)
 else:
-    render_brandbar()
-    render_primary_nav()
+    with st.container(key="hn-header", gap=None):
+        render_brandbar()
+        render_primary_nav()
     render_sidebar()
     if flash := st.session_state.pop("flash", None):
         st.success(flash, icon=icon("check_circle"))
@@ -1522,23 +1849,34 @@ else:
         view = st.session_state.view
         if not allowed_view(view):
             st.error("Bạn không có quyền truy cập mục này.")
+        elif not is_admin_workspace and render_customer_page(view, properties, PortalUI(
+                heading=heading, navigate=navigate, open_detail=open_detail, render_grid=render_grid,
+                render_card=render_card, request_delete=request_delete, image_path=image_path,
+                property_photo=property_photo, toggle_favorite=toggle_favorite)):
+            pass
         elif view == "overview":
             if st.session_state.role == "Admin":
                 render_admin_overview(properties)
             else:
-                render_overview(properties)
+                render_overview(public_properties)
         elif view == "accounts":
             render_accounts(on_open_listing=open_managed_listing)
+        elif view == "feedback":
+            render_admin_feedback()
         elif view == "valuation":
-            render_valuation(properties)
+            render_valuation(public_properties)
+        elif view == "micro_valuation":
+            render_micro_location(public_properties)
         elif view == "explore":
-            render_explore(properties)
+            render_explore(public_properties)
+        elif view == "recommendations":
+            render_recommendations_page(public_properties, render_card=render_card, navigate=navigate)
         elif view == "market":
-            render_market_overview(properties)
+            render_market_overview(public_properties)
         elif view == "services":
             render_services()
         elif view == "design":
-            render_design_catalog(properties)
+            render_design_catalog(public_properties)
         elif view == "forum":
             render_forum()
         elif view == "contact":
@@ -1552,18 +1890,28 @@ else:
             with st.container(key='hn-admin-editor') if st.session_state.role == 'Admin' else nullcontext():
                 render_editor(properties)
         elif view == "favorites":
-            render_favorites(properties)
+            render_favorites(public_properties)
         elif view == "messages":
             render_messages()
-        elif view == "profile":
+        elif view in {"profile", "account"}:
             render_profile()
         elif view == "duplicates":
             render_duplicates(properties)
+        elif view == 'price_review':
+            render_publication_admin(properties, on_decision=decide_publication)
+        elif view == 'integrity':
+            render_listing_integrity(open_detail=open_detail)
+        elif view == 'graph_analysis':
+            from homenest.graph.relationship_graph_view import render_relationship_graph
+            render_relationship_graph(navigate=navigate, open_detail=open_detail)
         elif view == "reports":
             render_reports(properties)
         elif view == "settings":
             render_settings(properties)
         if st.session_state.get("pending_delete") is not None:
             confirm_delete(st.session_state.pending_delete)
+
+if st.session_state.logged_in and st.session_state.role in {'User', 'Manager'} and allowed_view(st.session_state.view):
+    render_feedback_invitation()
 
 write_route_url()

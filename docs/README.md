@@ -1,5 +1,9 @@
 # Documentation index
 
+HomeNest Streamlit setup and deployment are documented in [the root README](../README.md)
+and [DOCKER.md](DOCKER.md), using `compose.yaml`. The documents below cover
+the optional Kafka/MongoDB/ML stack selected with `-f docker-compose.yml`.
+
 The implementation and current runtime are documented in
 [`ARCHITECTURE.md`](ARCHITECTURE.md). It maps source/configuration for
 the Compose topology, data flow, Kafka topics, storage, API, ML serving and
@@ -8,7 +12,11 @@ or product targets; target values are not reported as achieved runtime results.
 
 ## Start here
 
-- [`../flow_diagram.md`](../flow_diagram.md) - normal, AI fallback and synthetic-isolation visual flows.
+- [`GOVERNMENT_LAND_PRICE.md`](GOVERNMENT_LAND_PRICE.md) - HomeNest government land-price lookup, versioned official documents, customer/Admin UI, tests and incomplete appendix coverage.
+- [`ADMIN_REVIEW_AGENT.md`](ADMIN_REVIEW_AGENT.md) - admin listing review, duplicate evidence, price/location checks and optional market sources.
+- [`LISTING_INTEGRITY.md`](LISTING_INTEGRITY.md) - source-scoped duplicate review, Admin decisions, audit history and fail-closed training/export screening.
+- [`GRAPH_TEST_DATABASE.md`](GRAPH_TEST_DATABASE.md) - isolated Neo4j dataset, graph schema and repeatable agent test scenarios.
+- [`architecture/flow_diagram.md`](architecture/flow_diagram.md) - normal, AI fallback and synthetic-isolation visual flows.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) - implementation/configuration map and technical details.
 - [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) - repository map and component entry points.
 - [`QUICK_REFERENCE.md`](QUICK_REFERENCE.md) - ports, endpoints, roles and common commands.
@@ -37,10 +45,10 @@ These three files preserve the intended product targets, but do not claim that
 the current model or deployment has met them. See `PROJECT_STATUS.md` for the
 latest observed values.
 
-## Deployment and frontend
+## Deployment and Streamlit UI
 
-- [`../DEPLOYMENT.md`](../DEPLOYMENT.md) - supported single-host Docker Compose deployment.
-- [`../frontend/README.md`](../frontend/README.md) - React application development and API integration.
+- [`DEPLOYMENT.md`](DEPLOYMENT.md) - optional Kafka/ML single-host Docker Compose deployment.
+- [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) - Streamlit UI entrypoints and ML integration.
 - [`../scripts/README.md`](../scripts/README.md) - helper scripts and their actual defaults.
 - [`../monitoring/README.md`](../monitoring/README.md) - Prometheus/Grafana configuration.
 
@@ -48,12 +56,12 @@ latest observed values.
 
 The checked-in configuration runs a local, three-broker ZooKeeper-mode Compose
 stack with three same-group Processor workers plus optional AI/stress agents
-(19 Compose services). AI requests go through an external API and an AI-result
+(18 Compose services). AI requests go through an external API and an AI-result
 Kafka topic back to the Processors. Synthetic data is stored separately and
 excluded again by every primary training path. The
 repository does not contain a Spark cluster, physical lake layers, PostgreSQL,
 Redis, Elasticsearch/ELK, Jaeger, Alertmanager or Kubernetes manifests.
-GitHub Actions runs Python, frontend and Compose validation; deployment is manual.
+GitHub Actions runs Python and Compose validation; deployment is manual.
 Do not infer other components from older planning text.
 
 Use `PROJECT_STATUS.md` for the dated verification evidence and environment

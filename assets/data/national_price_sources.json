@@ -1,0 +1,595 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-11-06",
+  "scope": "document_metadata_only",
+  "metadata_only": true,
+  "nationwide_prices_loaded": false,
+  "price_rows_imported": 0,
+  "discovery_index_url": "https://taichinh.com/bang-gia-dat",
+  "discovery_index_is_authoritative": false,
+  "coverage": {
+    "province_count": 34,
+    "verified_metadata_provinces": 10,
+    "metadata_conflict_provinces": 1,
+    "missing_metadata_provinces": 23
+  },
+  "limitations": [
+    "Document links are not parsed price-table rows and cannot be used as valuation benchmarks.",
+    "All price rows and exact street segments, land uses, positions, units, dates and amendment histories need independent administrator review before import.",
+    "An official base-document effective date does not establish that every original table row remains applicable today.",
+    "Missing metadata is explicit; no province price, alley coefficient, market price or rental price was generated."
+  ],
+  "provinces": [
+    {
+      "province_code": "01",
+      "province": "Thành phố Hà Nội",
+      "status": "metadata_verified",
+      "official_document_url": "https://vanban.hanoi.gov.vn/chi-tiet-van-ban/ve-viec-quy-dinh-ve-bang-gia-dat-lan-dau-de-cong-bo-va-ap-dung-tu-ngay-01-thang-01-nam-2026-tren-di-228293",
+      "document_number": "52/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "indexed_official_page_metadata",
+      "notes": [
+        "Live page intermittently timed out; document number and effective date were visible in the indexed original official page."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "04",
+      "province": "Tỉnh Cao Bằng",
+      "status": "metadata_verified",
+      "official_document_url": "https://hdndcaobang.gov.vn/index.php/nghi-quyet-hdnd/Ky-hop-thu-39/so-34-2025-nq-hdnd-nghi-quyet-quy-dinh-bang-gia-dat-lan-dau-de-cong-bo-va-ap-dung-tu-ngay-01-thang-01-nam-2026-tren-dia-ban-tinh-cao-bang.html",
+      "document_number": "34/2025/NQ-HĐND",
+      "effective_from": null,
+      "verification_method": "official_page",
+      "notes": [
+        "Original official page confirms number and application from 2026-01-01; separate legal effective date was not inspected."
+      ],
+      "applies_from": "2026-01-01",
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "08",
+      "province": "Tỉnh Tuyên Quang",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://sonnmt.tuyenquang.gov.vn/vi/tin-bai/nghi-quyet-so-412025nq-hdnd-ngay-29122025-cua-hoi-dong-nhan-dan-tinh-tuyen-quang-ve-nghi-quyet-quy-dinh-tieu-chi-cu-the-de-xac-dinh-vi-tri-doi-voi-tung-loai-dat-so-luong-vi-tri-dat-trong-bang-gia-dat-va-quyet-dinh-bang-gia-dat-tren-dia-ban-tinh-tuyen-quang?id=203121&type=EXECUTIVE_DIRECTION",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "11",
+      "province": "Tỉnh Điện Biên",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://vbpl.moj.gov.vn/dienbien/Pages/vbpq-van-ban-goc.aspx?ItemID=185540",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "12",
+      "province": "Tỉnh Lai Châu",
+      "status": "metadata_verified",
+      "official_document_url": "https://laichau.gov.vn/he-thong-van-ban/van-ban-quy-pham-phap-luat/nghi-quyet-ban-hanh-bang-gia-dat-nam-2026-tren-dia-ban-tinh-lai-chau.html",
+      "document_number": "100/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_page",
+      "notes": [],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "14",
+      "province": "Tỉnh Sơn La",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "15",
+      "province": "Tỉnh Lào Cai",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "19",
+      "province": "Tỉnh Thái Nguyên",
+      "status": "metadata_conflict",
+      "official_document_url": "https://bangvan.thainguyen.gov.vn/?p_steering=77844&pageid=57050",
+      "document_number": "33/2025/NQ-HĐND",
+      "effective_from": null,
+      "verification_method": "official_page",
+      "notes": [
+        "Official commune portals disagree on effective dates; inspect signed original before importing dates or prices."
+      ],
+      "conflicting_official_metadata_urls": [
+        "https://van-lang.thainguyen.gov.vn/?p_steering=67294&pageid=59867",
+        "https://vinhthong.thainguyen.gov.vn/?p_steering=71583&pageid=57699"
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "20",
+      "province": "Tỉnh Lạng Sơn",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.langson.gov.vn/chi-tiet-van-ban/docid/20134",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "22",
+      "province": "Thành phố Quảng Ninh",
+      "status": "metadata_verified",
+      "official_document_url": "https://congbao.quangninh.gov.vn/congbao/congbao.nsf/ThuocTinh?ParentUNID=F9FADDB63EE34B4947258D700035D394&openForm=",
+      "document_number": "100/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_page",
+      "notes": [
+        "Original base-document metadata verified; all subsequent amendment applicability remains unverified."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "24",
+      "province": "Thành phố Bắc Ninh",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.bacninh.gov.vn/web/guest/detail?_view_document_DetailPortlet_docNumId=3893&_view_document_DetailPortlet_documentId=30057&_view_document_DetailPortlet_status=1&p_p_id=view_document_DetailPortlet&p_p_lifecycle=0",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "25",
+      "province": "Tỉnh Phú Thọ",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "31",
+      "province": "Thành phố Hải Phòng",
+      "status": "metadata_verified",
+      "official_document_url": "https://dbndhaiphong.gov.vn/ky-hop-thu-32/Nghi-quyet-so-85--NQ-HDND-ve-ban-hanh-Bang-gia-dat-lan-dau-tren-dia-ban-thanh-pho-2944",
+      "document_number": "85/NQ-HĐND",
+      "effective_from": null,
+      "verification_method": "official_page",
+      "notes": [
+        "Original council page confirms number and passage on 2025-12-11; effective date and later amendments were not verified."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "33",
+      "province": "Tỉnh Hưng Yên",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.hungyen.gov.vn/noi-dung-van-ban/nghi-quyet-so-8122025nq-hdnd-ngay-23122025-333252.html",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "37",
+      "province": "Tỉnh Ninh Bình",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "38",
+      "province": "Tỉnh Thanh Hoá",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "40",
+      "province": "Tỉnh Nghệ An",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "42",
+      "province": "Tỉnh Hà Tĩnh",
+      "status": "metadata_verified",
+      "official_document_url": "https://hatinh.gov.vn/vi/bai-viet/thong-cao-bao-chi-nghi-quyet-so-1762025nq--cua-hdnd-tinh-quy-dinh-bang-gia-dat-lan-dau-ap-dung-tu-ngay-01012026-tren-dia-ban-tinh-ha-tinh",
+      "document_number": "176/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_notice_linking_original_document",
+      "notes": [],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "44",
+      "province": "Tỉnh Quảng Trị",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "46",
+      "province": "Thành phố Huế",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "48",
+      "province": "Thành phố Đà Nẵng",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://danang.gov.vn/vi/web/dng/w/quy-dinh-ve-gia-dat-va-bang-gia-cac-loai-dat-tren-dia-ban-thanh-pho",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "51",
+      "province": "Tỉnh Quảng Ngãi",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://vbpl.vn/quangngai/Pages/vbpq-toanvan.aspx?ItemID=185948",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "52",
+      "province": "Tỉnh Gia Lai",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.gialai.gov.vn/congbao/congbao.nsf/ThuocTinh?ParentUNID=8C120242D54841CF88258D6D0005AD6D&openForm=",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "56",
+      "province": "Tỉnh Khánh Hoà",
+      "status": "metadata_verified",
+      "official_document_url": "https://congbao.khanhhoa.gov.vn/noi-dung-van-ban/vanbanid/23001",
+      "document_number": "15/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_page",
+      "notes": [],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "66",
+      "province": "Tỉnh Đắk Lắk",
+      "status": "metadata_verified",
+      "official_document_url": "https://congbao.daklak.gov.vn/van-ban/nghi-quyet-so-19-2025-nq-hdnd-6125.html",
+      "document_number": "19/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_page",
+      "notes": [
+        "Base table is amended; import must reconcile the signed amendment before using affected rows."
+      ],
+      "verified_amendments": [
+        {
+          "document_number": "04/2026/NQ-HĐND",
+          "effective_from": "2026-05-26",
+          "official_document_url": "https://congbao.daklak.gov.vn/van-ban/nghi-quyet-so-04-2026-nq-hdnd-11565.html?ct=back&t=6125"
+        }
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "68",
+      "province": "Tỉnh Lâm Đồng",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.lamdong.gov.vn/congbao/congbao.nsf/str/A1DC537CBFFA542047258DDC001707CE",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "75",
+      "province": "Thành phố Đồng Nai",
+      "status": "metadata_verified",
+      "official_document_url": "https://congbao.dongnai.gov.vn/vi/vanban/detail/Nghi-quyet-so-28-2025-NQ-HDND-Ban-hanh-Quy-dinh-Bang-gia-dat-lan-dau-tren-dia-ban-tinh-Dong-Nai-nam-2026-9508/",
+      "document_number": "28/2025/NQ-HĐND",
+      "effective_from": null,
+      "verification_method": "official_page",
+      "notes": [
+        "Original gazette metadata confirms number and issue date 2025-12-10; effective date was not visible and is left unknown."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "79",
+      "province": "Thành phố Hồ Chí Minh",
+      "status": "metadata_verified",
+      "official_document_url": "https://congbao.hochiminhcity.gov.vn/cong-bao/van-ban/nghi-quyet/so/87-2025-nq-hdnd/ngay/26-12-2025/48983?cbid=49002",
+      "document_number": "87/2025/NQ-HĐND",
+      "effective_from": "2026-01-01",
+      "verification_method": "official_page",
+      "notes": [],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "80",
+      "province": "Tỉnh Tây Ninh",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "82",
+      "province": "Tỉnh Đồng Tháp",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://congbao.dongthap.gov.vn/van-ban?Id=292164&tab=1",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "86",
+      "province": "Tỉnh Vĩnh Long",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://vinhlong.gov.vn/gia-%C4%91at",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "91",
+      "province": "Tỉnh An Giang",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://angiang.gov.vn/vi/nghi-quyet-ban-hanh-bang-gia-dat-lan-dau-tinh-an-giang-ap-dung-tu-ngay-01-thang-01-nam-2026",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "92",
+      "province": "Thành phố Cần Thơ",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": "https://sonnmt.cantho.gov.vn/dat-dai/toan-van-nghi-quyet-so-41-2025-nq-hdnd-ngay-31-thang-12-nam-2025-cua-hoi-dong-nhan-dan-thanh-pho-326919",
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    },
+    {
+      "province_code": "96",
+      "province": "Tỉnh Cà Mau",
+      "status": "missing",
+      "official_document_url": null,
+      "document_number": null,
+      "effective_from": null,
+      "verification_method": null,
+      "candidate_official_url": null,
+      "notes": [
+        "Primary document metadata not verified in this bounded review. Candidate links are discovery-only; no number, legal date or price is inferred from them."
+      ],
+      "checked_on": "2026-11-06",
+      "price_rows_imported": 0,
+      "current_applicability_verified": false,
+      "complete_amendment_history_verified": false
+    }
+  ]
+}

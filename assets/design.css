@@ -1,10 +1,10 @@
 /* HomeNest design journal. Scoped to this gallery and its native widgets. */
 .stMainBlockContainer:has(.st-key-hn-studio) { max-width: 1480px; }
 .st-key-hn-studio {
-  --studio-ink: #173149;
-  --studio-copy: #566575;
-  --studio-accent: #a74922;
-  --studio-line: #e7dfd5;
+  --studio-ink: var(--hn-ink, #173149);
+  --studio-copy: var(--hn-muted, #566575);
+  --studio-accent: var(--hn-teal, #a74922);
+  --studio-line: var(--hn-line, #e7dfd5);
   container: hn-studio / inline-size;
   gap: 1.6rem;
   min-width: 0;
@@ -15,16 +15,16 @@
 .st-key-hn-studio button { border-radius: 8px; min-height: 44px; padding: 0.65rem 1.05rem; }
 .st-key-hn-studio button [data-testid="stMarkdownContainer"] p { color: inherit !important; font-size: 14px !important; line-height: 1.45 !important; margin: 0; min-height: 0 !important; }
 .st-key-hn-studio button:focus-visible, .st-key-hn-studio a:focus-visible { outline: 3px solid #d5865c; outline-offset: 4px; }
-.st-key-hn-studio button[data-testid="stBaseButton-primary"] { background: var(--studio-accent); border-color: var(--studio-accent); color: #fff; }
+.st-key-hn-studio button[data-testid="stBaseButton-primary"] { background: var(--studio-accent); border-color: var(--studio-accent); color: var(--hn-card, #fff); }
 .st-key-hn-studio button[data-testid="stBaseButton-primary"]:hover { background: #8c3918; border-color: #8c3918; }
-.st-key-hn-studio button[data-testid="stBaseButton-secondary"] { background: #fffdfa; border-color: #d8dcd9; color: var(--studio-ink); }
+.st-key-hn-studio button[data-testid="stBaseButton-secondary"] { background: var(--hn-card, #fffdfa); border-color: var(--hn-line, #d8dcd9); color: var(--studio-ink); }
 .st-key-hn-studio button[data-testid="stBaseButton-secondary"]:hover { background: #f3f3ef; border-color: #a7b4ba; }
 .st-key-hn-studio button[data-testid="stBaseButton-tertiary"] { color: var(--studio-accent); }
 
 .st-key-hn-studio-intro { align-items: center; justify-content: space-between; gap: 0.6rem; padding-top: 0.15rem; }
-.hn-studio-breadcrumb { color: #747f87; font-size: 12px; line-height: 1.6; }
+.hn-studio-breadcrumb { color: var(--hn-muted, #747f87); font-size: 12px; line-height: 1.6; }
 .hn-studio-breadcrumb span { color: #b0a396; padding: 0 0.55rem; }
-.hn-studio-breadcrumb strong { color: #4b5b69; font-weight: 600; }
+.hn-studio-breadcrumb strong { color: var(--hn-ink, #4b5b69); font-weight: 600; }
 .hn-studio-edition { color: #78796f; font-size: 11px; letter-spacing: 0.09em; line-height: 1.7; text-transform: uppercase; }
 .st-key-hn-studio-hero {
   background-color: #1b3545;
@@ -68,14 +68,14 @@
 .st-key-design_kind [data-testid="stButtonGroup"] > div { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .st-key-design_kind button { background: #fffcf7; border: 1px solid #deddd7; border-radius: 7px !important; color: #5b6a76; flex: 0 0 auto; min-height: 40px; padding: 0.5rem 1.1rem; }
 .st-key-design_kind button:hover { background: #f2ebe0; border-color: #bca997; }
-.st-key-design_kind button[aria-pressed="true"], .st-key-design_kind button[data-testid="stBaseButton-pillsActive"] { background: #173149 !important; border-color: #173149 !important; color: #fff !important; }
+.st-key-design_kind button[aria-pressed="true"], .st-key-design_kind button[data-testid="stBaseButton-pillsActive"] { background: var(--hn-ink, #173149) !important; border-color: var(--hn-ink, #173149) !important; color: var(--hn-card, #fff) !important; }
 
 .st-key-hn-studio-gallery { gap: 1.4rem; }
 .st-key-hn-studio-featured > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 .st-key-hn-studio-featured > [data-testid="stHorizontalBlock"],
 .st-key-hn-studio-gallery [class*="st-key-hn-studio-row-"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 .st-key-hn-studio-gallery [class*="st-key-hn-studio-row-"] > [data-testid="stHorizontalBlock"] { align-items: stretch; gap: 1.4rem; }
-.st-key-hn-studio [class*="st-key-hn-studio-kind-"] { background: #fffdfa; border: 1px solid #e1e2dc; border-radius: 12px; gap: 0.8rem; height: 100%; overflow: hidden; padding: 1.3rem; }
+.st-key-hn-studio [class*="st-key-hn-studio-kind-"] { background: var(--hn-card, #fffdfa); border: 1px solid #e1e2dc; border-radius: 12px; gap: 0.8rem; height: 100%; overflow: hidden; padding: 1.3rem; }
 .hn-studio-cover { aspect-ratio: 1.55; background: #e4e4d9; margin: -1.3rem -1.3rem 0.2rem; overflow: hidden; position: relative; width: calc(100% + 2.6rem); }
 .hn-studio-cover img { display: block; height: 100%; object-fit: cover; width: 100%; }
 .hn-studio-cover-label { background: #fffaf0e6; border: 1px solid #ffffffa6; border-radius: 4px; color: #53615b; font-size: 11px; font-weight: 500; left: 1rem; line-height: 1.6; padding: 0.25rem 0.5rem; position: absolute; top: 1rem; }
@@ -87,7 +87,7 @@
 .hn-studio-card-meta strong { color: #4c625f; font-weight: 600; }
 .hn-studio-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.1rem 0 0.25rem; }
 .hn-studio-tags span { background: #f1f1eb; border: 1px solid #e7e8de; border-radius: 4px; color: #65715f; font-size: 11px; line-height: 1.7; padding: 0.25rem 0.6rem; }
-.st-key-hn-studio [class*="st-key-hn-studio-kind-"] button { background: #fffdfa; border-color: #d7dcd9; color: #2c4b5b; justify-content: space-between; }
+.st-key-hn-studio [class*="st-key-hn-studio-kind-"] button { background: var(--hn-card, #fffdfa); border-color: #d7dcd9; color: #2c4b5b; justify-content: space-between; }
 .st-key-hn-studio [class*="st-key-hn-studio-kind-"] button:hover { background: #eef2ef; border-color: #a0b4ae; }
 .st-key-hn-studio [class*="st-key-hn-studio-kind-"] > [data-testid="stElementContainer"]:has(> [data-testid="stButton"]) { margin-top: auto; }
 .st-key-hn-studio-single > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],

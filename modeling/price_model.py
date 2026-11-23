@@ -22,13 +22,14 @@ from sklearn.impute import SimpleImputer
 from sklearn.ensemble import VotingRegressor
 from sklearn.linear_model import Ridge, SGDRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from processing.price_anomaly import get_anomaly_training_policy
-from agents.safety import real_records
 from processing.feature_engineering import GEO_CATEGORICAL_FEATURES, GEO_NUMERIC_FEATURES, enrich_geographic_features
 from processing.text_enrichment import TEXT_EMBEDDING_DIMENSIONS, enrich_text_record
+from modeling.micro_location_features import (
+    MICRO_CATEGORICAL, MICRO_NUMERIC, normalize_subject,
+)
 
 
 BASE_NUMERIC_FEATURES = [
@@ -69,6 +70,7 @@ CATEGORICAL_FEATURES = BASE_CATEGORICAL_FEATURES + [
 TEXT_FEATURE = "text_features"
 TARGET = "price_vnd"
 DEFAULT_MIN_TRAINING_RECORDS = 200
+MIN_MICRO_FEATURE_RECORDS = 30
 
 
 def publish_model(source: Path, destination: Path) -> None:
@@ -106,6 +108,10 @@ def build_feature_frame(records: Iterable[Dict[str, Any]]) -> pd.DataFrame:
     rows = []
     for record in records:
         row = dict(record)
+        normalized = normalize_subject(row)
+        provenance = normalized["feature_provenance"]
+        for feature in MICRO_NUMERIC + MICRO_CATEGORICAL:
+            row[feature] = normalized[feature] if provenance[feature] == "verified" else None
         row[TEXT_FEATURE] = row.get(TEXT_FEATURE) or " | ".join(
             str(part)
             for part in [
@@ -127,14 +133,26 @@ def build_feature_frame(records: Iterable[Dict[str, Any]]) -> pd.DataFrame:
     frame = pd.DataFrame(rows)
     # Missing fields are explicit columns rather than an inference-time schema
     # accident. sklearn imputers then apply the same handling on both paths.
-    for feature in NUMERIC_FEATURES + CATEGORICAL_FEATURES + [TEXT_FEATURE]:
+    for feature in NUMERIC_FEATURES + CATEGORICAL_FEATURES + list(MICRO_NUMERIC + MICRO_CATEGORICAL) + [TEXT_FEATURE]:
         if feature not in frame.columns:
             frame[feature] = None
+    # sklearn imputers recognize np.nan by default, not Python None. In
+    # particular, partially missing string micro-features otherwise fail when
+    # SimpleImputer compares strings and None in its most-frequent statistic.
+    for feature in NUMERIC_FEATURES + CATEGORICAL_FEATURES + list(MICRO_NUMERIC + MICRO_CATEGORICAL):
+        frame[feature] = frame[feature].where(frame[feature].notna(), np.nan)
     return frame
 
 
+def _integrity_training_records(records):
+    from processing.listing_integrity_guard import filter_integrity_training_records
+
+    return filter_integrity_training_records(records, source='mongo')
+
+
 def build_regression_pipeline(
-    *, include_geographic_features: bool = True, include_text_enrichment: bool = True
+    *, include_geographic_features: bool = True, include_text_enrichment: bool = True,
+    include_micro_location_features: bool = False,
 ) -> Pipeline:
     # Construct sklearn Pipeline: numeric, categorical, text preprocessing + ensemble regressor
     numeric_features = list(BASE_NUMERIC_FEATURES)
@@ -148,6 +166,9 @@ def build_regression_pipeline(
             + [f"text_embedding_{index:03d}" for index in range(TEXT_EMBEDDING_DIMENSIONS)]
         )
         categorical_features.extend(["extracted_direction", "extracted_furnishing", "extracted_legal_status"])
+    if include_micro_location_features:
+        numeric_features.extend(MICRO_NUMERIC)
+        categorical_features.extend(MICRO_CATEGORICAL)
     numeric_pipeline = Pipeline(
         [
             ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
@@ -231,8 +252,11 @@ class RealEstatePriceModel:
         self.metadata = metadata or {}
 
     def train(self, records: Iterable[Dict[str, Any]], model_path: str, metrics_path: str | None = None) -> TrainResult:
-        # Train model pipeline, compute metrics, and save versioned artifacts
-        frame = build_feature_frame(real_records(records))
+        # Train only from the derived integrity-reviewed candidate layer.
+        eligible_records, integrity_report = _integrity_training_records(records)
+        if not integrity_report['scan_complete']:
+            raise ValueError('Listing-integrity scan was incomplete; model artifacts were not changed.')
+        frame = build_feature_frame(eligible_records)
         if frame.empty or TARGET not in frame.columns:
             raise ValueError("Training data must include records with price_vnd.")
         if "is_model_candidate" in frame.columns:
@@ -244,17 +268,22 @@ class RealEstatePriceModel:
         min_records = int(os.environ.get("MIN_RECORDS_FOR_TRAINING", DEFAULT_MIN_TRAINING_RECORDS))
         if len(frame) < min_records:
             raise ValueError(
-                f"Need at least {min_records} candidate listings with valid target price to train the model."
+                f"Need at least {min_records} integrity-eligible listings with valid target price to train the model; "
+                f"{len(frame)} remain from {integrity_report['input_records']} input records."
             )
 
         for feature in NUMERIC_FEATURES + CATEGORICAL_FEATURES + [TEXT_FEATURE]:
             if feature not in frame.columns:
                 frame[feature] = None
 
+        selected_records = [eligible_records[index] for index in frame.index]
+        frame = frame.reset_index(drop=True)
         X = frame[NUMERIC_FEATURES + CATEGORICAL_FEATURES + [TEXT_FEATURE]]
         y = frame[TARGET].astype(float)
-
-        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        from processing.listing_integrity_guard import integrity_holdout_indices
+        train_indices, test_indices, split_report = integrity_holdout_indices(selected_records)
+        X_train, X_test = X.iloc[np.asarray(train_indices, dtype=int)], X.iloc[np.asarray(test_indices, dtype=int)]
+        y_train, y_test = y.iloc[np.asarray(train_indices, dtype=int)], y.iloc[np.asarray(test_indices, dtype=int)]
         self.model.fit(X_train, y_train)
         predictions = self.model.predict(X_test)
         residuals = np.abs(y_test.to_numpy() - predictions)
@@ -303,6 +332,8 @@ class RealEstatePriceModel:
                 "text_embedding_dimensions": TEXT_EMBEDDING_DIMENSIONS,
                 "geographic_features": list(GEO_NUMERIC_FEATURES + GEO_CATEGORICAL_FEATURES),
             },
+            "listing_integrity_gate": integrity_report,
+            "validation_split": split_report,
         }
         self.metadata = metadata
         model_bundle = {"model": self.model, "metadata": metadata}
@@ -398,7 +429,10 @@ def evaluate_feature_variants(records: Iterable[Dict[str, Any]]) -> dict[str, di
     winner. It exists to produce real ablation results only when a caller supplies
     sufficient real training records.
     """
-    frame = build_feature_frame(real_records(records))
+    eligible_records, integrity_report = _integrity_training_records(records)
+    if not integrity_report['scan_complete']:
+        raise ValueError("Listing-integrity scan was incomplete; feature evaluation was not run.")
+    frame = build_feature_frame(eligible_records)
     if TARGET not in frame.columns:
         raise ValueError("Feature evaluation data must include price_vnd.")
     if "is_model_candidate" in frame.columns:
@@ -410,8 +444,9 @@ def evaluate_feature_variants(records: Iterable[Dict[str, Any]]) -> dict[str, di
     for feature in NUMERIC_FEATURES + CATEGORICAL_FEATURES + [TEXT_FEATURE]:
         if feature not in frame.columns:
             frame[feature] = None
-    indices = np.arange(len(frame))
-    train_indices, test_indices = train_test_split(indices, test_size=0.2, random_state=42)
+    selected_records = [eligible_records[index] for index in frame.index]
+    from processing.listing_integrity_guard import integrity_holdout_indices
+    train_indices, test_indices, _ = integrity_holdout_indices(selected_records)
     y = frame[TARGET].astype(float)
     variants = {
         "current_model_baseline": (False, False),
@@ -425,9 +460,9 @@ def evaluate_feature_variants(records: Iterable[Dict[str, Any]]) -> dict[str, di
             include_geographic_features=with_geo,
             include_text_enrichment=with_text,
         )
-        model.fit(frame.iloc[train_indices], y.iloc[train_indices])
-        predictions = model.predict(frame.iloc[test_indices])
-        actual = y.iloc[test_indices]
+        model.fit(frame.iloc[np.asarray(train_indices, dtype=int)], y.iloc[np.asarray(train_indices, dtype=int)])
+        predictions = model.predict(frame.iloc[np.asarray(test_indices, dtype=int)])
+        actual = y.iloc[np.asarray(test_indices, dtype=int)]
         results[name] = {
             "mae_vnd": float(mean_absolute_error(actual, predictions)),
             "rmse_vnd": float(np.sqrt(mean_squared_error(actual, predictions))),
@@ -437,3 +472,14 @@ def evaluate_feature_variants(records: Iterable[Dict[str, Any]]) -> dict[str, di
             "test_size": float(len(test_indices)),
         }
     return results
+
+
+def evaluate_micro_location_variants(records: Iterable[Dict[str, Any]]) -> dict[str, Any]:
+    """Ablate verified micro-features without publishing or changing production."""
+    from modeling.micro_location_model import evaluate_micro_location_records
+    eligible_records, integrity_report = _integrity_training_records(records)
+    result = evaluate_micro_location_records(eligible_records)
+    if not isinstance(result, dict):
+        raise TypeError('Micro-location evaluation returned an invalid report.')
+    result['listing_integrity_gate'] = integrity_report
+    return result

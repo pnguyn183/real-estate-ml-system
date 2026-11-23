@@ -1,6 +1,6 @@
 /* Public landing page; scoped separately from the signed-in workspace. */
 [data-testid="stAppViewContainer"]:has(.st-key-hn-landing) {
-  background: #faf6ed;
+  background: var(--hn-cream);
 }
 .stMainBlockContainer:has(.st-key-hn-landing) {
   max-width: 1480px;
@@ -10,19 +10,19 @@
   display: none;
 }
 .st-key-hn-landing {
-  --lp-green: #126b5d;
-  --lp-dark: #153f38;
-  --lp-copy: #536b62;
-  --lp-hero: #faf6ed;
-  --lp-features: #e7f0eb;
+  --lp-green: var(--hn-teal-dark);
+  --lp-dark: var(--hn-ink);
+  --lp-copy: var(--hn-copy);
+  --lp-hero: var(--hn-cream);
+  --lp-features: var(--hn-soft);
   --lp-method: #ffffff;
-  --lp-faq: #edf2f7;
-  --lp-footer: #123b35;
+  --lp-faq: var(--hn-soft);
+  --lp-footer: var(--hn-ink);
   font-family: "Segoe UI", Arial, sans-serif;
 }
 .st-key-hn-landing a { text-decoration: none; }
 .st-key-hn-landing a:focus-visible {
-  outline: 3px solid #126b5d;
+  outline: 3px solid var(--hn-teal-dark);
   outline-offset: 5px;
   border-radius: 3px;
 }
@@ -37,9 +37,9 @@
 }
 .st-key-hn-lp-header {
   min-height: 102px;
-  border-bottom: 1px solid #d9e2d9;
-  background: #fffdf8;
-  box-shadow: 0 0 0 100vmax #fffdf8;
+  border-bottom: 1px solid var(--hn-line);
+  background: var(--hn-card);
+  box-shadow: 0 0 0 100vmax var(--hn-card);
   clip-path: inset(0 -100vmax);
   position: sticky;
   top: 0;
@@ -71,7 +71,7 @@
 .hn-lp-nav a { color: #5d7067 !important; font-size: 14px; font-weight: 550; padding: 17px 0; white-space: nowrap; }
 .hn-lp-nav a:hover, .hn-lp-nav .hn-lp-nav-active { color: var(--lp-green) !important; }
 .hn-lp-nav-active { position: relative; }
-.hn-lp-nav-active::after { content: ""; width: 20px; height: 3px; position: absolute; bottom: 4px; left: 0; background: #126b5d; border-radius: 3px; }
+.hn-lp-nav-active::after { content: ""; width: 20px; height: 3px; position: absolute; bottom: 4px; left: 0; background: var(--hn-teal-dark); border-radius: 3px; }
 .st-key-hn-lp-header button { border-radius: 8px; padding: 0.65rem 1.2rem; min-height: 44px; }
 .st-key-hn-lp-hero { padding: 62px 0 58px; }
 /* Extend section colors to the viewport without widening the content grid. */
@@ -200,7 +200,7 @@
 .st-key-hn-lp-faq [data-testid="stExpander"] { background: #ffffff; border: 1px solid #d2dde8; border-radius: 11px; box-shadow: 0 3px 9px #35516a04; }
 .st-key-hn-lp-faq summary { padding: 16px 18px; }
 .st-key-hn-lp-faq summary p { font-size: 13px !important; font-weight: 600; color: #2b4c40; }
-.st-key-hn-lp-faq [data-testid="stMarkdownContainer"] p { font-size: 13px !important; line-height: 1.85; color: #536b62; }
+.st-key-hn-lp-faq [data-testid="stMarkdownContainer"] p { font-size: 13px !important; line-height: 1.85; color: var(--hn-copy); }
 .st-key-hn-lp-cta { border: 1px solid #b9d4c3; background: radial-gradient(ellipse at 100% 100%, #b7d6c3, transparent 70%), #dcecdf; border-radius: 22px; padding: 44px 24px 32px; margin: 42px 0; gap: 13px; position: relative; overflow: hidden; box-shadow: 0 10px 30px #224e3b08; }
 .hn-lp-cta-copy { text-align: center; }
 [data-testid="stAppViewContainer"] .hn-lp-cta-copy h2 { font-size: clamp(30px, 3vw, 42px); margin: 13px 0; }

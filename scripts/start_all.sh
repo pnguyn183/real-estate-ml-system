@@ -22,15 +22,15 @@ export MIN_RECORDS_FOR_TRAINING=${MIN_RECORDS_FOR_TRAINING:-30}
 
 # Start all services
 echo "Starting docker services..."
-docker compose up -d
-docker compose restart scraper
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml restart scraper
 
 echo ""
 echo "Waiting for services to be healthy..."
 sleep 10
 
 # Check if services are running
-docker compose ps
+docker compose -f docker-compose.yml ps
 
 echo ""
 echo "========================================="
@@ -42,16 +42,15 @@ echo "  - Kafka brokers: localhost:9092, localhost:9093, localhost:9094"
 echo "  - MongoDB: localhost:27017"
 echo "  - Mongo Express: http://localhost:8081"
 echo "  - Prometheus: http://localhost:9090"
-echo "  - Grafana: http://localhost:3001 (admin/admin)"
-echo "  - Frontend: http://localhost:3000"
+echo "  - Grafana: http://localhost:3001 (password: GRAFANA_ADMIN_PASSWORD in .env)"
 echo "  - API docs: http://localhost:8000/docs"
 echo "  - Processor metrics: http://localhost:8003/metrics, :8004/metrics, :8005/metrics"
 echo "  - Trainer metrics: http://localhost:8001/metrics"
 echo ""
 echo "To view logs:"
-echo "  docker compose logs -f processor"
-echo "  docker compose logs -f trainer"
-echo "  docker compose logs -f scraper"
+echo "  docker compose -f docker-compose.yml logs -f processor"
+echo "  docker compose -f docker-compose.yml logs -f trainer"
+echo "  docker compose -f docker-compose.yml logs -f scraper"
 echo ""
 echo "To stop all services:"
-echo "  docker compose down"
+echo "  docker compose -f docker-compose.yml down"

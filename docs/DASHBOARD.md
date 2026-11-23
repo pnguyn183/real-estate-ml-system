@@ -8,7 +8,7 @@ configured.
 ## Access
 
 ```bash
-docker compose up -d prometheus grafana processor processor-2 processor-3 trainer ai-agent stress-agent
+docker compose -f docker-compose.yml up -d prometheus grafana processor processor-2 processor-3 trainer ai-agent stress-agent
 ```
 
 - Grafana: `http://localhost:3001` (use the credentials configured in local

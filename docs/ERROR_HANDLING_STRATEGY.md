@@ -117,7 +117,7 @@ the separate opt-in gate.
 Processor/trainer clients use the configured URI and rely on MongoDB driver
 exceptions plus the worker retry loops. The local Compose deployment has no
 Mongo authentication. A persistent named volume (`mongo_data`) protects data
-across ordinary container recreation; `docker compose down -v` intentionally
+across ordinary container recreation; `docker compose -f docker-compose.yml down -v` intentionally
 deletes that volume and is destructive.
 
 ## Trainer
@@ -152,10 +152,10 @@ configured.
 
 ## Operator response
 
-1. Run `docker compose ps` and inspect `docker compose logs --tail=200 <service>`.
+1. Run `docker compose -f docker-compose.yml ps` and inspect `docker compose -f docker-compose.yml logs --tail=200 <service>`.
 2. Check API/metrics health endpoints and Prometheus `/targets`.
 3. For pipeline failures, inspect `dlq_raw`, `invalid_records`, `ai_failures`,
    `ai_extractions`, `ai_response_cache`, `ai_result_receipts`, Kafka AI DLQ and
    `offset_checkpoint` in the appropriate real/stress database before replay.
-4. Restart only the affected service with `docker compose restart <service>`.
-5. Never run `docker compose down -v` unless deleting Mongo data is intended.
+4. Restart only the affected service with `docker compose -f docker-compose.yml restart <service>`.
+5. Never run `docker compose -f docker-compose.yml down -v` unless deleting Mongo data is intended.

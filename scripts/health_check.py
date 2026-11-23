@@ -80,7 +80,6 @@ def main(argv=None):
     logger.info("")
     
     services = [
-        ("Frontend", "http://localhost:3000"),
         ("API", "http://localhost:8000/health"),
         ("Prometheus", "http://localhost:9090/-/healthy"),
         ("Grafana", "http://localhost:3001/api/health"),

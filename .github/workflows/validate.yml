@@ -16,24 +16,16 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-pipeline.txt
             requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
+      - run: python deployment_check.py
       - run: python -m pytest -q -ra
       - run: python -m compileall -q agents airflow modeling processing scraper scripts utils
       - run: docker compose config --quiet
+      - run: docker compose -f docker-compose.yml config --quiet
+        env:
+          AUTH_SECRET_KEY: validation-only-pipeline-signing-key-not-for-deployment
+          GRAFANA_ADMIN_PASSWORD: validation-only-grafana-password-not-for-deployment
+      - run: docker build -t homenest-validation .
       - run: git diff --check
-  frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build

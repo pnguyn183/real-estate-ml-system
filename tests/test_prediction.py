@@ -1,6 +1,6 @@
 import unittest
 
-from prediction import estimate_batch, validate_subject
+from homenest.valuation.prediction import estimate_batch, validate_subject
 
 
 class PredictionTests(unittest.TestCase):

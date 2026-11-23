@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from modeling.price_model import RealEstatePriceModel
 from processing.price_anomaly import add_anomaly_training_filter
+from processing.listing_integrity_guard import bounded_training_records
 from agents.safety import real_data_query
 from utils.metrics import (
     model_train_duration,
@@ -67,7 +68,7 @@ def run_trainer():
         logger.info("Starting trainer...")
         client = MongoClient(MONGO_URI)
         try:
-            records = list(
+            records = bounded_training_records(
                 client[MONGO_DB][MONGO_FEATURE_COLLECTION].find(
                     training_query(),
                     {"_id": 0},

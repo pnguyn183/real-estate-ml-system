@@ -56,7 +56,7 @@ Prometheus evaluates both rule groups every 30 seconds. Alerts are visible at
 ## Access
 
 ```bash
-docker compose up -d prometheus grafana scraper processor processor-2 processor-3 trainer ai-agent stress-agent
+docker compose -f docker-compose.yml up -d prometheus grafana scraper processor processor-2 processor-3 trainer ai-agent stress-agent
 ```
 
 - Prometheus: `http://localhost:9090`
@@ -70,7 +70,7 @@ calibration: confidence is the provider's validated self-report, while actual
 accuracy still requires labelled evaluation data.
 
 ```bash
-docker compose exec -T ai-agent curl -fsS http://localhost:8006/metrics
-docker compose exec -T stress-agent curl -fsS http://localhost:8007/metrics
-docker compose exec -T scraper python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8008/metrics', timeout=3).read().decode())"
+docker compose -f docker-compose.yml exec -T ai-agent curl -fsS http://localhost:8006/metrics
+docker compose -f docker-compose.yml exec -T stress-agent curl -fsS http://localhost:8007/metrics
+docker compose -f docker-compose.yml exec -T scraper python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8008/metrics', timeout=3).read().decode())"
 ```

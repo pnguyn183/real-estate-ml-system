@@ -1,0 +1,12 @@
+# Optional Kafka/MongoDB/ML stack. HomeNest UI/API only need requirements.txt.
+-r requirements.txt
+confluent-kafka>=2.6,<3
+pymongo>=4.10,<5
+psycopg[binary]>=3.2,<4
+prometheus-client>=0.21,<1
+parsel>=1.9,<2
+pyarrow>=16,<25
+numpy>=2,<3
+scipy>=1.13,<2
+scikit-learn>=1.6,<2
+joblib>=1.4,<2
