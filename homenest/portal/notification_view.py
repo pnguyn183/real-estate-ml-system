@@ -1,7 +1,7 @@
 import streamlit as st
 
-from customer_portal import client
-from customer_portal.ui import flash
+from homenest.portal import client
+from homenest.portal.ui import flash
 
 
 def render_notifications(records, ui):

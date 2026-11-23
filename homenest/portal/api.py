@@ -6,14 +6,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
 from homenest.data.gateway import gateway, load_properties
-from customer_portal.schemas import (SearchFilters, SavedSearchRequest, PreviewRequest,
+from homenest.portal.schemas import (SearchFilters, SavedSearchRequest, PreviewRequest,
     SaveValuationRequest, ComparisonRequest, ReportRequest, ContactRequest, MethodComparisonRequest)
-from customer_portal.repositories.store import CustomerStore, PortalError
-from customer_portal.services.catalog import (public_catalog, listing_payload, own_listing_payload,
+from homenest.portal.repositories.store import CustomerStore, PortalError
+from homenest.portal.services.catalog import (public_catalog, listing_payload, own_listing_payload,
     matching_listings, transaction_unit, real_listing)
-from customer_portal.services.valuation import create_snapshot
-from customer_portal.services.contacts import own_messages, send_contact
-from customer_portal.services.reports import build_pdf
+from homenest.portal.services.valuation import create_snapshot
+from homenest.portal.services.contacts import own_messages, send_contact
+from homenest.portal.services.reports import build_pdf
 
 
 def create_customer_router(current_principal, require_roles, micro_callback):

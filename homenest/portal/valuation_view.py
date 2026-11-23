@@ -4,13 +4,13 @@ from uuid import uuid4
 import streamlit as st
 
 from homenest.integrations.api_client import ValuationAPIError
-from customer_portal import client
-from customer_portal.repositories.store import PortalError
-from customer_portal.services.catalog import public_catalog, demo_catalog_enabled
-from customer_portal.services.valuation import normalize_subject, checked_result, INSUFFICIENT_MESSAGE
-from customer_portal.services.valuation_handoff import listing_draft
-from customer_portal.valuation_history_view import render_snapshot
-from customer_portal.ui import flash
+from homenest.portal import client
+from homenest.portal.repositories.store import PortalError
+from homenest.portal.services.catalog import public_catalog, demo_catalog_enabled
+from homenest.portal.services.valuation import normalize_subject, checked_result, INSUFFICIENT_MESSAGE
+from homenest.portal.services.valuation_handoff import listing_draft
+from homenest.portal.valuation_history_view import render_snapshot
+from homenest.portal.ui import flash
 from homenest.listings.listing_address import (is_current_address_record, primary_address, province_options,
                              resolve_province, resolve_ward, wards_for_province)
 from homenest.valuation.micro_location_engine import FEATURE_SPECS, TYPE_VALUES

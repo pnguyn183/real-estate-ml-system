@@ -12,7 +12,7 @@ def render_messages():
     is_admin = st.session_state.role == "Admin"
     if is_admin:
         admin_dashboard.render_support(load_messages())
-        from customer_portal.report_view import render_admin_report_queue
+        from homenest.portal.report_view import render_admin_report_queue
         render_admin_report_queue()
         return
     heading("Hộp thư hỗ trợ" if is_admin else "Hộp thư",

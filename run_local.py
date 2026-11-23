@@ -161,7 +161,7 @@ def backend_source_signature(root):
     """Watch backend source packages and root modules, never data or uploads."""
     signature = []
     paths = list(root.glob('*.py'))
-    for package_name in ('homenest', 'customer_portal', 'shared_data'):
+    for package_name in ('homenest', 'shared_data'):
         package_root = root / package_name
         if package_root.is_dir():
             paths.extend(package_root.rglob('*.py'))

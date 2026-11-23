@@ -14,9 +14,9 @@ from homenest.auth import auth_store
 from homenest.auth.auth_store import AccountStore
 from homenest.auth.internal_auth import issue_token
 from homenest.data import storage
-from customer_portal.repositories.store import CustomerStore, PortalError
-from customer_portal.schemas import SearchFilters
-from customer_portal.services.catalog import matching_listings, public_catalog
+from homenest.portal.repositories.store import CustomerStore, PortalError
+from homenest.portal.schemas import SearchFilters
+from homenest.portal.services.catalog import matching_listings, public_catalog
 from homenest.listings.listing_address import address_catalog_metadata
 
 BASE = '/api/v1/customer'
@@ -301,10 +301,10 @@ def test_contacts_are_durable_scoped_and_do_not_invent_workflow(portal):
 def test_pdf_uses_original_snapshot_and_vietnamese(portal, monkeypatch):
     client, headers, records, _ = portal
     snapshot = saved(client, headers)
-    from customer_portal.services.reports import font_path
+    from homenest.portal.services.reports import font_path
     assert font_path().name == 'DejaVuSans.ttf'
     storage.save_properties([])
-    monkeypatch.setattr('customer_portal.services.valuation.estimate', lambda *args: pytest.fail('PDF must never revalue'))
+    monkeypatch.setattr('homenest.portal.services.valuation.estimate', lambda *args: pytest.fail('PDF must never revalue'))
     response = client.get(BASE+'/valuations/'+snapshot['id']+'/pdf', headers=headers['alice'])
     assert response.status_code == 200, response.text
     assert response.headers['cache-control'] == 'no-store'

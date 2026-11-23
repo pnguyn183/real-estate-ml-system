@@ -24,9 +24,9 @@ from types import SimpleNamespace
 from uuid import uuid4
 import streamlit as st
 from homenest.data import storage
-from customer_portal import valuation_view as view
-from customer_portal.schemas import PreviewRequest
-from customer_portal.services.valuation import create_snapshot
+from homenest.portal import valuation_view as view
+from homenest.portal.schemas import PreviewRequest
+from homenest.portal.services.valuation import create_snapshot
 from homenest.valuation.micro_location_engine import value_micro_location
 st.set_page_config(layout='wide')
 now = datetime.now(timezone.utc).isoformat()

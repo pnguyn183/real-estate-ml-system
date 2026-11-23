@@ -3,9 +3,9 @@ from contextlib import nullcontext
 
 import streamlit as st
 
-from customer_portal.router import render_customer_page
-from customer_portal.services.catalog import public_catalog
-from customer_portal.ui import PortalUI
+from homenest.portal.router import render_customer_page
+from homenest.portal.services.catalog import public_catalog
+from homenest.portal.ui import PortalUI
 from homenest.admin.admin_accounts import render_accounts
 from homenest.admin.admin_pages import (render_admin_overview, render_duplicates, render_reports,
                                         render_settings)

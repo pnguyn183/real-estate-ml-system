@@ -6,10 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from customer_portal.repositories.store import CustomerStore, PortalError
-from customer_portal.editor_context import validate_context
-from customer_portal.services.valuation import safe_result
-from customer_portal.services.catalog import public_catalog
+from homenest.portal.repositories.store import CustomerStore, PortalError
+from homenest.portal.editor_context import validate_context
+from homenest.portal.services.valuation import safe_result
+from homenest.portal.services.catalog import public_catalog
 
 
 def test_concurrent_save_retries_create_one_snapshot(tmp_path):

@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 
 from homenest.valuation.estimator import estimate
 from homenest.valuation.prediction import validate_subject
-from customer_portal.repositories.store import PortalError, utc_now, encode
-from customer_portal.services.catalog import (active_demo_dataset_id, public_catalog,
+from homenest.portal.repositories.store import PortalError, utc_now, encode
+from homenest.portal.services.catalog import (active_demo_dataset_id, public_catalog,
                                                listing_payload)
 
 logger = logging.getLogger(__name__)
@@ -206,7 +206,7 @@ def create_snapshot(request, principal, records, micro_callback):
     if subject.get('rental_period') not in (None, 'month', 'day', 'year'):
         raise PortalError('Kỳ thuê cần là tháng, ngày hoặc năm.')
     if subject.get('price') is not None:
-        from customer_portal.services.catalog import number
+        from homenest.portal.services.catalog import number
         asking = number(subject['price'])
         if type(subject['price']) not in (int, float) or asking is None or asking > 1e16:
             raise PortalError('Giá chào cần là số không âm hợp lệ.')

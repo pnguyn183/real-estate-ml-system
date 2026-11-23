@@ -52,7 +52,7 @@ def _finite(value, positive=False):
 
 
 def _real(record):
-    from customer_portal.services.catalog import real_listing
+    from homenest.portal.services.catalog import real_listing
     return real_listing(record)
 
 

@@ -79,7 +79,7 @@ def test_training_repository_never_becomes_a_public_feed(monkeypatch):
 
 
 def test_public_catalog_quarantines_conflicting_ids_and_unapproved_external_sources():
-    from customer_portal.services.catalog import public_catalog
+    from homenest.portal.services.catalog import public_catalog
     first = dict(id=100, title='Temporary publication fixture', publication_status='published')
     second = dict(first, title='Conflicting listing identity')
     assert public_catalog([first, first]) == [first]

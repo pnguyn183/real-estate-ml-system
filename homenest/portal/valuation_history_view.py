@@ -1,11 +1,11 @@
 import streamlit as st
 from datetime import datetime, timedelta, timezone
 
-from customer_portal import client
-from customer_portal.ui import flash
-from customer_portal.utils.display import money, text
-from customer_portal.services.catalog import number
-from customer_portal.services.valuation import (DEMO_DISCLAIMER, INSUFFICIENT_MESSAGE,
+from homenest.portal import client
+from homenest.portal.ui import flash
+from homenest.portal.utils.display import money, text
+from homenest.portal.services.catalog import number
+from homenest.portal.services.valuation import (DEMO_DISCLAIMER, INSUFFICIENT_MESSAGE,
                                                 GOVERNMENT_MISSING_MESSAGE)
 
 

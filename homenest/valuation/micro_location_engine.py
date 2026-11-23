@@ -415,7 +415,7 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
     """Estimate from actual server data and expose every fallback explicitly."""
     subject = validate_micro_subject(subject, allow_server_record=True)
     if demo_dataset_id is not None:
-        from customer_portal.services.catalog import DEMO_DATASET_ID
+        from homenest.portal.services.catalog import DEMO_DATASET_ID
         if demo_dataset_id != DEMO_DATASET_ID:
             raise ValueError('Dataset demo chưa được xác minh.')
     moment = now or datetime.now(timezone.utc)

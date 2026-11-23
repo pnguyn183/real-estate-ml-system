@@ -1,9 +1,9 @@
 import streamlit as st
 from pydantic import ValidationError
 
-from customer_portal import client
-from customer_portal.explore_view import filter_controls, apply_filters
-from customer_portal.ui import flash
+from homenest.portal import client
+from homenest.portal.explore_view import filter_controls, apply_filters
+from homenest.portal.ui import flash
 
 
 def render_saved_searches(records, ui):

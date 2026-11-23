@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import streamlit as st
 
-from customer_portal.services.catalog import public_catalog
+from homenest.portal.services.catalog import public_catalog
 from homenest.auth.session_auth import current_identity
 from homenest.community.forum_view import format_forum_time, render_forum_header, render_forum_home
 from homenest.data import storage

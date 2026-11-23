@@ -24,7 +24,7 @@ from homenest.valuation.micro_location_engine import (compare_micro_locations, l
 from homenest.valuation.micro_location_store import (MicroLocationStore, MicroLocationStoreError,
                                   property_fingerprint)
 from homenest.listings.publication_visibility import public_listings
-from customer_portal.services.catalog import (public_catalog, listing_payload, real_listing,
+from homenest.portal.services.catalog import (public_catalog, listing_payload, real_listing,
                                                active_demo_dataset_id)
 from homenest.data.storage import (DataStoreError, load_forum_posts, load_messages, load_properties,
                      load_users, save_users, transaction)
@@ -980,8 +980,8 @@ app.include_router(create_password_reset_router(lambda: AccountStore()))
 from homenest.listings.listing_integrity_api import create_integrity_router
 app.include_router(create_integrity_router(current_principal, require_roles, actor_id))
 
-from customer_portal.api import create_customer_router
-from customer_portal.repositories.store import PortalError
+from homenest.portal.api import create_customer_router
+from homenest.portal.repositories.store import PortalError
 
 
 @app.exception_handler(PortalError)

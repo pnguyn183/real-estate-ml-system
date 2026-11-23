@@ -46,7 +46,7 @@ def configuration():
 
 
 def classify(row):
-    from customer_portal.services.catalog import real_listing
+    from homenest.portal.services.catalog import real_listing
     if not isinstance(row, dict):
         return 'UNKNOWN / UNVERIFIED'
     values = [str(row.get(k, '')).lower().replace('_', ' ') for k in

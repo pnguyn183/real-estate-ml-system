@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from homenest.data import storage
-from customer_portal.services.catalog import demo_catalog_enabled, public_catalog
+from homenest.portal.services.catalog import demo_catalog_enabled, public_catalog
 from homenest.listings.listing_address import is_current_address_record
 from scripts.seed_homenest_demo import (
     DATASET_ID,

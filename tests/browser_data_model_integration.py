@@ -27,7 +27,7 @@ HARNESS = '''
 import os
 from types import SimpleNamespace
 import streamlit as st
-from customer_portal.valuation_view import render_valuation
+from homenest.portal.valuation_view import render_valuation
 st.set_page_config(layout='wide')
 st.session_state.auth_mode = 'internal'
 st.session_state.auth_token = os.environ['FIXTURE_HOMENEST_TOKEN']

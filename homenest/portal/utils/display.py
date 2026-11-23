@@ -1,4 +1,4 @@
-from customer_portal.services.catalog import number, transaction_unit
+from homenest.portal.services.catalog import number, transaction_unit
 
 
 STATUS_LABELS = {

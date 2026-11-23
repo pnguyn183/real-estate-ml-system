@@ -124,7 +124,7 @@ class UserValuationUITests(unittest.TestCase):
     def test_malformed_api_response_does_not_render_a_result_or_traceback(self):
         self.open_default()
         self.enter_subject()
-        with patch('customer_portal.valuation_view.client.post', return_value={'preview': {'result': {}}}):
+        with patch('homenest.portal.valuation_view.client.post', return_value={'preview': {'result': {}}}):
             self.app.button(key='cp_value_estimate').click().run()
         self.fixture.fixture.assert_no_exception()
         self.assertTrue(any('chưa đủ dữ liệu' in row.value for row in self.app.error))
@@ -151,7 +151,7 @@ class UserValuationUITests(unittest.TestCase):
             'data_mode': 'demo', 'demo_mode': True,
             'demo_disclaimer': 'DỮ LIỆU DEMO – KẾT QUẢ MÔ PHỎNG.',
         }
-        with patch('customer_portal.valuation_view.client.post', return_value={'preview': preview}):
+        with patch('homenest.portal.valuation_view.client.post', return_value={'preview': preview}):
             self.estimate()
         self.fixture.fixture.assert_no_exception()
         self.assertTrue(any('DỮ LIỆU DEMO' in row.value for row in self.app.warning))

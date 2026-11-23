@@ -145,7 +145,7 @@ class CustomerPortalUITests(unittest.TestCase):
 
     def test_api_unavailable_does_not_claim_saved_success(self):
         from homenest.integrations.api_client import ValuationAPIError
-        with patch('customer_portal.client.get', side_effect=ValuationAPIError('Backend tạm ngừng')):
+        with patch('homenest.portal.client.get', side_effect=ValuationAPIError('Backend tạm ngừng')):
             self.fixture.navigate('valuation_history')
             self.assertTrue(any('Backend tạm ngừng' in row.value for row in self.app.error))
             self.fixture.assert_no_exception()

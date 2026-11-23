@@ -6,7 +6,6 @@ COPY requirements-shared-data.txt .
 RUN pip install --no-cache-dir -r requirements.txt -r requirements-shared-data.txt
 COPY *.py ./
 COPY homenest ./homenest
-COPY customer_portal ./customer_portal
 COPY shared_data ./shared_data
 COPY assets ./assets
 COPY .streamlit ./.streamlit

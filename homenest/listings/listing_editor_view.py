@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import streamlit as st
 
-from customer_portal.editor_context import render_context, validate_context
+from homenest.portal.editor_context import render_context, validate_context
 from homenest.admin import admin_dashboard
 from homenest.admin.admin_ui import positive
 from homenest.auth.session_auth import current_identity

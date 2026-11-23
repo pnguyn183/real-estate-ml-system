@@ -14,7 +14,7 @@ from homenest.data import storage
 
 
 def provenance(record, *, kind='listing'):
-    from customer_portal.services.catalog import real_listing
+    from homenest.portal.services.catalog import real_listing
     from homenest.listings.publication_visibility import is_public_listing
     non_real = not real_listing(record)
     return {
@@ -55,7 +55,7 @@ class ListingRepository:
         return storage.load_properties()
 
     def public(self, records=None):
-        from customer_portal.services.catalog import public_catalog
+        from homenest.portal.services.catalog import public_catalog
         return public_catalog(self.all() if records is None else records)
 
     def visible(self, principal):
@@ -70,7 +70,7 @@ class ListingRepository:
         identity = principal.get('sub')
         if not isinstance(identity, str) or not identity or principal.get('app_role') not in {'User', 'Manager', 'Admin'}:
             raise PermissionError('Authenticated listing owner required')
-        from customer_portal.services.catalog import real_listing
+        from homenest.portal.services.catalog import real_listing
         return [r for r in self.all() if r.get('user_id') == identity and real_listing(r)
                 and type(r.get('id')) is int and r['id'] > 0]
 
@@ -120,7 +120,7 @@ class TrainingFeatureRepository:
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError('Feature read limit must be between 1 and 500')
         from pymongo import MongoClient
-        from customer_portal.services.catalog import real_listing
+        from homenest.portal.services.catalog import real_listing
         uri, database, collection = self._settings()
         with MongoClient(uri, serverSelectionTimeoutMS=2000, socketTimeoutMS=3000) as client:
             # Permission alone is not enough: require row provenance and quality.
@@ -139,7 +139,7 @@ class ValuationRepository:
         return issuer + '|' + subject
 
     def history(self, principal):
-        from customer_portal.repositories.store import CustomerStore
+        from homenest.portal.repositories.store import CustomerStore
         return CustomerStore().list(self._owner(principal), 'valuation')
 
 
@@ -163,7 +163,7 @@ def load_properties():
 
 
 from fastapi import HTTPException
-from customer_portal.services.catalog import matching_listings
+from homenest.portal.services.catalog import matching_listings
 from shared_data.config import SharedDataConfigurationError, database_settings
 from shared_data.db import DatabaseTargetError
 from shared_data.repository import SharedDataRepository

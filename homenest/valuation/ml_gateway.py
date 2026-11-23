@@ -22,7 +22,7 @@ def _slug(value):
 
 def model_features(record):
     """Only factual inputs; missing values stay absent and prices never enter X."""
-    from customer_portal.services.catalog import real_listing
+    from homenest.portal.services.catalog import real_listing
     if not real_listing(record):
         raise ModelInputError('Dữ liệu demo/synthetic không được gửi vào luồng định giá thực.')
     payload = {}

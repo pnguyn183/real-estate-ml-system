@@ -7,10 +7,10 @@ from unittest.mock import patch
 import pytest
 
 from homenest.data import storage
-from customer_portal.schemas import PreviewRequest
-from customer_portal.repositories.store import PortalError
-from customer_portal.services.valuation import create_snapshot, checked_result, INSUFFICIENT_MESSAGE, GOVERNMENT_MISSING_MESSAGE
-from customer_portal.services.valuation_handoff import listing_draft
+from homenest.portal.schemas import PreviewRequest
+from homenest.portal.repositories.store import PortalError
+from homenest.portal.services.valuation import create_snapshot, checked_result, INSUFFICIENT_MESSAGE, GOVERNMENT_MISSING_MESSAGE
+from homenest.portal.services.valuation_handoff import listing_draft
 from tests.test_customer_portal_api import portal, no_background, BASE
 from tests.test_government_land_price import (documents, activate, subject as government_subject, NOW)
 from homenest.government_land.government_land_price import lookup_government_land
@@ -150,7 +150,7 @@ def test_verified_government_quote_requires_no_asking_price(documents):
 def test_government_reference_does_not_change_market_price(portal):
     client, headers, _, _ = portal
     baseline = request(client, headers, subject()).json()['preview']['result']['price']
-    with patch('customer_portal.services.valuation.government_reference', return_value={
+    with patch('homenest.portal.services.valuation.government_reference', return_value={
             'status': 'matched', 'price_per_m2': 1_000_000}):
         result = request(client, headers, subject()).json()['preview']
     assert result['result']['price'] == baseline
@@ -240,7 +240,7 @@ def test_isolated_demo_rental_listing_900001_uses_only_demo_comparables_and_save
     monkeypatch.setenv('HOMENEST_DATA_DIR', str(data_dir))
     monkeypatch.setenv('HOMENEST_DEMO_MODE', '1')
     monkeypatch.delenv('HOMENEST_MICRO_LOCATION_DB', raising=False)
-    monkeypatch.setattr('customer_portal.services.valuation.government_reference',
+    monkeypatch.setattr('homenest.portal.services.valuation.government_reference',
                         lambda subject: pytest.fail('Demo valuation must not read production references'))
 
     response = request(client, headers, {'listing_id': 900001}, mode='micro')

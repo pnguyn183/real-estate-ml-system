@@ -1,7 +1,7 @@
 import streamlit as st
 
-from customer_portal import client
-from customer_portal.utils.display import STATUS_LABELS, money
+from homenest.portal import client
+from homenest.portal.utils.display import STATUS_LABELS, money
 
 
 def render_my_listings(records, ui):

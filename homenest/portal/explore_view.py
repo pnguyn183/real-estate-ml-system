@@ -3,10 +3,10 @@ from pydantic import ValidationError
 
 from homenest.data import storage
 from homenest.listings.listing_address import province_options, wards_for_province
-from customer_portal import client
-from customer_portal.schemas import SearchFilters
-from customer_portal.services.catalog import matching_listings, listing_payload
-from customer_portal.ui import flash
+from homenest.portal import client
+from homenest.portal.schemas import SearchFilters
+from homenest.portal.services.catalog import matching_listings, listing_payload
+from homenest.portal.ui import flash
 
 TYPES = ['Căn hộ', 'Nhà phố', 'Đất nền', 'Biệt thự', 'Khác']
 ORDERS = {'newest': 'Mới nhất', 'price_asc': 'Giá tăng dần', 'price_desc': 'Giá giảm dần',

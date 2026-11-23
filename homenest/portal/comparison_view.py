@@ -1,8 +1,8 @@
 import streamlit as st
 
-from customer_portal import client
-from customer_portal.services.catalog import public_catalog, number
-from customer_portal.utils.display import money, price_suffix, text
+from homenest.portal import client
+from homenest.portal.services.catalog import public_catalog, number
+from homenest.portal.utils.display import money, price_suffix, text
 
 
 def toggle_comparison(identifier):

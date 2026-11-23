@@ -116,7 +116,6 @@ class PackagedApplicationTests(unittest.TestCase):
             for source in PROJECT_ROOT.glob("*.py"):
                 shutil.copy2(source, package / source.name)
             shutil.copytree(PROJECT_ROOT / "homenest", package / "homenest")
-            shutil.copytree(PROJECT_ROOT / "customer_portal", package / "customer_portal")
             shutil.copytree(PROJECT_ROOT / "shared_data", package / "shared_data")
             shutil.copytree(PROJECT_ROOT / "assets", package / "assets")
             (package / ".streamlit").mkdir()
@@ -129,12 +128,12 @@ class PackagedApplicationTests(unittest.TestCase):
             self.assertIn("first-page startup passed", started.stdout)
             # Reproduce the package omission; a green server healthcheck alone
             # would miss this API import failure.
-            shutil.rmtree(package / "customer_portal")
+            shutil.rmtree(package / "shared_data")
             missing = subprocess.run(command, cwd=package, env=environment,
                                      capture_output=True, text=True, encoding="utf-8", timeout=60)
             self.assertNotEqual(missing.returncode, 0)
-            self.assertIn("customer_portal", missing.stdout + missing.stderr)
-            shutil.copytree(PROJECT_ROOT / "customer_portal", package / "customer_portal")
+            self.assertIn("shared_data", missing.stdout + missing.stderr)
+            shutil.copytree(PROJECT_ROOT / "shared_data", package / "shared_data")
             shutil.rmtree(package / "homenest")
             missing = subprocess.run(command, cwd=package, env=environment,
                                      capture_output=True, text=True, encoding="utf-8", timeout=60)

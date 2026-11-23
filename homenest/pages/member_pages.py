@@ -4,7 +4,7 @@ from statistics import median
 import pandas as pd
 import streamlit as st
 
-from customer_portal.services.catalog import public_catalog
+from homenest.portal.services.catalog import public_catalog
 from homenest.auth.account_settings import render_account_settings
 from homenest.pages.design_view import render_design_page
 from homenest.pages.services_view import render_services_page

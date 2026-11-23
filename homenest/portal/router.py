@@ -3,19 +3,19 @@ import streamlit as st
 
 from homenest.integrations.api_client import ValuationAPIError
 from homenest.data.storage import DataStoreError
-from customer_portal.repositories.store import PortalError
-from customer_portal.services.catalog import public_catalog, listing_payload
-from customer_portal.dashboard_view import render_dashboard
-from customer_portal.explore_view import render_explore
-from customer_portal.property_detail_view import render_detail
-from customer_portal.comparison_view import render_comparison
-from customer_portal.my_listings_view import render_my_listings
-from customer_portal.valuation_view import render_valuation
-from customer_portal.valuation_history_view import render_history
-from customer_portal.saved_search_view import render_saved_searches
-from customer_portal.notification_view import render_notifications
-from customer_portal.contact_view import render_contact
-from customer_portal.report_view import render_report
+from homenest.portal.repositories.store import PortalError
+from homenest.portal.services.catalog import public_catalog, listing_payload
+from homenest.portal.dashboard_view import render_dashboard
+from homenest.portal.explore_view import render_explore
+from homenest.portal.property_detail_view import render_detail
+from homenest.portal.comparison_view import render_comparison
+from homenest.portal.my_listings_view import render_my_listings
+from homenest.portal.valuation_view import render_valuation
+from homenest.portal.valuation_history_view import render_history
+from homenest.portal.saved_search_view import render_saved_searches
+from homenest.portal.notification_view import render_notifications
+from homenest.portal.contact_view import render_contact
+from homenest.portal.report_view import render_report
 
 
 def render_favorites(records, ui):

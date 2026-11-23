@@ -1,10 +1,10 @@
 from uuid import uuid4
 import streamlit as st
 
-from customer_portal import client
-from customer_portal.schemas import REPORT_REASONS
-from customer_portal.services.catalog import public_catalog
-from customer_portal.ui import flash
+from homenest.portal import client
+from homenest.portal.schemas import REPORT_REASONS
+from homenest.portal.services.catalog import public_catalog
+from homenest.portal.ui import flash
 
 
 def render_report(records, ui):

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from homenest.valuation import micro_location_engine as engine
-from customer_portal.services.catalog import DEMO_DATASET_ID
+from homenest.portal.services.catalog import DEMO_DATASET_ID
 
 
 NOW = datetime(2026, 11, 6, 8, tzinfo=timezone.utc)

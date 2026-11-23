@@ -3,8 +3,8 @@ from uuid import uuid4
 
 from homenest.data import storage
 from homenest.data.gateway import load_properties
-from customer_portal.repositories.store import PortalError, utc_now
-from customer_portal.services.catalog import public_catalog
+from homenest.portal.repositories.store import PortalError, utc_now
+from homenest.portal.services.catalog import public_catalog
 
 
 def own_messages(owner):

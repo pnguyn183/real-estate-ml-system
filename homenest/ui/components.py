@@ -3,8 +3,8 @@
 import pandas as pd
 import streamlit as st
 
-from customer_portal.comparison_view import toggle_comparison
-from customer_portal.utils.display import money as customer_money, price_suffix
+from homenest.portal.comparison_view import toggle_comparison
+from homenest.portal.utils.display import money as customer_money, price_suffix
 from homenest.admin.admin_ui import admin_heading, positive
 from homenest.auth.session_auth import current_identity
 from homenest.data import storage

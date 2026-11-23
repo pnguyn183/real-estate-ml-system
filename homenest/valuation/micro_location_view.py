@@ -16,7 +16,7 @@ import streamlit as st
 
 from homenest.paths import PROJECT_ROOT
 from homenest.integrations.api_client import ValuationAPIError, compare_micro_locations, micro_location_valuation
-from customer_portal.services.valuation import DEMO_DISCLAIMER
+from homenest.portal.services.valuation import DEMO_DISCLAIMER
 from homenest.listings.property_map import (GeocodingError, geocode_address, google_maps_url,
                           listing_coordinates, validate_coordinates)
 from homenest.listings.property_map_view import render_map_html

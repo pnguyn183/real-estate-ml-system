@@ -297,7 +297,7 @@ def _count_since(values, days, now):
 
 def _portal_activity():
     try:
-        from customer_portal.repositories.store import CustomerStore
+        from homenest.portal.repositories.store import CustomerStore
         return CustomerStore().activity_summary(30)
     except Exception:  # the overview must still render when one store is unavailable
         return {}

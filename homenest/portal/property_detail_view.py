@@ -3,9 +3,9 @@ import streamlit as st
 from homenest.listings.publication_visibility import can_view_listing
 from homenest.listings.property_map import listing_coordinates
 from homenest.listings.property_map_view import render_map_html
-from customer_portal.services.catalog import public_catalog, own_listing_payload, listing_payload, number, real_listing
-from customer_portal.utils.display import money, price_suffix, text, STATUS_LABELS
-from customer_portal.comparison_view import toggle_comparison
+from homenest.portal.services.catalog import public_catalog, own_listing_payload, listing_payload, number, real_listing
+from homenest.portal.utils.display import money, price_suffix, text, STATUS_LABELS
+from homenest.portal.comparison_view import toggle_comparison
 
 
 def open_valuation(prop, ui):

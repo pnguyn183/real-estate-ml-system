@@ -6,8 +6,8 @@ from xml.sax.saxutils import escape
 import json
 import os
 
-from customer_portal.repositories.store import PortalError
-from customer_portal.services.valuation import DEMO_DISCLAIMER
+from homenest.portal.repositories.store import PortalError
+from homenest.portal.services.valuation import DEMO_DISCLAIMER
 
 _font_lock = Lock()
 

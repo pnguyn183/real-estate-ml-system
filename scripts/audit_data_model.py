@@ -53,7 +53,7 @@ def inventory():
             'valid_coordinate_pair_count': sum(type(r.get('latitude')) in (int, float)
                 and type(r.get('longitude')) in (int, float) and -90 <= r['latitude'] <= 90
                 and -180 <= r['longitude'] <= 180 for r in records)}
-        from customer_portal.services.catalog import public_catalog, _legacy_seed_signatures
+        from homenest.portal.services.catalog import public_catalog, _legacy_seed_signatures
         seeds = _legacy_seed_signatures()
         result['business_listings']['recognized_legacy_seed_count'] = sum(
             tuple(r.get(k) for k in ('id', 'title', 'description', 'created_at')) in seeds for r in records)

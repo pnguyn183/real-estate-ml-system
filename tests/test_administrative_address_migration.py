@@ -9,7 +9,7 @@ from scripts.migrate_administrative_addresses import (
     plan_migration,
     rollback,
 )
-from customer_portal.services.catalog import DEMO_DATASET_ID
+from homenest.portal.services.catalog import DEMO_DATASET_ID
 
 
 def _current_listing():
