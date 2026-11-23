@@ -51,6 +51,10 @@ class PreviewRequest(Contract):
     subject: dict[str, Any]
 
 
+class MethodComparisonRequest(Contract):
+    subject: dict[str, Any]
+
+
 class SaveValuationRequest(Contract):
     preview_id: UUID
     request_id: UUID

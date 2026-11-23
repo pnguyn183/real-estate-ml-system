@@ -171,8 +171,49 @@ def start_listing(snapshot, ui):
     ui.navigate('editor')
 
 
+def _request_preview(mode, subject):
+    with st.spinner('Đang kiểm tra dữ liệu, phạm vi và các mẫu định giá…'):
+        response = client.post('/valuation-previews', {'mode': mode, 'subject': subject})
+    preview = response.get('preview')
+    if (not isinstance(preview, dict) or not isinstance(preview.get('result'), dict)
+            or not isinstance(preview.get('subject'), dict) or not isinstance(preview.get('id'), str)):
+        raise ValuationAPIError(INSUFFICIENT_MESSAGE)
+    canonical = normalize_subject(preview['subject'])
+    checked_result(preview['result'], canonical['area'])
+    return preview
+
+
+def _compare_methods(subject):
+    """Same subject through every engine. A failure here never hides the main result."""
+    payload = {key: value for key, value in subject.items() if key != 'district_mapping_status'}
+    try:
+        with st.spinner('Đang đối chiếu với các phương pháp khác…'):
+            return client.post('/valuation-methods', {'subject': payload}).get('methods') or {}
+    except (ValuationAPIError, PortalError):
+        return {}
+
+
+def _render_comparison_section(records, preview):
+    from homenest.valuation.model_panels import (render_method_comparison, render_ml_detail,
+                                                 render_model_quality, render_price_distribution)
+    result, subject = preview['result'], preview['subject']
+    st.subheader('3. Đối chiếu và độ tin cậy', anchor=False)
+    left, right = st.columns([1.15, 0.85], gap='large')
+    with left:
+        outcomes = st.session_state.get('_cp_method_outcomes') or {}
+        if outcomes:
+            render_method_comparison(outcomes)
+        unit = result.get('unit_price_vnd_m2', result.get('unit_price'))
+        if subject.get('transaction') != 'rent' and subject.get('status') != 'Cho thuê':
+            render_price_distribution(public_catalog(records), subject, unit)
+    with right:
+        if result.get('method') == 'export-price-model':
+            render_ml_detail(result, subject)
+        render_model_quality(compact=result.get('method') != 'export-price-model')
+
+
 def render_valuation(records, ui):
-    ui.heading('Định giá bất động sản', 'Nhập thông tin → phân tích → xem giá tham khảo → có thể đăng bán. Không cần đăng tin trước.', 'query_stats')
+    ui.heading('Định giá bất động sản', 'Giá tham khảo từ model ML, tin tương tự và dữ kiện vị trí. Không cần đăng tin trước.', 'query_stats')
     if '_cp_value_subject' in st.session_state:
         st.session_state.cp_valuation_tool = 'Định giá và lưu'
     elif st.session_state.get('_open_batch_from_services'):
@@ -213,27 +254,35 @@ def render_valuation(records, ui):
             subject = {'listing_id': selected}
         if st.button('Định giá ngay', type='primary', icon=':material/query_stats:', key='cp_value_estimate',
                      width='stretch', disabled=selected is not None and not is_current_address_record(catalog[selected])):
-            st.session_state.pop('_cp_valuation_preview', None)
-            st.session_state.pop('_cp_valuation_error', None)
+            for key in ('_cp_valuation_preview', '_cp_valuation_error', '_cp_valuation_notice',
+                        '_cp_method_outcomes'):
+                st.session_state.pop(key, None)
             try:
                 if selected is None:
                     subject = normalize_subject(subject)
-                with st.spinner('Đang kiểm tra dữ liệu, phạm vi và các mẫu định giá…'):
-                    response = client.post('/valuation-previews', {'mode': mode, 'subject': subject})
-                preview = response.get('preview')
-                if (not isinstance(preview, dict) or not isinstance(preview.get('result'), dict)
-                        or not isinstance(preview.get('subject'), dict) or not isinstance(preview.get('id'), str)):
-                    raise ValuationAPIError(INSUFFICIENT_MESSAGE)
-                canonical = normalize_subject(preview['subject'])
-                checked_result(preview['result'], canonical['area'])
+                try:
+                    preview = _request_preview(mode, subject)
+                except (ValuationAPIError, PortalError) as error:
+                    rental = subject.get('transaction') == 'rent' or subject.get('status') == 'Cho thuê'
+                    if mode != 'ml' or rental:
+                        raise
+                    # The model service is separate; when it cannot answer, show the
+                    # comparable median instead of a blank page, and say so plainly.
+                    st.session_state._cp_valuation_notice = (
+                        'Chưa dùng được model ML: ' + str(error).rstrip('.')
+                        + '. Kết quả dưới đây tính theo trung vị tin chào bán tương đồng.')
+                    preview = _request_preview('basic', subject)
                 st.session_state._cp_valuation_preview = preview
                 st.session_state._cp_valuation_request = str(uuid4())
+                st.session_state._cp_method_outcomes = _compare_methods(preview['subject'])
             except (ValuationAPIError, PortalError) as error:
                 st.session_state._cp_valuation_error = str(error)
     with results, st.container(border=True):
         st.subheader('2. Kết quả định giá', anchor=False)
         if st.session_state.get('_cp_valuation_error'):
             st.error(st.session_state._cp_valuation_error)
+        if st.session_state.get('_cp_valuation_notice'):
+            st.warning(st.session_state._cp_valuation_notice, icon=':material/cloud_off:')
         preview = st.session_state.get('_cp_valuation_preview')
         if preview:
             st.caption('Kết quả theo thông tin tại lần bấm Định giá gần nhất. Bấm lại nếu bạn đã chỉnh sửa thông tin.')
@@ -248,4 +297,7 @@ def render_valuation(records, ui):
                 st.caption('Chuyển thông tin sang biểu mẫu để chỉnh sửa và tự nhập giá chào. Tin chỉ công khai sau khi Admin phê duyệt.')
         else:
             st.info('Nhập thông tin bên cạnh rồi chọn Định giá ngay để xem kết quả từ dữ liệu HomeNest.')
+    preview = st.session_state.get('_cp_valuation_preview')
+    if preview:
+        _render_comparison_section(records, preview)
     st.button('Xem lịch sử định giá', on_click=ui.navigate, args=('valuation_history',), key='cp_value_history')

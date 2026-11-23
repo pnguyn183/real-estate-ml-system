@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from homenest.data.gateway import gateway, load_properties
 from customer_portal.schemas import (SearchFilters, SavedSearchRequest, PreviewRequest,
-    SaveValuationRequest, ComparisonRequest, ReportRequest, ContactRequest)
+    SaveValuationRequest, ComparisonRequest, ReportRequest, ContactRequest, MethodComparisonRequest)
 from customer_portal.repositories.store import CustomerStore, PortalError
 from customer_portal.services.catalog import (public_catalog, listing_payload, own_listing_payload,
     matching_listings, transaction_unit, real_listing)
@@ -83,6 +83,28 @@ def create_customer_router(current_principal, require_roles, micro_callback):
         store.check_rate(user['owner'], 'preview', 60)
         snapshot = create_snapshot(request, user['principal'], load_properties(), micro_callback)
         return {'preview': store.preview(user['owner'], snapshot)}
+
+    @router.post('/valuation-methods')
+    def compare_methods(request: MethodComparisonRequest, user: User):
+        """Run every applicable engine on the same subject. Nothing is stored."""
+        store = CustomerStore()
+        store.check_rate(user['owner'], 'method_comparison', 30)
+        records = load_properties()
+        rental = (request.subject.get('status') == 'Cho thuê' or request.subject.get('transaction') == 'rent')
+        outcomes = {}
+        for mode in ('ml', 'basic', 'micro'):
+            if rental and mode in {'ml', 'basic'}:
+                outcomes[mode] = {'error': 'Phương pháp này chỉ hỗ trợ giá bán.'}
+                continue
+            try:
+                snapshot = create_snapshot(PreviewRequest(mode=mode, subject=request.subject),
+                                           user['principal'], records, micro_callback)
+                outcomes[mode] = {'result': snapshot['result']}
+            except PortalError as error:
+                outcomes[mode] = {'error': str(error), 'status': error.status}
+            except HTTPException as error:
+                outcomes[mode] = {'error': str(error.detail), 'status': error.status_code}
+        return {'methods': outcomes}
 
     @router.post('/valuations', status_code=201)
     def save_valuation(request: SaveValuationRequest, user: User):

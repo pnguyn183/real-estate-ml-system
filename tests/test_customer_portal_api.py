@@ -359,3 +359,59 @@ def test_legacy_valuation_and_batch_share_safe_inventory(portal):
     assert client.get('/health').json()['capabilities']['customer_portal'] is True
     rental = client.post('/api/v1/valuations', json={**subject, 'status':'Cho thuê'}, headers=headers['alice'])
     assert rental.status_code == 422
+
+
+def method_comparison(client, headers, subject, actor='alice'):
+    return client.post(BASE + '/valuation-methods', json={'subject': subject}, headers=headers[actor])
+
+
+def stored_previews():
+    path = storage.DATA_DIR / 'customer_portal.sqlite3'
+    if not path.exists():
+        return 0
+    with sqlite3.connect(path) as db:
+        return db.execute("SELECT COUNT(*) FROM customer_documents WHERE kind='preview'").fetchone()[0]
+
+
+def test_method_comparison_runs_each_engine_and_reports_ml_outage(portal, monkeypatch):
+    client, headers, _, _ = portal
+    monkeypatch.delenv('HOMENEST_ML_SERVICE_TOKEN', raising=False)
+    subject = {'location': 'Phường Tân Định, Thành phố Hồ Chí Minh', 'province_code': '79',
+               'ward_code': '26737', 'type': 'Nhà phố', 'area': 80, 'status': 'Bán'}
+    before = stored_previews()
+    response = method_comparison(client, headers, subject)
+    assert response.status_code == 200, response.text
+    methods = response.json()['methods']
+    assert set(methods) == {'ml', 'basic', 'micro'}
+    # The ML service is not configured: the error is explicit and no price is invented.
+    assert 'result' not in methods['ml']
+    assert 'ML' in methods['ml']['error']
+    basic = methods['basic']['result']
+    assert basic['method'] == 'comparable-median-v1'
+    assert basic['sample_count'] == 3
+    assert basic['price'] == pytest.approx(80 * 4_200_000_000 / 80)
+    assert 'result' in methods['micro'] or 'error' in methods['micro']
+    assert stored_previews() == before
+
+
+def test_method_comparison_keeps_rentals_out_of_sale_only_engines(portal):
+    client, headers, _, _ = portal
+    subject = {'location': 'Phường Tân Định, Thành phố Hồ Chí Minh', 'type': 'Nhà phố', 'area': 80,
+               'status': 'Cho thuê', 'transaction': 'rent', 'rental_period': 'month'}
+    methods = method_comparison(client, headers, subject).json()['methods']
+    assert methods['ml'] == {'error': 'Phương pháp này chỉ hỗ trợ giá bán.'}
+    assert methods['basic'] == {'error': 'Phương pháp này chỉ hỗ trợ giá bán.'}
+    assert 'micro' in methods
+
+
+def test_method_comparison_requires_a_customer_account(portal):
+    client, headers, _, _ = portal
+    subject = {'location': 'Phường Tân Định, Thành phố Hồ Chí Minh', 'type': 'Nhà phố', 'area': 80}
+    assert client.post(BASE + '/valuation-methods', json={'subject': subject}).status_code == 401
+    assert method_comparison(client, headers, subject, actor='admin').status_code == 403
+
+
+def test_method_comparison_rejects_invalid_subjects_per_method(portal):
+    client, headers, _, _ = portal
+    methods = method_comparison(client, headers, {'type': 'Nhà phố', 'area': -5}).json()['methods']
+    assert all('error' in outcome for outcome in methods.values())
