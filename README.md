@@ -289,26 +289,30 @@ Volume chứa dữ liệu ứng dụng, không phải bản sao lưu. Tài liệ
 
 ```text
 .
-├── api.py, app.py, web.py        # Entrypoints FastAPI/Streamlit được giữ ở root
-├── run_local.py                  # Launcher HomeNest, theo dõi source trong các package
-├── create_account.py             # CLI tài khoản tương thích
-├── deployment_check.py           # Smoke check cho image/đóng gói
-├── homenest/                     # Tính năng HomeNest theo nhóm nghiệp vụ
-│   ├── auth/, admin/, pages/     # Đăng nhập, quản trị và trang giao diện
-│   ├── listings/, review/        # Tin đăng, kiểm duyệt và rà soát
-│   ├── valuation/, graph/        # Định giá, vi vị trí và đồ thị
-│   ├── community/, media/        # Cộng đồng và ảnh người dùng
-│   ├── government_land/          # Dữ liệu/quy trình đất đai
-│   ├── national_price/           # Tác tử giá quốc gia
-│   ├── recommendations/          # Gợi ý tin đăng
-│   ├── data/, integrations/      # Lưu trữ HomeNest và tích hợp API
-│   └── common/                   # Thành phần dùng chung trong HomeNest
-├── customer_portal/, shared_data/ # Các package hiện hữu, giữ ranh giới riêng
-├── assets/                       # CSS, ảnh minh họa, catalog địa chỉ và bản đồ
-├── scraper/, processing/         # Thu thập và xử lý bản tin
-├── modeling/, agents/            # Model/API ML và worker AI/stress tùy chọn
-├── airflow/, monitoring/         # Điều phối tùy chọn và quan sát hệ thống
-├── tests/, tests/pipeline/          # Kiểm thử HomeNest, Customer Portal và pipeline
+├── app.py, web.py                # Giao diện Streamlit (local / Docker)
+├── api.py                        # Điểm vào `uvicorn api:app`; API nằm trong homenest/api/
+├── run_local.py                  # Chạy web + API cùng lúc trên máy
+├── create_account.py             # Tạo tài khoản từ dòng lệnh
+├── deployment_check.py           # Kiểm tra nhanh image/đóng gói
+├── homenest/                     # TOÀN BỘ ỨNG DỤNG WEB, mỗi thư mục một nghiệp vụ
+│   ├── api/                      # HTTP API: app, accounts, admin, valuation, deps, models
+│   ├── portal/                   # Trang thành viên: khám phá, chi tiết, so sánh, định giá…
+│   ├── listings/                 # Đăng/sửa tin, địa chỉ, bản đồ
+│   ├── publication/              # Duyệt tin trước khi công khai, kiểm tra giá
+│   ├── integrity/                # Rà soát tin trùng / mâu thuẫn
+│   ├── valuation/                # Định giá: so sánh tin, vị trí vi mô
+│   │   └── ml/                   # Kết nối model ML, báo cáo độ chính xác
+│   ├── admin/, auth/, pages/, ui/ # Quản trị, đăng nhập, trang chung, khung giao diện
+│   ├── review/, graph/           # Đối chiếu tin, đồ thị quan hệ
+│   ├── community/, media/        # Diễn đàn, hỗ trợ, đánh giá, ảnh người dùng
+│   ├── government_land/, national_price/, recommendations/
+│   └── data/, integrations/, common/ # Lưu trữ, client API, tiện ích chung
+├── shared_data/                  # Kho dữ liệu dùng chung (Postgres tùy chọn)
+├── assets/                       # CSS, ảnh minh họa, danh mục địa chỉ
+├── scripts/                      # Công cụ: import_market_listings.py, run_export_ml.py…
+├── PIPELINE DỮ LIỆU/ML (chạy bằng Docker, tách khỏi web):
+│   scraper/ processing/ agents/ modeling/ utils/ airflow/ monitoring/
+├── tests/                        # Kiểm thử web; tests/pipeline/ cho pipeline
 ├── compose.yaml                  # Stack HomeNest
 ├── docker-compose.yml            # Stack pipeline ML
 └── docs/                         # Tài liệu nghiệp vụ/kỹ thuật/vận hành
