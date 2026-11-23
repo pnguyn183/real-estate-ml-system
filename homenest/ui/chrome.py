@@ -160,39 +160,36 @@ def render_sidebar():
                                           ("feedback", "Đánh giá người dùng", "reviews"),
                                           ("account", "Cài đặt tài khoản", "manage_accounts")]}
                   if is_admin else {
-                      "BẮT ĐẦU": [("overview", "Tổng quan", "space_dashboard"),
-                                  ("explore", "Khám phá bất động sản", "travel_explore"),
-                                  ("valuation", "Định giá bất động sản", "query_stats"),
-                                  ("mine", "Tin đăng của tôi", "inventory_2")],
-                      "TÌM & LỰA CHỌN": [("comparison", "So sánh bất động sản", "compare_arrows"),
-                                        ("favorites", "Tin yêu thích", "bookmarks"),
-                                        ("saved_searches", "Tìm kiếm đã lưu", "saved_search")],
-                      "CÁ NHÂN & HỖ TRỢ": [("notifications", "Thông báo", "notifications"),
-                                           ("valuation_history", "Lịch sử định giá", "history"),
-                                           ("contact", "Liên hệ / Hỗ trợ", "support_agent"),
-                                           ("messages", "Hộp thư", "inbox"),
-                                           ("report_listing", "Phản ánh tin đăng", "flag"),
-                                           ("profile", "Hồ sơ cá nhân", "account_circle"),
-                                           ("account", "Cài đặt tài khoản", "manage_accounts")],
-                      "KHÁM PHÁ THÊM": [("micro_valuation", "Vị trí vi mô", "location_searching"),
-                                        ("recommendations", "Dành cho bạn", "recommend"),
+                      "VIỆC CHÍNH": [("overview", "Trang chủ", "home"),
+                                     ("explore", "Tìm bất động sản", "travel_explore"),
+                                     ("valuation", "Định giá nhà đất", "query_stats"),
+                                     ("mine", "Tin đăng của tôi", "inventory_2")],
+                      "ĐÃ LƯU": [("favorites", "Tin yêu thích", "bookmarks"),
+                                 ("comparison", "So sánh", "compare_arrows"),
+                                 ("saved_searches", "Tìm kiếm đã lưu", "saved_search"),
+                                 ("valuation_history", "Lịch sử định giá", "history")],
+                      "TÀI KHOẢN & HỖ TRỢ": [("notifications", "Thông báo", "notifications"),
+                                             ("contact", "Liên hệ & hộp thư", "support_agent"),
+                                             ("report_listing", "Báo tin sai / lừa đảo", "flag"),
+                                             ("profile", "Hồ sơ cá nhân", "account_circle"),
+                                             ("account", "Cài đặt tài khoản", "manage_accounts")],
+                      "KHÁM PHÁ THÊM": [("recommendations", "Gợi ý cho bạn", "recommend"),
                                         ("market", "Mặt bằng giá", "monitoring"),
+                                        ("micro_valuation", "So sánh vị trí", "location_searching"),
                                         ("services", "Dịch vụ", "apartment"),
                                         ("design", "Thiết kế", "chair"),
                                         ("forum", "Diễn đàn", "forum")]})
+        collapsible = {"CẤU HÌNH & CÔNG CỤ", "ĐÃ LƯU", "TÀI KHOẢN & HỖ TRỢ", "KHÁM PHÁ THÊM"}
         group_keys = {"QUẢN TRỊ": "admin", "DUYỆT & RÀ SOÁT": "agents", "NỘI DUNG": "content",
-                      "CẤU HÌNH & CÔNG CỤ": "system", "BẮT ĐẦU": "start",
-                      "TÌM & LỰA CHỌN": "choices", "CÁ NHÂN & HỖ TRỢ": "personal",
+                      "CẤU HÌNH & CÔNG CỤ": "system", "VIỆC CHÍNH": "start",
+                      "ĐÃ LƯU": "choices", "TÀI KHOẢN & HỖ TRỢ": "personal",
                       "KHÁM PHÁ THÊM": "discover"}
         for group, entries in groups.items():
             expanded = st.session_state.view in {entry[0] for entry in entries}
-            container = (st.expander(group, expanded=expanded)
-                         if group in {"CẤU HÌNH & CÔNG CỤ", "TÌM & LỰA CHỌN",
-                                      "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM"}
+            container = (st.expander(group.capitalize(), expanded=expanded) if group in collapsible
                          else st.container(key=f"hn-sidebar-group-{group_keys[group]}"))
             with container:
-                if group not in {"CẤU HÌNH & CÔNG CỤ", "TÌM & LỰA CHỌN",
-                                 "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM"}:
+                if group not in collapsible:
                     st.caption(group)
                 for view, label, symbol in entries:
                     st.button(label, icon=icon(symbol), key=f"nav_{view}", width="stretch",
@@ -206,33 +203,25 @@ def render_sidebar():
         with st.container(key="hn-sidebar-publish"):
             st.button("Đăng tin mới", icon=icon("add_home"), width="stretch",
                       on_click=navigate, args=("editor",), key="nav_editor")
-        with st.container(key="hn-sidebar-system"):
-            st.caption("TÌNH TRẠNG DỊCH VỤ")
         if is_admin:
+            with st.container(key="hn-sidebar-system"):
+                st.caption("TÌNH TRẠNG HỆ THỐNG")
             render_agent_status(navigate)
         try:
             status = cached_valuation_health()
             api_online = status.get("api_ready") is True
-            estimator_ready = status.get("estimator_ready") is True
+        except ValuationAPIError:
+            api_online = False
+        if is_admin:
             with st.container(key="hn-sidebar-health"):
-                st.badge("API đang hoạt động" if api_online else "API chưa sẵn sàng",
+                st.badge("Máy chủ hoạt động bình thường" if api_online else "Máy chủ đang gặp sự cố",
                          icon=icon("cloud_done" if api_online else "cloud_off"),
                          color="green" if api_online else "red")
-                if is_admin:
-                    with st.expander("Chi tiết kết nối", expanded=False):
-                        st.caption(f"Phản hồi API · {status['_client_response_time_ms']} ms")
-                        if not status.get("catalog_ready"):
-                            st.caption("Danh mục chưa có dữ liệu.")
-                else:
-                    st.caption("Bộ ước tính sẵn sàng" if estimator_ready else "Bộ ước tính chưa sẵn sàng")
-                    st.caption(f"Phản hồi API · {status['_client_response_time_ms']} ms")
-                    st.caption(f"Tin so sánh hợp lệ · {status.get('comparable_listing_count', 0)}")
-                    if not status.get("catalog_ready"):
-                        st.caption("Danh mục chưa có dữ liệu.")
-        except ValuationAPIError:
+        elif not api_online:
+            # Members only hear about the server when something they need is unavailable.
             with st.container(key="hn-sidebar-health"):
-                st.badge("Không kết nối được API", icon=icon("cloud_off"), color="red")
-                st.caption("Hãy kiểm tra backend và thử lại.")
+                st.warning("Một số chức năng tạm thời gián đoạn. Vui lòng thử lại sau ít phút.",
+                           icon=icon("cloud_off"))
         with st.container(key="hn-sidebar-logout"):
             st.button("Đăng xuất", icon=icon("logout"), on_click=logout,
                       width="stretch", key="logout")

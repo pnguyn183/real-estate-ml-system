@@ -290,27 +290,178 @@ def render_ai_operations(records, navigate, report=None):
                       on_click=navigate, args=('price_review',), width='stretch')
 
 
+def _count_since(values, days, now):
+    cutoff = now - timedelta(days=days)
+    return sum(1 for value in values if (moment := parsed_time(value)) is not None and moment >= cutoff)
+
+
+def _portal_activity():
+    try:
+        from customer_portal.repositories.store import CustomerStore
+        return CustomerStore().activity_summary(30)
+    except Exception:  # the overview must still render when one store is unavailable
+        return {}
+
+
+def _feedback_metrics():
+    try:
+        from homenest.community.feedback_store import list_feedback
+        return list_feedback(page=1, page_size=1)['metrics']
+    except Exception:
+        return {}
+
+
+def _model_health():
+    try:
+        from homenest.ml import model_report
+        card = model_report.load_model_card()
+    except Exception:
+        return None
+    return card if card.get('available') else None
+
+
+def _section(title, caption=None):
+    st.subheader(title, anchor=False)
+    if caption:
+        st.caption(caption)
+
+
+PUBLICATION_LABELS = {'published': 'Đang hiển thị', 'pending_price_review': 'Chờ duyệt',
+                      'changes_requested': 'Cần bổ sung', 'price_rejected': 'Bị từ chối'}
+
+
 def render_overview(records, *, navigate, refresh, messages):
-    admin_heading('Tổng quan quản trị', 'Xem nhanh tình hình HomeNest và mở ngay những việc cần xử lý.')
+    admin_heading('Tổng quan quản trị', 'Những việc cần làm và tình hình hoạt động của HomeNest.')
+    now = datetime.now(LOCAL_TIME)
     review_report = moderation_workload()
     with st.container(horizontal=True, vertical_alignment='bottom', key='hn-admin-toolbar'):
         st.button('Làm mới dữ liệu', icon=':material/refresh:', key='admin_overview_refresh', on_click=refresh)
         st.button('Thêm tin đăng', icon=':material/add_home:', type='primary',
                   key='admin_overview_publish', on_click=navigate, args=('editor',))
-    support = [item for item in messages if item.get('to') == 'support']
     users = None
     try:
         users = admin_list_users(api_bearer_token())['users']
     except (ValuationAPIError, RuntimeError):
-        st.warning('Không tải được số liệu tài khoản. Hãy thử làm mới hoặc liên hệ người vận hành hệ thống.')
+        st.warning('Chưa tải được số liệu tài khoản. Bấm "Làm mới dữ liệu" để thử lại.')
+    support = [item for item in messages if item.get('to') == 'support']
+    activity = _portal_activity()
+    reports = activity.get('report', {})
+    pending = [r for r in records if r.get('publication_status') == 'pending_price_review']
+    changes = [r for r in records if r.get('publication_status') == 'changes_requested']
+    public = [r for r in records if is_public_listing(r)]
+    pending_groups = ((review_report or {}).get('summary') or {}).get('groups_pending')
+
+    # 1. What needs a decision: every card opens the page where that work is done.
+    _section('Việc cần xử lý', 'Bấm "Mở" để tới đúng trang xử lý.')
+    todo = [
+        ('Tin chờ duyệt', len(pending), 'price_check', 'price_review', 'admin_publication_open',
+         'Tin người dùng gửi lên, chưa hiển thị công khai.'),
+        ('Nhóm tin nghi trùng', pending_groups if pending_groups is not None else '—', 'fact_check',
+         'integrity', 'admin_review_agent_open',
+         'Các tin có thể là cùng một bất động sản hoặc có thông tin mâu thuẫn.'),
+        ('Phản ánh tin (30 ngày)', reports.get('recent', 0), 'flag', 'integrity', 'admin_todo_reports',
+         'Người dùng báo tin sai, có dấu hiệu lừa đảo hoặc đã bán.'),
+        ('Yêu cầu hỗ trợ', len(support), 'support_agent', 'messages', 'admin_todo_support',
+         'Tin nhắn người dùng gửi tới HomeNest.'),
+    ]
+    with st.container(horizontal=True, key='hn-admin-todo'):
+        for label, value, symbol, view, key, help_text in todo:
+            with st.container(border=True, key=f'hn-admin-todo-{key}'):
+                st.metric(label, value, help=help_text)
+                if key == 'admin_review_agent_open' and review_report is not None:
+                    groups = review_report.get('items') or []
+                    action, args = _open_review, (navigate, groups[0]['group_id'] if groups else None)
+                else:
+                    action, args = navigate, (view,)
+                st.button('Mở', icon=f':material/{symbol}:', key=key, on_click=action, args=args,
+                          width='stretch', type='primary' if value not in (0, '—') else 'secondary')
+
+    # 2. Catalogue numbers a manager can repeat in a meeting.
+    created = [r.get('created_at') for r in records]
+    new_7 = _count_since(created, 7, now)
+    prev_7 = _count_since(created, 14, now) - new_7
+    with_photo = sum(bool(r.get('images')) for r in public)
+    _section('Danh mục tin đăng', f'Tin mới tuần này: {new_7} · tuần trước: {prev_7}.')
     kpis([
-        ('Tin đăng', len(records), 'inventory_2', 'Tổng số tin hiện có trong danh mục.'),
-        ('Tài khoản User', len(users) if users is not None else '—', 'group',
-         'Tài khoản người dùng trên toàn hệ thống.'),
-        ('Yêu cầu hỗ trợ', len(support), 'support_agent',
-         'Tổng yêu cầu đã gửi; hệ thống hiện chưa theo dõi tiến độ xử lý.'),
-    ])
-    render_ai_operations(records, navigate, review_report)
+        ('Tin đang hiển thị', len(public), 'visibility', 'Tin đã duyệt, người dùng đang nhìn thấy.'),
+        ('Tổng số tin', len(records), 'inventory_2', 'Gồm cả tin chờ duyệt, cần bổ sung và bị từ chối.'),
+        ('Cần người đăng bổ sung', len(changes), 'edit_note', 'Tin đã trả lại để người đăng sửa.'),
+        ('Tin có ảnh thật', f'{with_photo * 100 // len(public)}%' if public else '—', 'image',
+         'Tỷ lệ tin đang hiển thị có ảnh do người đăng tải lên.'),
+    ], key='hn-admin-kpis-catalog')
+
+    # 3. People and usage over the last 30 days.
+    _section('Người dùng và mức sử dụng', 'Số liệu 30 ngày gần nhất.')
+    members = [u for u in (users or []) if u.get('role') != 'Admin']
+    valuations = activity.get('preview', {})
+    feedback = _feedback_metrics()
+    average = feedback.get('average_rating')
+    kpis([
+        ('Thành viên', len(members) if users is not None else '—', 'group',
+         'Tài khoản người dùng và quản lý (không tính quản trị viên).'),
+        ('Đăng ký mới', _count_since([u.get('created_at') for u in members], 30, now)
+         if users is not None else '—', 'person_add', 'Tài khoản mới tạo trong 30 ngày.'),
+        ('Có đăng nhập', _count_since([u.get('last_login_at') for u in members], 30, now)
+         if users is not None else '—', 'login', 'Thành viên có đăng nhập trong 30 ngày.'),
+        ('Lượt định giá', valuations.get('recent', 0), 'query_stats',
+         f"{valuations.get('people', 0)} người đã dùng công cụ định giá."),
+        ('Mức hài lòng', f'{average:.1f}/5'.replace('.', ',') if average else '—', 'star',
+         f"{feedback.get('total', 0)} lượt đánh giá."),
+    ], key='hn-admin-kpis-people')
+
+    # 4. Trends.
+    left, right = st.columns(2, gap='medium')
+    with left, st.container(border=True, key='hn-admin-chart-weekly'):
+        st.markdown('**Tin mới theo tuần**')
+        weeks = []
+        monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        for back in range(7, -1, -1):
+            start = monday - timedelta(days=7 * back)
+            end = start + timedelta(days=7)
+            weeks.append({'Tuần': start.strftime('%d/%m'), 'Số tin': sum(
+                1 for value in created if (moment := parsed_time(value)) and start <= moment < end)})
+        if any(row['Số tin'] for row in weeks):
+            chart = alt.Chart(pd.DataFrame(weeks)).mark_bar(
+                color='#2E4A3B', cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+                x=alt.X('Tuần:N', sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y('Số tin:Q', title=None, axis=alt.Axis(tickMinStep=1)),
+                tooltip=['Tuần:N', 'Số tin:Q']).properties(height=220).configure_view(stroke=None)
+            st.altair_chart(chart, width='stretch')
+        else:
+            st.info('Chưa có tin mới trong 8 tuần qua.')
+    with right, st.container(border=True, key='hn-admin-chart-status'):
+        st.markdown('**Trạng thái các tin đăng**')
+        counts = Counter(PUBLICATION_LABELS.get(r.get('publication_status'),
+                                                'Đang hiển thị' if is_public_listing(r) else 'Khác')
+                         for r in records)
+        if counts:
+            _bar_chart([{'Trạng thái': k, 'Số tin': v} for k, v in counts.items()], 'Số tin', 'Trạng thái',
+                       color='#2E4A3B', height=220, integer=True)
+        else:
+            st.info('Chưa có tin đăng nào.')
+
+    # 5. System status in plain words.
+    _section('Tình trạng hệ thống')
+    model = _model_health()
+    with st.container(horizontal=True, key='hn-admin-system'):
+        with st.container(border=True):
+            st.markdown('**Công cụ định giá**')
+            if model:
+                mdape = (model.get('metrics') or {}).get('mdape')
+                st.write(f"Phiên bản {model.get('version')}. "
+                         + (f'Thường lệch khoảng {mdape * 100:.0f}% so với giá thật.' if mdape is not None else ''))
+            else:
+                st.write('Chưa nạp được model. Người dùng chỉ nhận giá theo tin tương tự.')
+            st.button('Xem chi tiết model', key='admin_overview_model', icon=':material/model_training:',
+                      on_click=navigate, args=('model_status',), type='tertiary')
+        with st.container(border=True):
+            st.markdown('**Kiểm tra tin tự động**')
+            if review_report is None:
+                st.write('Chưa kết nối được. Bạn vẫn có thể rà soát thủ công.')
+            elif review_report.get('stale'):
+                st.write('Đang cập nhật kết quả cho các tin mới.')
+            else:
+                st.write(f"Lần kiểm tra gần nhất: {display_time(review_report.get('generated_at'))}.")
 
 
 def render_listings(records, *, navigate, refresh, open_detail, request_delete):

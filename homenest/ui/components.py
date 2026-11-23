@@ -102,6 +102,9 @@ def render_card(prop, prefix):
         with st.container(horizontal=True, key=f"property-tags-{prefix}-{prop['id']}"):
             st.badge(literal_text(prop.get("status") or "Chưa xác định"), color="green" if prop.get("status") == "Bán" else "blue")
             st.badge(literal_text(prop.get("type") or "Khác"), color="gray")
+            if prop.get("market_reference"):
+                st.badge("Tin tham khảo · " + literal_text(prop.get("source_label") or "web"), color="violet",
+                         help="Tin thu thập từ website bất động sản khác, chỉ để tham khảo giá thị trường.")
         st.subheader(literal_text(prop.get("title") or "Chưa có tiêu đề"))
         if positive(prop.get('price')):
             price_label = money(prop.get('price'), compact=True)
@@ -134,8 +137,11 @@ def render_card(prop, prefix):
             saved = prop["id"] in st.session_state.favorites
             st.button("Đã lưu" if saved else "Lưu tin", icon=icon("bookmark" if saved else "bookmark_add"),
                       key=f"{prefix}_fav_{prop['id']}", on_click=toggle_favorite, args=(prop["id"],))
-            st.button("Liên hệ", icon=icon("call"), key=f"{prefix}_contact_{prop['id']}",
-                      on_click=open_detail, args=(prop["id"], True))
+            if prop.get("market_reference") and str(prop.get("source_url", "")).startswith("https://"):
+                st.link_button("Tin gốc", prop["source_url"], icon=icon("open_in_new"))
+            else:
+                st.button("Liên hệ", icon=icon("call"), key=f"{prefix}_contact_{prop['id']}",
+                          on_click=open_detail, args=(prop["id"], True))
             if st.session_state.role in {'User', 'Manager'}:
                 compared = prop['id'] in st.session_state.get('_customer_compare_ids', [])
                 st.button('Bỏ so sánh' if compared else 'So sánh', icon=icon('compare_arrows'),

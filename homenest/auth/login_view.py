@@ -114,7 +114,7 @@ def render_login(properties):
                 if is_register else
                 "Đăng nhập để tiếp tục khám phá bất động sản, tin đã lưu và các công cụ HomeNest."
             )
-        left, right = st.columns([1.2, 0.88], gap="large", vertical_alignment="center")
+        left, right = st.columns([1.2, 0.88], gap="large", vertical_alignment="top")
         with left, st.container(key="hn-auth-showcase"):
             st.image(str(LOGIN_PHOTO), width="stretch")
             st.caption("TỔNG QUAN HOMENEST · KHÁM PHÁ VÀ KẾT NỐI")

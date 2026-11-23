@@ -249,8 +249,8 @@ def _render_recommendations(records, *, render_card, navigate, limit, dedicated)
                     st.caption('Đang hiển thị 100 tin đầu tiên. Thu hẹp tiêu chí hoặc mở Khám phá để tìm thêm trong danh mục.')
                     st.button('Mở danh mục bất động sản', key='personal_recommendations_explore',
                               icon=':material/travel_explore:', on_click=navigate, args=('explore',))
-        st.caption('Thứ tự dựa trên các quy tắc đối chiếu hồ sơ; không phải xác suất hay xác nhận chất lượng tin. '
-                   'Khoảng cách, khi có, là đường chim bay.')
+        st.caption('Tin hợp với khu vực, nhu cầu và ngân sách bạn đã chọn được xếp lên trước. '
+                   'Khoảng cách tính theo đường thẳng.')
 
 
 def render_recommendation_section(records, *, render_card, navigate, limit=3):

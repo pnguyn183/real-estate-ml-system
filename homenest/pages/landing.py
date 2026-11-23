@@ -100,23 +100,23 @@ def render_landing(properties, on_login):
                     '<p>Tìm kiếm, đăng tin và khám phá giá tham khảo trong một trải nghiệm liền mạch.</p>'
                     '</div>'
                 )
+            # A big "0" reads as a broken site; while the catalogue is empty, invite the first listing.
             with right:
                 st.html(
                     '<aside class="hn-lp-project-count">'
                     '<span>DANH MỤC HOMENEST</span>'
-                    f'<strong>{len(properties):,}</strong>'
-                    '<b>tin bất động sản</b>'
-                    '<small>Mua bán · Cho thuê</small>'
-                    '</aside>'
+                    + (f'<strong>{len(properties):,}</strong><b>tin bất động sản</b>'
+                       '<small>Mua bán · Cho thuê</small>' if properties else
+                       '<b>Danh mục đang được cập nhật</b><small>Hãy là người đăng tin đầu tiên</small>')
+                    + '</aside>'
                 )
             st.html(
                 '<div class="hn-lp-project-strip">'
                 '<span>TỔNG QUAN DANH MỤC</span>'
-                f'<strong>{sale_count:,} tin bán</strong>'
-                '<i></i>'
-                f'<strong>{rent_count:,} tin cho thuê</strong>'
-                '<i></i>'
-                '<a href="#tinh-nang">Khám phá HomeNest</a>'
+                + (f'<strong>{sale_count:,} tin bán</strong><i></i>'
+                   f'<strong>{rent_count:,} tin cho thuê</strong><i></i>' if properties else
+                   '<strong>Định giá miễn phí · Đăng tin miễn phí</strong><i></i>')
+                + '<a href="#tinh-nang">Khám phá HomeNest</a>'
                 '</div>'
             )
 

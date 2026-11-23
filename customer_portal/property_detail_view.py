@@ -22,11 +22,14 @@ def render_detail(records, ui):
     raw = next((row for row in records if row.get('id') == identifier), None)
     st.button('Quay lại danh sách', icon=':material/arrow_back:', on_click=ui.navigate,
               args=(st.session_state.get('return_view', 'explore'),), key='detail_back')
-    if not raw or not real_listing(raw) or not can_view_listing(raw, viewer_id=st.session_state.username, role=st.session_state.role):
-        st.info('Tin đăng không còn công khai hoặc bạn không có quyền xem.')
+    # Same rule as the Explore list: whatever the catalog shows must open here.
+    public = bool(raw) and bool(public_catalog([raw]))
+    private_ok = bool(raw) and real_listing(raw) and can_view_listing(
+        raw, viewer_id=st.session_state.username, role=st.session_state.role)
+    if not (public or private_ok):
+        st.info('Tin này đã được gỡ hoặc chưa được duyệt. Hãy quay lại danh sách để xem tin khác.')
         return
     own = raw.get('user_id') == st.session_state.username
-    public = bool(public_catalog([raw]))
     prop = own_listing_payload(raw) if own else listing_payload(raw)
     ui.heading(prop.get('title') or 'Chi tiết bất động sản', prop.get('location') or 'Chưa có địa chỉ', 'home_work')
     if own and not public:
@@ -82,12 +85,20 @@ def render_detail(records, ui):
         st.text('Nhu cầu: ' + text(prop.get('status')))
         st.caption('Ngày đăng: ' + text(prop.get('created_at')))
         st.caption('Cập nhật: ' + text(prop.get('updated_at')))
-        st.caption('Nguồn: Tin đăng trong danh mục HomeNest; nội dung do người đăng cung cấp.')
+        market = prop.get('market_reference') and str(prop.get('source_url', '')).startswith('https://')
+        if market:
+            st.info(f"Tin tham khảo thị trường, lấy từ {prop.get('source_label') or 'website khác'}. "
+                    'Để liên hệ người bán, hãy mở tin gốc.')
+            st.link_button('Mở tin gốc trên ' + str(prop.get('source_label') or 'website nguồn'),
+                           prop['source_url'], icon=':material/open_in_new:', width='stretch')
+        else:
+            st.caption('Nguồn: Tin đăng trong danh mục HomeNest; nội dung do người đăng cung cấp.')
         if public:
             st.button('Lưu vào yêu thích', on_click=ui.toggle_favorite, args=(identifier,), key='detail_favorite', width='stretch')
             st.button('So sánh', on_click=toggle_comparison, args=(identifier,), key='cp_detail_compare', width='stretch')
-            st.text('Thông tin liên hệ công khai: ' + text(prop.get('contact')))
-            if st.button('Gửi yêu cầu liên hệ', key='cp_detail_contact', width='stretch'):
+            if not market:
+                st.text('Thông tin liên hệ công khai: ' + text(prop.get('contact')))
+            if not market and st.button('Gửi yêu cầu liên hệ', key='cp_detail_contact', width='stretch'):
                 st.session_state._cp_contact_listing = identifier
                 ui.navigate('contact')
                 st.rerun()

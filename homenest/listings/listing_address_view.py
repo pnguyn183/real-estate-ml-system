@@ -131,7 +131,6 @@ def render_listing_address(defaults, prefix, property_type):
                     'khi gửi tin, địa chỉ gốc sẽ được giữ trong legacy_address.')
             # Imported addresses are source text, not Markdown instructions.
             st.text('Địa chỉ gốc: ' + str(legacy_address_value(defaults))[:500])
-        st.caption('Danh sách tỉnh/thành và phường/xã đã được nạp sẵn, không cần kết nối mạng để lựa chọn.')
         complete = all(values.get(name) for name in ('province_code', 'ward_code', 'street', 'house_number'))
         st.button('Tìm địa chỉ trên bản đồ', icon=':material/search:', key=_key(prefix, 'map_search'),
                   on_click=_search, args=(prefix,), disabled=not complete, width='stretch')

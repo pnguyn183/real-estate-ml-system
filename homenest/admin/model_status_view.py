@@ -42,7 +42,7 @@ def render_model_status(heading):
 
     left, right = st.columns([1.1, 0.9], gap='medium')
     with left:
-        render_model_quality(card)
+        render_model_quality(card, audience='admin')
         if card.get('available'):
             metrics = card['metrics']
             rows = [('R²', f"{metrics['r2']:.4f}" if metrics['r2'] is not None else '—'),

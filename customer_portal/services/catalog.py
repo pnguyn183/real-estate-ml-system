@@ -17,7 +17,7 @@ PUBLIC_FIELDS = frozenset('id title type status price area bedrooms bathrooms lo
     'latitude longitude coordinate_accuracy location_accuracy coordinate_source rental_period legal amenities '
     'direction floors frontage road_width access_type alley_width_m alley_depth_m area_basis land_area_m2 '
     'canonical_address address_resolution_status address_catalog_version '
-    'land_use price_scope disadvantages project_hint'.split())
+    'land_use price_scope disadvantages project_hint market_reference source_label source_url'.split())
 DEMO_DATASET_ID = 'homenest-full-demo-v1'
 
 
@@ -193,6 +193,45 @@ def stamp(value):
         return 0
 
 
+# Connecting words and vague wishes ("gần trung tâm", "giá rẻ", "đẹp") that listings rarely spell out.
+_SEARCH_STOPWORDS = frozenset({'o', 'tai', 'gan', 'co', 'va', 'cua', 'mot', 'cho', 'de', 'voi', 'khu', 'vuc',
+                                'tim', 'muon', 'can', 'trung', 'tam', 're', 'dep', 'gia', 'tot', 'moi'})
+
+
+def fold_text(value):
+    """Lower-case and strip Vietnamese accents so "can ho" matches "Căn hộ"."""
+    import unicodedata
+    text = unicodedata.normalize('NFD', str(value or '').casefold().replace('đ', 'd'))
+    return ''.join(ch for ch in text if unicodedata.category(ch) != 'Mn')
+
+
+def search_tokens(query):
+    import re
+    words = re.findall(r'[0-9a-z]+', fold_text(query))
+    meaningful = [word for word in words if word not in _SEARCH_STOPWORDS]
+    return meaningful or words
+
+
+def keyword_matches(record, query):
+    """Plain-language search: accents optional, word order free, small words ignored.
+
+    Short queries need every word; longer sentences need about two thirds of them,
+    so "căn hộ 2 phòng ngủ gần trung tâm" still finds a 2-bedroom apartment.
+    """
+    tokens = search_tokens(query)
+    if not tokens:
+        return True
+    bedrooms = number(record.get('bedrooms'))
+    haystack = fold_text(' '.join(str(record.get(key, '')) for key in (
+        'title', 'location', 'description', 'type', 'status', 'ward', 'province', 'street', 'project_name')))
+    if bedrooms:
+        haystack += f' {int(bedrooms)} phong ngu {int(bedrooms)}pn'
+    words = set(haystack.replace(',', ' ').split())
+    hits = sum(1 for token in tokens if token in words or (len(token) > 3 and token in haystack))
+    needed = len(tokens) if len(tokens) <= 3 else -(-len(tokens) * 2 // 3)
+    return hits >= needed
+
+
 def matching_listings(records, filters):
     found = []
     for record in public_catalog(records):
@@ -203,7 +242,7 @@ def matching_listings(records, filters):
             continue
         if filters.property_type and record.get('type') != filters.property_type:
             continue
-        if filters.query.casefold() not in ' '.join(str(record.get(key, '')) for key in ('title', 'location', 'description')).casefold():
+        if not keyword_matches(record, filters.query):
             continue
         if filters.province_code:
             province = resolve_province(record.get('province_code') or record.get('province'))

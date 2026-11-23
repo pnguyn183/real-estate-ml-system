@@ -231,9 +231,10 @@ class AdminDashboardTests(unittest.TestCase):
             self.login()
             self.assert_clean()
             metrics = {metric.label: metric.value for metric in self.app.metric}
-            self.assertEqual(metrics["Tin đăng"], "5")
-            self.assertEqual(metrics["Tài khoản User"], "2")
+            self.assertEqual(metrics["Tổng số tin"], "5")
+            self.assertEqual(metrics["Thành viên"], "2")
             self.assertEqual(metrics["Yêu cầu hỗ trợ"], "0")
+            self.assertEqual(metrics["Nhóm tin nghi trùng"], "2")
             self.assertTrue({"admin_review_agent_open", "admin_publication_open"} <=
                             {button.key for button in self.app.button})
             self.assertFalse(any(widget.key == "admin_overview_period" for widget in self.app.selectbox))

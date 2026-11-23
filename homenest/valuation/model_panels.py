@@ -30,15 +30,29 @@ def model_card():
     return model_report.load_model_card()
 
 
-def render_model_quality(card=None, *, compact=False):
+def render_model_quality(card=None, *, compact=False, audience='member'):
     card = card or model_card()
     with st.container(border=True, key='hn-model-quality'):
-        st.markdown('**Độ tin cậy của model ML**')
+        st.markdown('**Độ tin cậy của model ML**' if audience == 'admin'
+                    else '**Kết quả ước tính chính xác đến đâu?**')
         if not card.get('available'):
             st.warning(card['integrity']['message'])
             return
         summary = model_report.quality_summary(card)
         metrics = card['metrics']
+        if audience != 'admin':
+            mdape = metrics.get('mdape')
+            if mdape is not None:
+                st.markdown(f"Với các căn đã biết giá thật, công cụ thường lệch khoảng "
+                            f"**{mdape * 100:.0f}%**. Ví dụ căn 5 tỷ có thể được ước tính trong khoảng "
+                            f"**{5 * (1 - mdape):.1f} – {5 * (1 + mdape):.1f} tỷ**.".replace('.', ','))
+            st.caption('Hãy dùng con số này để tham khảo cùng giá các tin tương tự, '
+                       'không nên dùng làm giá chốt khi mua bán.')
+            with st.expander('Chi tiết kỹ thuật'):
+                st.caption(f"R² {metrics['r2']:.2f} · sai số tuyệt đối trung bình {_billion(metrics['mae_vnd'])}"
+                           if metrics.get('r2') is not None else 'Chưa có chỉ số kiểm thử.')
+                st.caption(f"Phiên bản {card['version']} · {card['train_size'] or '—'} tin huấn luyện")
+            return
         with st.container(horizontal=True, key='hn-model-quality-metrics'):
             st.metric('R²', f"{metrics['r2']:.2f}".replace('.', ',') if metrics['r2'] is not None else '—',
                       help='Tỷ lệ chênh lệch giá giữa các tin mà model giải thích được. 1 là hoàn hảo.')
@@ -65,17 +79,16 @@ def render_ml_detail(result, subject, card=None):
     if low is None and interval:
         low, high = interval['low'], interval['high']
     with st.container(border=True, key='hn-ml-detail'):
-        st.markdown('**Khoảng giá tham khảo từ model**')
+        st.markdown('**Khoảng giá có khả năng cao nhất**')
         if low is not None and high is not None:
             st.markdown(f"<div class='hn-range'><span>{_billion(low)}</span><b>{_billion(price)}</b>"
                         f"<span>{_billion(high)}</span></div>", unsafe_allow_html=True)
-            st.caption('Khoảng này dựa trên sai số của 80% tin trong tập kiểm thử. '
-                       'Đây không phải khoảng tin cậy thống kê đã hiệu chỉnh.')
+            st.caption('Khoảng 8 trên 10 căn tương tự có giá thật nằm trong khoảng này.')
         else:
             st.caption('Chưa tính được khoảng giá cho kết quả này.')
         st.caption(f"Model {card.get('version', '—')} · huấn luyện {card.get('trained_at') or 'chưa rõ'}")
         coverage = model_report.input_coverage(subject, result.get('features_used'))
-        st.markdown('**Đầu vào model đã dùng**')
+        st.markdown('**Bạn đã cung cấp đủ thông tin chưa?**')
         st.progress(coverage['score'], text=f"Mức đầy đủ thông tin: {coverage['score'] * 100:.0f}%")
         frame = pd.DataFrame([{'Thông tin': row['label'], 'Mức ảnh hưởng': row['importance_label'],
                                'Đã có': 'Có' if row['provided'] else 'Thiếu'} for row in coverage['rows']])

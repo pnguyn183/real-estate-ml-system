@@ -50,7 +50,16 @@ def main():
             args.report.write_text(serialized + '\n', encoding='utf-8')
         print(serialized)
     else:
+        import socket
         import uvicorn
+        with socket.socket() as probe:
+            if probe.connect_ex((args.host, args.port)) == 0:
+                # Usually the Docker pipeline's own API (real_estate_api) publishes this port; HomeNest
+                # would then talk to a service that does not know its key and every ML valuation fails.
+                raise SystemExit(
+                    f'Cổng {args.port} đang bị chương trình khác dùng (thường là container real_estate_api '
+                    'của Docker). Hãy dừng container đó, hoặc chạy với --port 8011 và đặt '
+                    'ML_PREDICTION_API_URL=http://127.0.0.1:8011 cho HomeNest.')
         uvicorn.run(api.app, host=args.host, port=args.port)
 
 

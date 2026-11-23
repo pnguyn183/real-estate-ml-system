@@ -19,7 +19,7 @@ def render_contact(records, ui):
         st.session_state.cp_contact_listing = None
     recipient = st.selectbox('Nơi nhận', [None, *catalog], format_func=lambda v: 'Hỗ trợ HomeNest' if v is None else f"Người đăng · {catalog[v].get('title', '')}",
         key='cp_contact_listing')
-    st.caption('Yêu cầu được lưu vào hộp thư nội bộ. Hiện chưa có quy trình trạng thái xử lý hoặc chat trực tiếp.')
+    st.caption('Tin nhắn của bạn được gửi vào hộp thư của người nhận. Câu trả lời sẽ hiện ở mục lịch sử bên dưới.')
     st.session_state.setdefault('_cp_contact_request', str(uuid4()))
     receipt = st.empty()
     if st.session_state.get('support_request_sent'):

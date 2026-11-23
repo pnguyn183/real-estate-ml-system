@@ -298,11 +298,11 @@ class AppInteractionTests(unittest.TestCase):
         self.assertEqual(len(self.app.error), 1)
         self.login()
 
-        for view in ("valuation", "explore", "mine", "favorites", "messages", "profile", "editor", "overview"):
+        for view in ("valuation", "explore", "mine", "favorites", "contact", "profile", "editor", "overview"):
             with self.subTest(view=view):
                 self.navigate(view)
                 self.assertEqual(len(self.app.error), 0)
-                if view == "messages":
+                if view == "contact":
                     contents = " ".join(element.value for element in self.app.markdown)
                     self.assertIn("Message for Alice", contents)
                     self.assertNotIn("Message for Bob", contents)
@@ -857,13 +857,15 @@ class AppInteractionTests(unittest.TestCase):
         }
         self.assertTrue({
             "nav_overview", "nav_valuation", "nav_micro_valuation", "nav_explore", "nav_mine",
-            "nav_favorites", "nav_messages", "nav_profile", "nav_editor", "logout",
+            "nav_favorites", "nav_contact", "nav_profile", "nav_editor", "logout",
         } <= sidebar_keys)
         sidebar_copy = " ".join(element.value for element in self.app.sidebar.caption)
-        self.assertIn("BẮT ĐẦU", sidebar_copy)
+        self.assertIn("VIỆC CHÍNH", sidebar_copy)
+        # Members never see server internals such as response times.
+        self.assertNotIn("Phản hồi API", sidebar_copy)
         sidebar_groups = {element.label for element in self.app.sidebar.expander}
         self.assertTrue({
-            "TÌM & LỰA CHỌN", "CÁ NHÂN & HỖ TRỢ", "KHÁM PHÁ THÊM",
+            "Đã lưu", "Tài khoản & hỗ trợ", "Khám phá thêm",
         } <= sidebar_groups)
 
         nav_buttons = {

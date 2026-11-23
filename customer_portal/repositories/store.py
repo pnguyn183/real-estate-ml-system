@@ -206,6 +206,15 @@ class CustomerStore:
             self._rate(connection, owner, 'report', 5)
             return self._insert(connection, owner, 'report', {**payload, 'status': 'received', 'fingerprint': fingerprint}, str(request_id))
 
+    def activity_summary(self, days=30):
+        """Counts per document kind, overall and within the last ``days`` (for the admin overview)."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        with self.connection() as connection:
+            rows = connection.execute(
+                'SELECT kind, count(*), coalesce(sum(created_at >= ?), 0), count(DISTINCT owner) '
+                'FROM customer_documents GROUP BY kind', (cutoff,)).fetchall()
+        return {row[0]: {'total': row[1], 'recent': row[2], 'people': row[3]} for row in rows}
+
     def admin_reports(self):
         with self.connection() as connection:
             return [{'sender': row['owner'], **self._record(row)} for row in connection.execute(

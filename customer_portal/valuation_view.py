@@ -213,7 +213,7 @@ def _render_comparison_section(records, preview):
 
 
 def render_valuation(records, ui):
-    ui.heading('Định giá bất động sản', 'Giá tham khảo từ model ML, tin tương tự và dữ kiện vị trí. Không cần đăng tin trước.', 'query_stats')
+    ui.heading('Định giá bất động sản', 'Nhập vài thông tin cơ bản để biết căn nhà của bạn đáng giá bao nhiêu. Không cần đăng tin.', 'query_stats')
     if '_cp_value_subject' in st.session_state:
         st.session_state.cp_valuation_tool = 'Định giá và lưu'
     elif st.session_state.get('_open_batch_from_services'):
@@ -268,9 +268,12 @@ def render_valuation(records, ui):
                         raise
                     # The model service is separate; when it cannot answer, show the
                     # comparable median instead of a blank page, and say so plainly.
+                    # Technical cause goes to the server log; members get a plain sentence.
+                    import logging
+                    logging.getLogger(__name__).warning('ML valuation unavailable: %s', error)
                     st.session_state._cp_valuation_notice = (
-                        'Chưa dùng được model ML: ' + str(error).rstrip('.')
-                        + '. Kết quả dưới đây tính theo trung vị tin chào bán tương đồng.')
+                        'Công cụ ước tính tự động đang tạm nghỉ. Kết quả dưới đây được tính từ giá '
+                        'các tin rao bán tương tự trong cùng khu vực.')
                     preview = _request_preview('basic', subject)
                 st.session_state._cp_valuation_preview = preview
                 st.session_state._cp_valuation_request = str(uuid4())

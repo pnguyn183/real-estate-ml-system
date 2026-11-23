@@ -281,3 +281,13 @@ footer,
 
   .hn-range b { font-size: 18px; }
 }
+
+/* Login top bar: the back link sits on the dark brand bar, so its label must be light. */
+.st-key-back_to_landing button,
+.st-key-back_to_landing button p,
+.st-key-back_to_landing button [data-testid="stIconMaterial"] {
+  color: #FAF8F3 !important;
+}
+.st-key-back_to_landing button {
+  border-color: rgba(250, 248, 243, 0.35) !important;
+}

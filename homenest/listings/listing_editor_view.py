@@ -114,8 +114,8 @@ def render_editor(properties):
                                  accept_multiple_files=True, max_upload_size=5,
                                  help="Mỗi ảnh tối đa 5 MB. Ảnh được kiểm tra và gỡ metadata trước khi lưu.",
                                  key=f"{prefix}_images")
-    st.caption('Sau khi gửi, Agent rà soát trong nền và chuyển nhận xét cho admin. '
-               'Bài đăng chỉ hiển thị công khai sau khi admin phê duyệt.')
+    st.caption('Sau khi gửi, HomeNest kiểm tra thông tin và giá rồi chuyển cho quản trị viên duyệt. '
+               'Tin sẽ hiện công khai ngay khi được duyệt.')
     submitted = st.button("Gửi lại để duyệt" if prop else "Đăng tin", type="primary",
                           icon=icon("save" if prop else "publish"), width="stretch", key="submit_editor")
     with st.container(horizontal=True):
