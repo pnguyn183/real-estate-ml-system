@@ -18,6 +18,7 @@ from homenest.auth import registration_mail
 from homenest.auth.registration_verification_store import (RegistrationVerificationStore, RegistrationInvalidError,
     RegistrationDuplicateError, RegistrationRateLimitError, MAX_CLIENT_REQUESTS)
 from homenest.data import storage
+from tests.api_patch import patch_api
 
 
 PASSWORD = 'Verified-Signup-Password-123'
@@ -196,7 +197,7 @@ class RegistrationVerificationAPITests(unittest.TestCase):
         for patcher in (
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'signup-otp-api-secret-more-than-thirty-two-bytes'}),
             patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
-            patch.object(api, 'AccountStore', return_value=self.accounts),
+            patch_api('AccountStore', return_value=self.accounts),
             patch.object(storage, 'USERS_FILE', self.root / 'users.json'),
             patch.object(registration_mail, 'registration_mail_configured', return_value=True),
             patch.object(registration_mail, 'send_registration_code', side_effect=self.deliver),
@@ -236,7 +237,7 @@ class RegistrationVerificationAPITests(unittest.TestCase):
 
     def test_missing_sender_fails_closed_before_account_lookup_or_pending_storage(self):
         with patch.object(registration_mail, 'registration_mail_configured', return_value=False), \
-             patch.object(api, 'AccountStore') as factory:
+             patch_api('AccountStore') as factory:
             response = self.request()
         self.assertEqual(response.status_code, 503)
         factory.assert_not_called()

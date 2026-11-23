@@ -19,6 +19,7 @@ from homenest.integrations import api_client
 from homenest.auth import auth_store
 from homenest.auth.auth_store import AccountStore
 from homenest.auth.internal_auth import _token_payload, issue_token
+from tests.api_patch import patch_api
 
 
 class BrowserSessionTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class BrowserSessionTests(unittest.TestCase):
         self.path = Path(temporary.name) / 'accounts.sqlite3'
         self.store = AccountStore(self.path)
         for patcher in (
-            patch.object(api, 'AccountStore', return_value=self.store),
+            patch_api('AccountStore', return_value=self.store),
             patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'test-only-browser-signing-key-more-than-32-bytes'}),
         ):
@@ -161,12 +162,12 @@ class BrowserSessionTests(unittest.TestCase):
         for invalid in (None, '', 123, '!' * 43):
             self.assertEqual(self.client.post('/api/v1/auth/browser-session/revoke',
                                              json={'browser_session': invalid}).status_code, 401)
-        with patch.object(api, 'verify_id_token', side_effect=HTTPException(401, 'Invalid token')):
+        with patch_api('verify_id_token', side_effect=HTTPException(401, 'Invalid token')):
             self.assertEqual(self.create(token='invalid-token').status_code, 401)
         self.assertEqual(self.client.post('/api/v1/auth/browser-session', json={}).status_code, 401)
 
     def test_oidc_sessions_cannot_create_internal_browser_credentials(self):
-        with patch.object(api, 'verify_id_token', return_value={
+        with patch_api('verify_id_token', return_value={
             'sub': 'oidc-user', 'email': 'user@example.test', 'iss': 'https://identity.example.test',
         }):
             self.assertEqual(self.create(token='oidc-token').status_code, 403)

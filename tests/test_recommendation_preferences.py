@@ -19,6 +19,7 @@ from homenest.auth.internal_auth import issue_token
 from homenest.recommendations.recommendation_preferences import (MAX_BUDGET_VND, default_recommendation_preferences,
                                         normalize_recommendation_preferences)
 from homenest.data import storage
+from tests.api_patch import patch_api
 
 
 PREFERENCES = {'address': '123 Nguyễn Văn Linh', 'district': 'Quận 7',
@@ -86,7 +87,7 @@ class RecommendationPreferencePersistenceTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.store = AccountStore(self.root / 'accounts.sqlite3')
-        for patcher in (patch.object(api, 'AccountStore', return_value=self.store),
+        for patcher in (patch_api('AccountStore', return_value=self.store),
                         patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
                         patch.dict(os.environ, {'AUTH_JWT_SECRET': 'preferences-test-secret-more-than-32-bytes'}),
                         patch.multiple(storage, DATA_FILE=self.root / 'properties.json',

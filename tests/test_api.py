@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from api import app
 from homenest.integrations.api_client import _error_message, predict, ValuationAPIError
 from homenest.data.storage import DataStoreError
+from tests.api_patch import patch_api
 
 
 class APITests(unittest.TestCase):
@@ -21,13 +22,13 @@ class APITests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        verifier = patch('api.verify_id_token', side_effect=self.verify_test_token)
+        verifier = patch_api('verify_id_token', side_effect=self.verify_test_token)
         verifier.start()
         self.addCleanup(verifier.stop)
         self.subject = {'location': 'Test', 'type': 'Căn hộ', 'area': 20}
         records = [{'title': 'A', 'location': 'Test', 'type': 'Căn hộ',
                     'status': 'Bán', 'area': 10, 'price': 1000}]
-        data = patch('api.load_properties', return_value=records)
+        data = patch_api('load_properties', return_value=records)
         data.start()
         self.addCleanup(data.stop)
 
@@ -71,7 +72,7 @@ class APITests(unittest.TestCase):
 
     def test_data_store_errors_are_reported_as_actionable_service_unavailable(self):
         message = 'File dữ liệu properties.json không phải JSON hợp lệ.'
-        with patch('api.load_properties', side_effect=DataStoreError(message)):
+        with patch_api('load_properties', side_effect=DataStoreError(message)):
             response = self.client.get('/health')
 
         self.assertEqual(response.status_code, 503)

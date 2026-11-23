@@ -5,6 +5,7 @@ from fastapi import HTTPException
 import pytest
 
 import api
+import homenest.api.admin as admin_api
 from shared_data.config import DatabaseSettings, SharedDataConfigurationError
 from shared_data.external_data import ExternalDataRepository
 
@@ -75,7 +76,7 @@ def test_external_admin_status_rejects_bad_limits_before_database_access():
 
 def test_external_admin_status_is_admin_only_and_has_stable_route(monkeypatch):
     expected = {"sources": [], "batches": []}
-    monkeypatch.setattr(api, "read_external_import_status", lambda: expected)
+    monkeypatch.setattr(admin_api, "read_external_import_status", lambda: expected)
 
     with pytest.raises(HTTPException) as error:
         api.admin_external_data_status({"app_role": "User"})
@@ -83,7 +84,7 @@ def test_external_admin_status_is_admin_only_and_has_stable_route(monkeypatch):
 
     assert api.admin_external_data_status({"app_role": "Admin"}) == expected
     route = next(
-        route for route in api.app.routes
+        route for route in admin_api.router.routes
         if getattr(route, "path", None) == "/api/v1/admin/external-data/status"
     )
     assert getattr(route, "methods", None) == {"GET"}

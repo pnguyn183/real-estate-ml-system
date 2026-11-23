@@ -17,6 +17,7 @@ from homenest.auth.auth_store import AccountStore
 from homenest.auth.internal_auth import _token_payload
 from homenest.data import storage
 from homenest.auth import registration_mail
+from tests.api_patch import patch_api
 
 
 class InternalAccountTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class InternalAccountTests(unittest.TestCase):
         self.signup_profile = {'phone': '0912345678', 'city': 'Hà Nội', 'purpose': 'research',
                                'bio': 'Tìm hiểu thị trường bất động sản.'}
         self.store = AccountStore(Path(self.directory.name) / "accounts.sqlite3")
-        self.store_patch = patch("api.AccountStore", return_value=self.store)
+        self.store_patch = patch_api('AccountStore', return_value=self.store)
         self.store_patch.start()
         self.addCleanup(self.store_patch.stop)
         self.secret_patch = patch.dict(os.environ, {
@@ -210,7 +211,7 @@ class AdminAccountTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.store = AccountStore(self.root / 'accounts.sqlite3')
         for patcher in (
-            patch.object(api, 'AccountStore', return_value=self.store),
+            patch_api('AccountStore', return_value=self.store),
             patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'test-only-signing-key-with-more-than-32-bytes'}),
             patch.multiple(storage, DATA_FILE=self.root / 'properties.json',
@@ -449,7 +450,7 @@ class AdminAccountTests(unittest.TestCase):
                                              json={**payload, **invalid}).status_code, 422)
 
     def test_profile_storage_failure_rolls_back_database_name_and_audit(self):
-        with patch.object(api, 'save_users', side_effect=OSError('Disk unavailable')):
+        with patch_api('save_users', side_effect=OSError('Disk unavailable')):
             for path, headers in (('/api/v1/auth/profile', self.headers_by_role['User']),
                                   (self.target_path('/update'), self.admin)):
                 response = self.client.post(path, headers=headers, json={'full_name': 'Unsaved Name'})

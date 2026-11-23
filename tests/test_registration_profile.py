@@ -16,6 +16,7 @@ from homenest.auth.auth_store import AccountStore
 from homenest.auth.registration_profile import PURPOSE_LABELS, validate_registration_profile
 from homenest.data import storage
 from homenest.auth import registration_mail
+from tests.api_patch import patch_api
 
 
 def signup_payload(**changes):
@@ -64,7 +65,7 @@ class RegistrationProfileAPITests(unittest.TestCase):
         self.store = AccountStore(self.root / 'accounts.sqlite3')
         self.deliveries = {}
         for patcher in (
-            patch.object(api, 'AccountStore', return_value=self.store),
+            patch_api('AccountStore', return_value=self.store),
             patch('homenest.auth.auth_store.PBKDF2_ITERATIONS', 1000),
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'signup-test-secret-at-least-thirty-two-characters'}),
             patch.object(registration_mail, 'registration_mail_configured', return_value=True),
@@ -140,7 +141,7 @@ class RegistrationProfileAPITests(unittest.TestCase):
         pending = self.client.post('/api/v1/auth/register', json=signup_payload())
         verification = {'challenge_id': pending.json()['challenge_id'],
                         'code': self.deliveries['person@example.test']}
-        with patch.object(api, 'save_users', side_effect=OSError('simulated disk unavailable')):
+        with patch_api('save_users', side_effect=OSError('simulated disk unavailable')):
             failed = self.client.post('/api/v1/auth/register/verify', json=verification)
         self.assertEqual(failed.status_code, 503)
         self.assertIsNone(self.store.get_user('person@example.test'))

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
 import api
+from tests.api_patch import patch_api
 from homenest.graph.graph_demo_data import build_demo_graph, evaluate_demo_graph
 from homenest.review import review_case_view
 from homenest.data import storage
@@ -116,7 +117,7 @@ class ReviewAPIResponseSecurityTests(unittest.TestCase):
     def test_retired_pair_writer_is_actionable_read_only_and_not_cached(self):
         api.app.dependency_overrides[api.current_principal] = lambda: {
             'app_role': 'Admin', 'sub': 'admin-test'}
-        with patch('api.save_catalog_decision') as legacy_writer:
+        with patch('homenest.review.review_service.save_catalog_decision') as legacy_writer:
             response = self.client.post('/api/v1/admin/listing-review/decisions', json={
                 'case_id': 'a' * 24, 'fingerprint': 'b' * 64,
                 'decision': 'needs_verification', 'note': 'Ghi chú thử nghiệm',

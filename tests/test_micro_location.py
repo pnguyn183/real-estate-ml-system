@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 import api
 from homenest.valuation.micro_location_engine import validate_micro_subject, value_micro_location
 from homenest.valuation.micro_location_store import MicroLocationStore
+from tests.api_patch import patch_api
 
 
 FEATURES = {'access_type': 'alley', 'alley_width_m': 3.2, 'alley_depth_m': 60.0}
@@ -179,10 +180,10 @@ class MicroLocationAPITests(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
-        verifier = patch('api.verify_id_token', side_effect=self.verify_test_token)
+        verifier = patch_api('verify_id_token', side_effect=self.verify_test_token)
         verifier.start()
         self.addCleanup(verifier.stop)
-        data = patch('api.load_properties', return_value=self.records)
+        data = patch_api('load_properties', return_value=self.records)
         data.start()
         self.addCleanup(data.stop)
         self.client = TestClient(api.app)

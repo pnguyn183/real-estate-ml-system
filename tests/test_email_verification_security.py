@@ -17,6 +17,7 @@ from homenest.auth import password_reset_store
 from homenest.auth import registration_mail
 from homenest.auth import registration_verification_store
 from homenest.data import storage
+from tests.api_patch import patch_api
 
 
 class EmailVerificationSecurityTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class EmailVerificationSecurityTests(unittest.TestCase):
         self.accounts = AccountStore(self.root / 'accounts.sqlite3')
         self.signup_mail, self.reset_mail = [], []
         for patcher in (
-            patch.object(api, 'AccountStore', return_value=self.accounts),
+            patch_api('AccountStore', return_value=self.accounts),
             patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'email-security-test-key-more-than-thirty-two-bytes'}),
             patch.multiple(storage, DATA_FILE=self.root / 'properties.json', USERS_FILE=self.root / 'users.json',
@@ -205,7 +206,7 @@ class EmailVerificationSecurityTests(unittest.TestCase):
 
     def test_failed_profile_write_does_not_create_login_or_consume_the_otp(self):
         challenge = self.start()
-        with patch.object(api, 'save_users', side_effect=OSError('PRIVATE_STORAGE_FAILURE')):
+        with patch_api('save_users', side_effect=OSError('PRIVATE_STORAGE_FAILURE')):
             failed = self.verify(challenge)
         self.assertEqual(failed.status_code, 503)
         self.assertNotIn('PRIVATE_STORAGE_FAILURE', failed.text)

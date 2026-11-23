@@ -17,6 +17,7 @@ from homenest.auth import auth_store
 from homenest.auth.auth_store import AccountStore
 from homenest.auth.internal_auth import issue_token
 from homenest.data import storage
+from tests.api_patch import patch_api
 
 
 class AccountSettingsAPITests(unittest.TestCase):
@@ -32,7 +33,7 @@ class AccountSettingsAPITests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.store = AccountStore(self.root / 'accounts.sqlite3')
         for patcher in (
-            patch.object(api, 'AccountStore', return_value=self.store),
+            patch_api('AccountStore', return_value=self.store),
             patch.object(auth_store, 'PBKDF2_ITERATIONS', 1000),
             patch.dict(os.environ, {'AUTH_JWT_SECRET': 'settings-test-signing-key-more-than-32-bytes'}),
             patch.multiple(storage, DATA_FILE=self.root / 'properties.json',
@@ -138,7 +139,7 @@ class AccountSettingsAPITests(unittest.TestCase):
     def test_oidc_identity_cannot_use_internal_account_endpoints(self):
         claims = {'iss': 'https://identity.example.test', 'sub': 'external-user',
                   'email': self.accounts['User']['email']}
-        with patch.object(api, 'verify_id_token', return_value=claims):
+        with patch_api('verify_id_token', return_value=claims):
             headers = {'Authorization': 'Bearer external-token'}
             for method, path, payload in [
                 ('GET', 'settings', None), ('POST', 'settings', self.settings),
@@ -217,7 +218,7 @@ class AccountSettingsAPITests(unittest.TestCase):
     def test_settings_failure_rolls_back_sql_identity_audit_and_json(self):
         original_json = storage.USERS_FILE.read_bytes()
         email = self.accounts['User']['email']
-        with patch.object(api, 'save_users', side_effect=OSError('Fixture disk failure')):
+        with patch_api('save_users', side_effect=OSError('Fixture disk failure')):
             response = self.post('settings', self.settings)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(storage.USERS_FILE.read_bytes(), original_json)

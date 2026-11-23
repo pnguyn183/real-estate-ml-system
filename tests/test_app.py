@@ -14,6 +14,7 @@ import requests
 from streamlit.testing.v1 import AppTest
 
 from homenest.data import storage
+from tests.api_patch import patch_api
 
 
 APP_FILE = Path(__file__).resolve().parents[1] / "app.py"
@@ -68,7 +69,7 @@ class AppInteractionTests(unittest.TestCase):
         auth_secret.start()
         self.addCleanup(auth_secret.stop)
         self.auth_store = AccountStore(self.root / 'accounts.sqlite3')
-        account_store = patch.object(api, 'AccountStore', return_value=self.auth_store)
+        account_store = patch_api('AccountStore', return_value=self.auth_store)
         account_store.start()
         self.addCleanup(account_store.stop)
         # Signup must exercise email verification without contacting SMTP.

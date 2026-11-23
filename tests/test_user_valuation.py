@@ -17,6 +17,7 @@ from homenest.government_land.government_land_price import lookup_government_lan
 from homenest.listings.listing_address import compose_address
 from homenest.publication.visibility import public_listings
 from scripts.seed_homenest_demo import DATASET_ID, build_listings
+from tests.api_patch import patch_api
 
 
 def subject(**changes):
@@ -179,7 +180,7 @@ def test_user_cannot_inject_publication_or_valuation_result(portal):
 
 def test_invalid_engine_result_is_a_safe_api_error(portal, monkeypatch):
     client, headers, _, _ = portal
-    monkeypatch.setattr('api.value_micro_location', lambda *args, **kwargs: {
+    monkeypatch.setattr('homenest.api.valuation.value_micro_location', lambda *args, **kwargs: {
         'status': 'validated_model', 'price': -100, 'unit_price_vnd_m2': -1})
     response = request(client, headers, subject())
     assert response.status_code == 503

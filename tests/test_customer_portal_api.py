@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from pypdf import PdfReader
 
 import api
+from tests.api_patch import monkeypatch_api
 from homenest.auth import auth_store
 from homenest.auth.auth_store import AccountStore
 from homenest.auth.internal_auth import issue_token
@@ -34,7 +35,7 @@ def portal(tmp_path, monkeypatch):
     monkeypatch.setenv('AUTH_JWT_SECRET', 'customer-tests-only-key-which-is-longer-than-32-bytes')
     monkeypatch.setattr(auth_store, 'PBKDF2_ITERATIONS', 1000)
     accounts = AccountStore(tmp_path/'accounts.sqlite3')
-    monkeypatch.setattr(api, 'AccountStore', lambda: accounts)
+    monkeypatch_api(monkeypatch, 'AccountStore', lambda: accounts)
     headers = {}
     for name, role in [('alice', 'User'), ('bob', 'User'), ('admin', 'Admin'), ('manager', 'Manager')]:
         user = accounts.create_account(f'{name}@example.test', name.title(), 'Test-Password-123', role)
