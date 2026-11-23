@@ -6,9 +6,9 @@ from homenest.auth.session_auth import current_identity
 from homenest.data.storage import DataStoreError, save_properties, transaction
 from homenest.listings.listing_address import (is_current_address_record, legacy_address_value,
                                                primary_address)
-from homenest.listings.publication_duplicate_history import remember_submission
-from homenest.listings.publication_price_view import render_price_review
-from homenest.listings.publication_visibility import can_view_listing
+from homenest.publication.duplicate_history import remember_submission
+from homenest.publication.price_view import render_price_review
+from homenest.publication.visibility import can_view_listing
 from homenest.review.review_case_view import literal_text
 from homenest.ui.components import heading, image_path, money, property_photo, toggle_favorite
 from homenest.ui.data import load_properties, load_users
@@ -133,7 +133,7 @@ def render_detail(properties):
             if prop.get(field) in labels:
                 declared.append(labels[prop[field]])
         if declared or prop.get('disadvantages'):
-            from homenest.listings.publication_price_view import DISADVANTAGES
+            from homenest.publication.price_view import DISADVANTAGES
             st.caption('ĐIỀU KIỆN DO NGƯỜI ĐĂNG KHAI BÁO · CHƯA XÁC MINH ĐỘC LẬP')
             for fact in declared:
                 st.text(fact)

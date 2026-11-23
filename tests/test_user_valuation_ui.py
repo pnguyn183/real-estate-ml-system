@@ -98,7 +98,7 @@ class UserValuationUITests(unittest.TestCase):
         self.assertEqual(added['price'], 2_300_000_000)
         self.assertEqual(added['user_id'], 'alice@example.test')
         self.assertEqual(added['publication_status'], 'pending_price_review')
-        from homenest.listings.publication_visibility import is_public_listing
+        from homenest.publication.visibility import is_public_listing
         self.assertFalse(is_public_listing(added))
 
     def test_api_unavailable_removes_previous_result_without_traceback(self):

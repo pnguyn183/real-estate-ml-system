@@ -13,7 +13,7 @@ import json
 import math
 import secrets
 
-from homenest.listings.listing_integrity_engine import _normalize_records, scan_integrity
+from homenest.integrity.engine import _normalize_records, scan_integrity
 from homenest.listings.listing_review import distance_m
 from homenest.valuation.micro_location_engine import (_norm, _place, _same_context, normalize_micro_features,
                                    validate_micro_subject, _known_features)
@@ -195,7 +195,7 @@ class RelationshipGraph:
                           status='declared_coordinates', distance_m=round(separation, 2))
 
     def _references(self, references):
-        from homenest.listings.publication_price_review import _trusted, _url, review_publication_price
+        from homenest.publication.price_review import _trusted, _url, review_publication_price
         refs = list(islice(iter(references), MAX_REFERENCES+1))
         self.partial |= len(refs) > MAX_REFERENCES
         refs = [dict(row) for row in refs[:MAX_REFERENCES] if isinstance(row, Mapping)
@@ -252,7 +252,7 @@ class RelationshipGraph:
         Relationships only narrow the cohort. No source verification, deduplication,
         age eligibility, model feature selection or price calculation is bypassed.
         """
-        from homenest.listings.publication_visibility import is_public_listing
+        from homenest.publication.visibility import is_public_listing
         subject = validate_micro_subject(subject, allow_server_record=True)
         if self.demo:
             raise ValueError('Dữ liệu Graph demo không được dùng làm mẫu định giá thực tế.')

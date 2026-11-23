@@ -5,7 +5,8 @@ COPY requirements-ml.txt .
 RUN pip install --no-cache-dir -r requirements-ml.txt
 COPY modeling/api.py modeling/auth.py ./modeling/
 COPY homenest/paths.py ./homenest/
-COPY homenest/ml ./homenest/ml
+COPY homenest/valuation/__init__.py ./homenest/valuation/
+COPY homenest/valuation/ml/__init__.py homenest/valuation/ml/export_runtime.py ./homenest/valuation/ml/
 COPY scripts/run_export_ml.py ./scripts/
 COPY run_local.py .
 RUN useradd --create-home --uid 10001 homenest && mkdir -p /app/artifacts/auth && chown -R homenest:homenest /app

@@ -85,7 +85,7 @@ def normalize_subject(subject):
 def government_reference(subject):
     """An optional administrative quote; never feed it to a market estimator."""
     from homenest.government_land.government_land_price import lookup_government_land
-    from homenest.listings.publication_reference_store import PublicationReferenceStore
+    from homenest.publication.reference_store import PublicationReferenceStore
     record = {**subject, **{key: value for key, value in (subject.get('micro_features') or {}).items()
                            if key in {'access_type', 'alley_width_m', 'alley_depth_m', 'road_surface'}}}
     try:
@@ -226,8 +226,8 @@ def create_snapshot(request, principal, records, micro_callback):
         if demo_dataset_id:
             raise PortalError('Kho demo chỉ dùng phương pháp mô phỏng; không gửi dữ liệu demo vào model thực.')
         from homenest.data.gateway import gateway, provenance
-        from homenest.valuation.ml_gateway import ModelInputError
-        from homenest.valuation.ml_prediction_client import MLPredictionAPIError
+        from homenest.valuation.ml.gateway import ModelInputError
+        from homenest.valuation.ml.client import MLPredictionAPIError
         try:
             result = gateway.predict(subject)
         except ModelInputError as error:

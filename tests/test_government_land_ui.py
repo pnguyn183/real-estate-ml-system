@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from homenest.data import storage
 from homenest.government_land.government_land_store import GovernmentLandStore
-from homenest.listings.publication_service import process_pending_publications
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.service import process_pending_publications
+from homenest.publication.visibility import is_public_listing
 from tests import test_app as app_suite
 from tests.test_government_land_price import metadata, raw_row, csv_bytes, subject, activate, WARD
 

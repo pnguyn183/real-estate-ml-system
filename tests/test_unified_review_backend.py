@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from homenest.listings import listing_integrity_service as service
-from homenest.listings.listing_integrity_engine import scan_integrity
-from homenest.listings.listing_integrity_store import IntegrityNotFoundError, IntegrityStore, StaleIntegrityError
+import homenest.integrity.service as service
+from homenest.integrity.engine import scan_integrity
+from homenest.integrity.store import IntegrityNotFoundError, IntegrityStore, StaleIntegrityError
 from homenest.listings.listing_review import find_duplicate_pairs
 from processing.listing_integrity_guard import filter_integrity_training_records
 from homenest.review.review_sample_data import write_review_sample_dataset

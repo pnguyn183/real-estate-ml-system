@@ -6,8 +6,8 @@ import os
 import re
 import unicodedata
 
-from homenest.valuation import ml_prediction_client as client
-from homenest.ml.export_runtime import MODEL_SHA256, VERSION
+import homenest.valuation.ml.client as client
+from homenest.valuation.ml.export_runtime import MODEL_SHA256, VERSION
 
 
 class ModelInputError(ValueError):

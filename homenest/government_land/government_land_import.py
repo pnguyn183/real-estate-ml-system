@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from homenest.paths import PROJECT_ROOT
 from homenest.listings.listing_address import resolve_province, resolve_ward
-from homenest.listings.publication_reference_store import verified_source_url
+from homenest.publication.reference_store import verified_source_url
 
 MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 MAX_DOCUMENT_PAGES = 250

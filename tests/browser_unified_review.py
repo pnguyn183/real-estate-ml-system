@@ -24,7 +24,7 @@ from tests.browser_publication_price import choose, pointer, text
 
 async def review(web_url, debug_url, password, artifacts):
     from homenest.data import storage
-    from homenest.listings.listing_integrity_store import IntegrityStore
+    from homenest.integrity.store import IntegrityStore
     from homenest.review.review_sample_data import load_sample_scenarios
 
     scenarios = {item['id']: item for item in load_sample_scenarios()}

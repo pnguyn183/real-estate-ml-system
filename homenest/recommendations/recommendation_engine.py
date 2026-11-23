@@ -9,7 +9,7 @@ import unicodedata
 
 from homenest.listings.listing_review import TYPE_LABELS
 from homenest.recommendations.recommendation_preferences import PROPERTY_TYPES, normalize_recommendation_preferences
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.visibility import is_public_listing
 
 
 MAX_RECORDS = 10000

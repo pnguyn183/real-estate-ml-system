@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from homenest.valuation import ml_prediction_client as client
+import homenest.valuation.ml.client as client
 
 
 def _response(status_code, payload):

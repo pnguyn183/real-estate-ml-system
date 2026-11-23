@@ -41,10 +41,10 @@ class AppInteractionTests(unittest.TestCase):
         self.addCleanup(isolation.stop)
         # Integration cases drive the durable queue explicitly. Never leave a
         # background worker following patched fixture paths between tests.
-        publication_worker = patch('homenest.listings.publication_service.ensure_publication_worker')
+        publication_worker = patch('homenest.publication.service.ensure_publication_worker')
         publication_worker.start()
         self.addCleanup(publication_worker.stop)
-        integrity_worker = patch('homenest.listings.listing_integrity_service.ensure_integrity_worker')
+        integrity_worker = patch('homenest.integrity.service.ensure_integrity_worker')
         integrity_worker.start()
         self.addCleanup(integrity_worker.stop)
         # AppTest does not execute the browser activity bridge. Its Runtime is
@@ -197,7 +197,7 @@ class AppInteractionTests(unittest.TestCase):
             self.assert_no_exception()
 
     def scan_integrity(self, source='catalog'):
-        from homenest.listings import listing_integrity_service as service
+        import homenest.integrity.service as service
         service.request_integrity_scan(actor='admin@example.test', role='Admin', source=source)
         service.process_integrity_jobs(limit=10)
 

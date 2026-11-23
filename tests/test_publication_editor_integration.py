@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 
 from homenest.data import storage
-from homenest.listings.publication_reference_store import PublicationReferenceStore
-from homenest.listings.publication_service import process_pending_publications
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.reference_store import PublicationReferenceStore
+from homenest.publication.service import process_pending_publications
+from homenest.publication.visibility import is_public_listing
 from tests import test_app as app_suite
 from tests.test_publication_reference_store import government
 

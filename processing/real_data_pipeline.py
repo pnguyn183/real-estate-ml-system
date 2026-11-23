@@ -8,7 +8,7 @@ import math
 from typing import Any
 
 from homenest.listings.address_normalization import normalize_address
-from homenest.valuation.model_eligibility import assess_listing_eligibility
+from homenest.valuation.ml.eligibility import assess_listing_eligibility
 from processing.real_data_contract import (
     BATCH_EVENT_TYPE,
     LISTING_EVENT_TYPE,

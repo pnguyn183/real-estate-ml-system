@@ -2,7 +2,7 @@ import streamlit as st
 
 from homenest.data import storage
 from homenest.recommendations.recommendation_view import render_recommendation_section
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.visibility import is_public_listing
 from homenest.portal import client
 from homenest.portal.services.catalog import public_catalog, real_listing, listing_payload
 from homenest.portal.utils.display import money, STATUS_LABELS

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from homenest.listings import listing_integrity_view as view
+import homenest.integrity.view as view
 
 
 def group_fixture():
@@ -39,7 +39,7 @@ HARNESS = '''
 import copy
 import json
 import streamlit as st
-from homenest.listings import listing_integrity_view as view
+import homenest.integrity.view as view
 from tests.test_listing_integrity_ui import group_fixture
 st.set_page_config(layout='wide')
 st.session_state.setdefault('fixture_role', 'Admin')

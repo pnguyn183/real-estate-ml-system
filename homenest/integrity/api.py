@@ -63,7 +63,7 @@ def create_integrity_router(current_principal, require_roles, actor_id):
     def summary(principal=Depends(current_principal),
                 source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_summary
+        from homenest.integrity.service import integrity_summary
         return call(integrity_summary, source=source)
 
     @router.get('/groups')
@@ -76,7 +76,7 @@ def create_integrity_router(current_principal, require_roles, actor_id):
                query: Annotated[str, Query(max_length=200)] = '',
                sort: Annotated[str, Query(max_length=40)] = 'priority'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import list_integrity_groups
+        from homenest.integrity.service import list_integrity_groups
         return call(list_integrity_groups, source=source, page=page, page_size=page_size, status=status,
                     confidence=confidence, conflict=conflict, sort=sort, query=query)
 
@@ -84,14 +84,14 @@ def create_integrity_router(current_principal, require_roles, actor_id):
     def references(principal=Depends(current_principal),
                    source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_references
+        from homenest.integrity.service import integrity_references
         return call(integrity_references, source=source)
 
     @router.post('/references')
     def import_references(request: IntegrityReferenceRequest, principal=Depends(current_principal),
                           source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import replace_integrity_references
+        from homenest.integrity.service import replace_integrity_references
         return call(replace_integrity_references, source=source, **request.model_dump(),
                     actor=actor_id(principal), role='Admin')
 
@@ -100,7 +100,7 @@ def create_integrity_router(current_principal, require_roles, actor_id):
                          expected_revision: Annotated[int, Query(ge=0)] = 0,
                          source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import replace_integrity_references
+        from homenest.integrity.service import replace_integrity_references
         return call(replace_integrity_references, source=source, expected_revision=expected_revision,
                     actor=actor_id(principal), role='Admin', clear=True)
 
@@ -108,26 +108,26 @@ def create_integrity_router(current_principal, require_roles, actor_id):
     def detail(group_id: str, principal=Depends(current_principal),
                source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_group
+        from homenest.integrity.service import integrity_group
         return call(integrity_group, group_id, source=source)
 
     @router.post('/scan', status_code=202)
     def scan(request: IntegrityScanRequest, principal=Depends(current_principal)):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import request_integrity_scan
+        from homenest.integrity.service import request_integrity_scan
         return call(request_integrity_scan, **request.model_dump(), actor=actor_id(principal), role='Admin')
 
     @router.get('/jobs/{job_id}')
     def job(job_id: str, principal=Depends(current_principal)):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_job
+        from homenest.integrity.service import integrity_job
         return call(integrity_job, job_id)
 
     @router.post('/groups/{group_id}/review')
     def review(group_id: str, request: IntegrityReviewRequest, principal=Depends(current_principal),
                source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import review_integrity_group
+        from homenest.integrity.service import review_integrity_group
         return call(review_integrity_group, group_id, source=source, **request.model_dump(),
                     actor=actor_id(principal), role='Admin')
 
@@ -137,14 +137,14 @@ def create_integrity_router(current_principal, require_roles, actor_id):
               group_id: Annotated[str | None, Query(max_length=128)] = None,
               source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_audit
+        from homenest.integrity.service import integrity_audit
         return call(integrity_audit, page=page, page_size=page_size, group_id=group_id, source=source)
 
     @router.post('/actions/{action_id}/revert')
     def revert(action_id: str, request: IntegrityRevertRequest, principal=Depends(current_principal),
                source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import revert_integrity_action
+        from homenest.integrity.service import revert_integrity_action
         return call(revert_integrity_action, action_id, source=source, **request.model_dump(),
                     actor=actor_id(principal), role='Admin')
 
@@ -152,7 +152,7 @@ def create_integrity_router(current_principal, require_roles, actor_id):
     def export(principal=Depends(current_principal),
                source: Annotated[Literal['catalog', 'pipeline', 'combined', 'sample'], Query()] = 'catalog'):
         authorize(principal)
-        from homenest.listings.listing_integrity_service import integrity_export
+        from homenest.integrity.service import integrity_export
         return call(integrity_export, source=source)
 
     return router

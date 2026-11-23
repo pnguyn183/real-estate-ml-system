@@ -15,7 +15,7 @@ from homenest.government_land.government_land_collection import ATTRIBUTES, RELA
 from homenest.government_land.government_land_import import DocumentMetadata, ROW_FIELDS, normalize_government_rows, price_in_vnd
 from homenest.government_land.government_land_store import GovernmentLandStore
 from homenest.listings.listing_address import wards_for_province
-from homenest.listings.publication_reference_store import LOCAL_TIME, database_path
+from homenest.publication.reference_store import LOCAL_TIME, database_path
 
 
 def fold(value):

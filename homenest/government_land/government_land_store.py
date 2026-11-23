@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from uuid import uuid4
 
-from homenest.listings.publication_reference_store import PublicationReferenceStore, _moment, _actor, LOCAL_TIME
+from homenest.publication.reference_store import PublicationReferenceStore, _moment, _actor, LOCAL_TIME
 from homenest.government_land.government_land_import import (DocumentMetadata, extract_for_staging, normalize_government_rows,
                                     normalized_text, MAX_DOCUMENT_ROWS)
 
@@ -146,7 +146,7 @@ class GovernmentLandStore:
 
     def activate(self, identifier, *, actor, expected_checksum, expected_revision, confirmations,
                  validity_source_url, validity_note, legal_status='current', replace_ids=(), now=None):
-        from homenest.listings.publication_reference_store import verified_source_url
+        from homenest.publication.reference_store import verified_source_url
         actor, moment = _actor(actor), _moment(now)
         required = {'document_verified','rows_verified','rules_verified','administrative_mapping_verified','validity_verified'}
         if not isinstance(confirmations,dict) or set(confirmations) != required or not all(value is True for value in confirmations.values()):
@@ -186,7 +186,7 @@ class GovernmentLandStore:
         return self.get(identifier,include_extraction=False)
 
     def review_validity(self, identifier, *, actor, expected_revision, legal_status, source_url, note, now=None):
-        from homenest.listings.publication_reference_store import verified_source_url
+        from homenest.publication.reference_store import verified_source_url
         actor, moment = _actor(actor), _moment(now)
         if legal_status not in {'current','amended','repealed','unknown'} or not isinstance(note,str) or not 10 <= len(note.strip()) <= 2000:
             raise ValueError('Trạng thái hiệu lực hoặc ghi chú kiểm tra chưa hợp lệ.')

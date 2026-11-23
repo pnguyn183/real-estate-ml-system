@@ -9,7 +9,7 @@ HARNESS = '''
 import json
 import streamlit as st
 from homenest.national_price import national_price_view as view
-from homenest.listings.publication_review_agent import analyze_publication
+from homenest.publication.review_agent import analyze_publication
 from tests.test_publication_price_review import NOW, subject
 st.set_page_config(layout='wide')
 st.session_state.setdefault('fixture_role', 'Admin')

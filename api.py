@@ -23,7 +23,7 @@ from homenest.valuation.micro_location_engine import (compare_micro_locations, l
                                    validate_micro_subject, value_micro_location)
 from homenest.valuation.micro_location_store import (MicroLocationStore, MicroLocationStoreError,
                                   property_fingerprint)
-from homenest.listings.publication_visibility import public_listings
+from homenest.publication.visibility import public_listings
 from homenest.portal.services.catalog import (public_catalog, listing_payload, real_listing,
                                                active_demo_dataset_id)
 from homenest.data.storage import (DataStoreError, load_forum_posts, load_messages, load_properties,
@@ -39,8 +39,8 @@ from homenest.auth.registration_verification_api import (RegistrationVerificatio
 
 @asynccontextmanager
 async def application_lifespan(application):
-    from homenest.listings.publication_service import ensure_publication_worker, stop_publication_worker
-    from homenest.listings.listing_integrity_service import ensure_integrity_monitor, stop_integrity_monitor
+    from homenest.publication.service import ensure_publication_worker, stop_publication_worker
+    from homenest.integrity.service import ensure_integrity_monitor, stop_integrity_monitor
     worker = ensure_publication_worker()
     integrity_monitor = ensure_integrity_monitor()
     try:
@@ -106,7 +106,7 @@ def require_roles(principal, *roles):
 
 
 def is_comparable_listing(property_):
-    from homenest.listings.publication_visibility import is_public_listing
+    from homenest.publication.visibility import is_public_listing
     if (not is_public_listing(property_) or not real_listing(property_) or property_.get('status') != 'Bán'
             or not str(property_.get('location', '')).strip()
             or not str(property_.get('type', '')).strip()):
@@ -868,7 +868,7 @@ def revoke_micro_location_feature(listing_id: int, feature: str,
 def national_price_coverage(principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'Admin')
     from homenest.national_price.national_price_agent import national_coverage
-    from homenest.listings.publication_reference_store import PublicationReferenceStore
+    from homenest.publication.reference_store import PublicationReferenceStore
     try:
         store = PublicationReferenceStore()
         snapshot = store.snapshot()
@@ -882,7 +882,7 @@ def national_price_coverage(principal: Annotated[dict, Depends(current_principal
 def national_price_dossier(listing_id: int,
                            principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'Admin')
-    from homenest.listings.publication_service import assess_publication
+    from homenest.publication.service import assess_publication
     record = next((item for item in load_properties() if item.get('id') == listing_id), None)
     if record is None:
         raise HTTPException(404, 'Không tìm thấy tin đăng để rà soát giá.')
@@ -893,7 +893,7 @@ def national_price_dossier(listing_id: int,
 def ml_price_review(listing_id: int, principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'Admin')
     from homenest.valuation.price_check_agent import inspect_price
-    from homenest.valuation.ml_prediction_client import MLPredictionAPIError
+    from homenest.valuation.ml.client import MLPredictionAPIError
     try:
         return inspect_price(listing_id, principal)
     except LookupError as error:
@@ -907,7 +907,7 @@ def ml_price_review(listing_id: int, principal: Annotated[dict, Depends(current_
 @app.get('/api/v1/ml/status')
 def ml_status(principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'User', 'Manager', 'Admin')
-    from homenest.valuation import ml_prediction_client
+    import homenest.valuation.ml.client as ml_prediction_client
     try:
         status = ml_prediction_client.ready()
         metadata = status.get('model_metadata') or {}
@@ -922,7 +922,7 @@ def national_price_import(request: NationalPriceImportRequest,
                            principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'Admin')
     from homenest.national_price.national_price_import import parse_national_pack
-    from homenest.listings.publication_reference_store import PublicationReferenceStore
+    from homenest.publication.reference_store import PublicationReferenceStore
     try:
         pack = parse_national_pack(request.content.encode('utf-8'), request.filename)
         result = {key: value for key, value in pack.items() if key != 'rows'}
@@ -941,7 +941,7 @@ def national_price_import(request: NationalPriceImportRequest,
 def national_price_recheck(listing_id: int, request: PriceReviewRecheckRequest,
                            principal: Annotated[dict, Depends(current_principal)]):
     require_roles(principal, 'Admin')
-    from homenest.listings.publication_service import request_publication_recheck
+    from homenest.publication.service import request_publication_recheck
     try:
         queued = request_publication_recheck(listing_id, actor=actor_id(principal), role='Admin',
                                              expected_fingerprint=request.expected_fingerprint)
@@ -977,7 +977,7 @@ from homenest.auth.password_reset_api import create_password_reset_router
 
 app.include_router(create_password_reset_router(lambda: AccountStore()))
 
-from homenest.listings.listing_integrity_api import create_integrity_router
+from homenest.integrity.api import create_integrity_router
 app.include_router(create_integrity_router(current_principal, require_roles, actor_id))
 
 from homenest.portal.api import create_customer_router

@@ -17,7 +17,7 @@ from uuid import uuid4
 import pytest
 import requests
 
-from homenest.ml.export_runtime import export_root, verify_export, MODEL_SHA256, VERSION
+from homenest.valuation.ml.export_runtime import export_root, verify_export, MODEL_SHA256, VERSION
 from tests.test_customer_portal_api import portal, no_background, BASE
 
 ROOT = Path(__file__).resolve().parents[1]

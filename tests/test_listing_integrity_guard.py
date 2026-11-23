@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from homenest.listings.listing_integrity_engine import scan_integrity
+from homenest.integrity.engine import scan_integrity
 from processing.listing_integrity_guard import (
     filter_integrity_training_records,
     integrity_holdout_indices,

@@ -81,7 +81,7 @@ def test_snapshot_does_not_create_or_write_existing_store_files(portal):
 def test_optional_reference_store_errors_do_not_break_graph(portal,monkeypatch,tmp_path):
     path=tmp_path/'broken.sqlite3'
     path.write_bytes(b'not a database')
-    monkeypatch.setattr('homenest.listings.publication_reference_store.database_path',lambda:path)
+    monkeypatch.setattr('homenest.publication.reference_store.database_path',lambda:path)
     assert read_reference_snapshot()==([], 'unavailable')
     assert analysis_snapshot(source='catalog')['summary']['listings']>0
 

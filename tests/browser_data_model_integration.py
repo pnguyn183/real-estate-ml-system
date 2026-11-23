@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tests.browser_account_settings import BrowserCheck
 from tests.browser_delete_security import chrome_binary, free_ports, ready
-from homenest.ml.export_runtime import export_root, MODEL_SHA256, VERSION
+from homenest.valuation.ml.export_runtime import export_root, MODEL_SHA256, VERSION
 
 HARNESS = '''
 import os

@@ -3,8 +3,8 @@
 import unittest
 
 from homenest.data import storage
-from homenest.listings.publication_service import process_pending_publications
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.service import process_pending_publications
+from homenest.publication.visibility import is_public_listing
 from tests import test_app as app_suite
 
 

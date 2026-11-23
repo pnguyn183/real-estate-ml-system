@@ -6,8 +6,8 @@ import unittest
 
 from homenest.valuation.micro_location_store import property_fingerprint
 from homenest.national_price.national_price_agent import micro_evidence_fingerprint, review_micro_evidence
-from homenest.listings.publication_review_agent import analyze_publication
-from homenest.listings.publication_service import prepare_review_snapshot
+from homenest.publication.review_agent import analyze_publication
+from homenest.publication.service import prepare_review_snapshot
 from tests.test_micro_location_engine_hardening import evidence
 from tests.test_publication_price_review import NOW, market, reference, subject, land_market
 

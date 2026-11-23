@@ -1,8 +1,8 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
-from homenest.listings import listing_integrity_service
-from homenest.listings.listing_integrity_api import create_integrity_router
+import homenest.integrity.service as listing_integrity_service
+from homenest.integrity.api import create_integrity_router
 
 
 def build_client():

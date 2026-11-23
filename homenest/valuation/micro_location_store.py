@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlite3
 
 from homenest.valuation.micro_location_engine import FEATURE_SPECS, normalize_micro_features
-from homenest.listings.publication_reference_store import verified_source_url
+from homenest.publication.reference_store import verified_source_url
 from homenest.data import storage
 
 

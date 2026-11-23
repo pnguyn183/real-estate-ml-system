@@ -1,6 +1,6 @@
 """Streamlit panels that show the price model honestly next to the other methods.
 
-All numbers come from `homenest.ml.model_report`; this module only lays them out.
+All numbers come from `homenest.valuation.ml.model_report`; this module only lays them out.
 """
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from homenest.ml import model_report
+import homenest.valuation.ml.model_report as model_report
 
 
 def _billion(value):

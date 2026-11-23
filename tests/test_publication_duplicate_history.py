@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from homenest.listings import publication_duplicate_history as history
+import homenest.publication.duplicate_history as history
 from homenest.data import storage
 
 

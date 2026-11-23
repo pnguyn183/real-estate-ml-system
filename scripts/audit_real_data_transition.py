@@ -229,7 +229,7 @@ def audit(output, backup=False):
         ('MONGO_URI', 'HOMENEST_DATABASE_URL', 'HOMENEST_GRAPH_URL', 'HOMENEST_ML_SERVICE_TOKEN')}
     result['mongo'] = mongo_inventory(env)
     result.update(other_databases(env))
-    from homenest.ml.export_runtime import verify_export, MODEL_SHA256
+    from homenest.valuation.ml.export_runtime import verify_export, MODEL_SHA256
     try:
         metadata = verify_export()
         result['export'] = {'status': 'checksum_verified', 'sha256': MODEL_SHA256, 'metadata': metadata,

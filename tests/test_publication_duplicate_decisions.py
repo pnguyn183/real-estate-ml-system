@@ -7,9 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from homenest.data import storage
-from homenest.listings import publication_service as service
-from homenest.listings.publication_duplicate_history import remember_submission
-from homenest.listings.publication_visibility import is_public_listing
+import homenest.publication.service as service
+from homenest.publication.duplicate_history import remember_submission
+from homenest.publication.visibility import is_public_listing
 from tests.test_publication_duplicate_history import listing
 
 

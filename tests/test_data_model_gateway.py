@@ -7,9 +7,9 @@ from uuid import uuid4
 import pytest
 
 from homenest.data.gateway import ListingRepository, TrainingFeatureRepository, ValuationRepository, provenance
-from homenest.ml.export_runtime import MODEL_SHA256, VERSION
-from homenest.valuation.ml_gateway import ModelInputError, model_features, predict_valuation
-from homenest.valuation.ml_prediction_client import MLPredictionAPIError
+from homenest.valuation.ml.export_runtime import MODEL_SHA256, VERSION
+from homenest.valuation.ml.gateway import ModelInputError, model_features, predict_valuation
+from homenest.valuation.ml.client import MLPredictionAPIError
 from tests.test_customer_portal_api import portal, no_background, BASE
 
 
@@ -50,7 +50,7 @@ def test_adapter_rejects_invalid_conflicting_or_nonreal_inputs(changes):
 
 def test_gateway_uses_service_credential_and_keeps_methods_separate(monkeypatch):
     monkeypatch.setenv('HOMENEST_ML_SERVICE_TOKEN', 'service-test-key-' * 3)
-    with patch('homenest.valuation.ml_prediction_client.predict_price', return_value=prediction()) as call:
+    with patch('homenest.valuation.ml.client.predict_price', return_value=prediction()) as call:
         result = predict_valuation(subject())
     assert call.call_args.args[1] == 'service-test-key-' * 3
     assert result['method'] == 'export-price-model'
@@ -63,7 +63,7 @@ def test_gateway_uses_service_credential_and_keeps_methods_separate(monkeypatch)
     dict(artifact_sha256='wrong'), dict(price_per_m2_vnd=999)])
 def test_gateway_rejects_invalid_response_or_untrusted_model(monkeypatch, changes):
     monkeypatch.setenv('HOMENEST_ML_SERVICE_TOKEN', 'service-test-key-' * 3)
-    with patch('homenest.valuation.ml_prediction_client.predict_price', return_value=prediction(**changes)):
+    with patch('homenest.valuation.ml.client.predict_price', return_value=prediction(**changes)):
         with pytest.raises(MLPredictionAPIError):
             predict_valuation(subject())
 
@@ -108,7 +108,7 @@ def test_ml_snapshot_save_compare_and_owner_isolation(portal, monkeypatch):
     client, headers, records, _ = portal
     before = deepcopy(records)
     monkeypatch.setenv('HOMENEST_ML_SERVICE_TOKEN', 'service-test-key-' * 3)
-    with patch('homenest.valuation.ml_prediction_client.predict_price',
+    with patch('homenest.valuation.ml.client.predict_price',
                side_effect=lambda features, token: prediction(price_per_m2_vnd=2e9/features['area_m2'])):
         response = client.post(BASE + '/valuation-previews', headers=headers['alice'],
             json={'mode': 'ml', 'subject': subject()})
@@ -133,7 +133,7 @@ def test_home_api_ml_errors_are_visible_and_admin_only(portal):
     client, headers, _, _ = portal
     assert client.post('/api/v1/admin/listings/1/ml-review', headers=headers['alice']).status_code == 403
     assert client.post('/api/v1/admin/listings/1/ml-review').status_code == 401
-    with patch('homenest.valuation.ml_prediction_client.predict_price', side_effect=MLPredictionAPIError('Service unavailable')):
+    with patch('homenest.valuation.ml.client.predict_price', side_effect=MLPredictionAPIError('Service unavailable')):
         result = client.post(BASE + '/valuation-previews', headers=headers['alice'],
             json={'mode': 'ml', 'subject': subject()})
         assert result.status_code in {503}, result.text

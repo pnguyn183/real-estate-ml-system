@@ -10,16 +10,16 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from homenest.listings import publication_price_view as view
-from homenest.listings.publication_price_review import review_publication_price
-from homenest.listings.publication_reference_store import PublicationReferenceStore
+import homenest.publication.price_view as view
+from homenest.publication.price_review import review_publication_price
+from homenest.publication.reference_store import PublicationReferenceStore
 from tests.test_publication_price_review import NOW, market, reference, subject, land_market
 from tests.test_publication_reference_store import government
 
 
 FIELDS = '''
 import streamlit as st
-from homenest.listings.publication_price_view import render_publication_fields
+from homenest.publication.price_view import render_publication_fields
 with st.form('editor_form'):
     values = render_publication_fields(st.session_state.get('defaults', {}), 'editor_1')
     submitted = st.form_submit_button('Đăng tin', key='save_editor')
@@ -28,12 +28,12 @@ if submitted:
 '''
 REPORT = '''
 import streamlit as st
-from homenest.listings.publication_price_view import render_price_review
+from homenest.publication.price_view import render_price_review
 render_price_review(st.session_state['report'])
 '''
 ADMIN = '''
 import streamlit as st
-from homenest.listings.publication_price_view import render_publication_admin
+from homenest.publication.price_view import render_publication_admin
 def decide(identifier, **kwargs):
     st.session_state['decision_called'] = (identifier, kwargs)
 render_publication_admin(st.session_state.get('records', []), on_decision=decide)

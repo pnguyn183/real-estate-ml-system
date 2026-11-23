@@ -78,7 +78,7 @@ def _features(kind):
 def _government_inputs(kind):
     if kind == 'Căn hộ':
         return {}
-    from homenest.listings.publication_price_view import LAND_USES, SURFACES
+    from homenest.publication.price_view import LAND_USES, SURFACES
     with st.expander('Tra cứu giá đất Nhà nước · thông tin bổ sung'):
         st.caption('Nguồn hành chính hiển thị riêng. Không cần nhập giá bán và không dùng bảng giá này để điều chỉnh kết quả HomeNest.')
         land_use = st.selectbox('Loại đất theo hồ sơ', list(LAND_USES), format_func=LAND_USES.get,
@@ -194,7 +194,7 @@ def _compare_methods(subject):
 
 
 def _render_comparison_section(records, preview):
-    from homenest.valuation.model_panels import (render_method_comparison, render_ml_detail,
+    from homenest.valuation.ml.panels import (render_method_comparison, render_ml_detail,
                                                  render_model_quality, render_price_distribution)
     result, subject = preview['result'], preview['subject']
     st.subheader('3. Đối chiếu và độ tin cậy', anchor=False)

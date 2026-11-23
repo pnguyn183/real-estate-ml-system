@@ -17,7 +17,7 @@ import re
 import unicodedata
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.visibility import is_public_listing
 
 
 LOCAL_TIME = timezone(timedelta(hours=7))

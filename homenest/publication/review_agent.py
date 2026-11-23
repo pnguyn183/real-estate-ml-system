@@ -11,7 +11,7 @@ import math
 import re
 import sys
 
-from homenest.listings.publication_price_review import (listing_price_fingerprint,
+from homenest.publication.price_review import (listing_price_fingerprint,
                                       _norm, _place, _trusted, _TYPES)
 
 REVIEW_SCHEMA_VERSION = 4
@@ -74,7 +74,7 @@ def _projection(row):
 
 def analyze_publication(record, snapshot, *, now=None):
     """Build an administrator dossier without making a publication decision."""
-    from homenest.listings.publication_price_review import review_publication_price
+    from homenest.publication.price_review import review_publication_price
     moment = now or datetime.now(timezone.utc)
     original = dict(record)
     facts = dict(record)

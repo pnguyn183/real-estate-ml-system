@@ -10,11 +10,11 @@ from threading import Event
 import unittest
 from unittest.mock import patch
 
-from homenest.listings.publication_price_review import listing_price_fingerprint
-from homenest.listings import publication_price_review
-from homenest.listings.publication_reference_store import PublicationReferenceStore
-from homenest.listings import publication_service as service
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.price_review import listing_price_fingerprint
+import homenest.publication.price_review as publication_price_review
+from homenest.publication.reference_store import PublicationReferenceStore
+import homenest.publication.service as service
+from homenest.publication.visibility import is_public_listing
 from homenest.data import storage
 from tests.test_publication_price_review import reference, subject, land_market
 

@@ -6,7 +6,7 @@ import math
 
 import streamlit as st
 
-from homenest.valuation import ml_prediction_client as ml_api
+import homenest.valuation.ml.client as ml_api
 
 
 PROPERTY_TYPES = {

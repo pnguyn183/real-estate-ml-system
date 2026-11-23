@@ -4,9 +4,9 @@ import asyncio
 import threading
 import time
 
-from homenest.listings import listing_integrity_service as service
-from homenest.listings.listing_integrity_engine import scan_integrity
-from homenest.listings.listing_integrity_store import IntegrityStore
+import homenest.integrity.service as service
+from homenest.integrity.engine import scan_integrity
+from homenest.integrity.store import IntegrityStore
 from homenest.data import storage
 
 
@@ -90,7 +90,7 @@ def test_monitor_scans_catalog_without_opening_admin_page(monkeypatch, tmp_path)
 
 def test_api_lifespan_owns_both_background_services(monkeypatch):
     import api
-    from homenest.listings import publication_service
+    import homenest.publication.service as publication_service
     calls = []
     monkeypatch.setattr(publication_service, 'ensure_publication_worker', lambda: calls.append('publication-start') or 'publication')
     monkeypatch.setattr(publication_service, 'stop_publication_worker', lambda handle: calls.append(handle + '-stop'))

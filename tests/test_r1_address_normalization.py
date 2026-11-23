@@ -6,7 +6,7 @@ import unittest
 
 from homenest.listings.address_normalization import load_crosswalk_csv, normalize_address
 from homenest.listings.listing_address import address_catalog_metadata, resolve_province, resolve_ward
-from homenest.valuation.model_eligibility import assess_listing_eligibility
+from homenest.valuation.ml.eligibility import assess_listing_eligibility
 
 
 def reviewed_row(**changes):

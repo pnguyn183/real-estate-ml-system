@@ -15,7 +15,7 @@ from homenest.data import storage
 
 def provenance(record, *, kind='listing'):
     from homenest.portal.services.catalog import real_listing
-    from homenest.listings.publication_visibility import is_public_listing
+    from homenest.publication.visibility import is_public_listing
     non_real = not real_listing(record)
     return {
         'source': record.get('source') or ('homenest' if record.get('user_id') else 'unknown'),
@@ -59,7 +59,7 @@ class ListingRepository:
         return public_catalog(self.all() if records is None else records)
 
     def visible(self, principal):
-        from homenest.listings.publication_visibility import can_view_listing
+        from homenest.publication.visibility import can_view_listing
         records = self.all()
         public = self.public(records)
         return [r for r in records if can_view_listing(r, viewer_id=principal.get('sub'),
@@ -150,7 +150,7 @@ class HomeNestDataGateway:
         self.valuations = ValuationRepository()
 
     def predict(self, record):
-        from homenest.valuation.ml_gateway import predict_valuation
+        from homenest.valuation.ml.gateway import predict_valuation
         return predict_valuation(record)
 
 

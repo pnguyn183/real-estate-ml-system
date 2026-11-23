@@ -13,7 +13,7 @@ from homenest.common.csv_export import spreadsheet_safe_csv
 from homenest.valuation.prediction import validate_subject
 from homenest.valuation.estimator import estimate, location_key
 from homenest.integrations.api_client import ValuationAPIError, model_info, predict, predict_batch
-from homenest.valuation.ml_prediction_view import render_ml_prediction
+from homenest.valuation.ml.prediction_view import render_ml_prediction
 from homenest.auth.session_auth import api_bearer_token
 from homenest.listings.property_map import reset_map_context, render_property_map
 from homenest.valuation.valuation_view import (money, compact_money, prediction_time, render_valuation_header,

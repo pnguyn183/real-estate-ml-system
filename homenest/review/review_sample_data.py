@@ -536,7 +536,7 @@ def _records_fingerprint(records):
 
 def evaluate_sample_dataset(dataset):
     """Report observed detector behavior separately from intended ground truth."""
-    from homenest.listings.listing_integrity_engine import scan_integrity
+    from homenest.integrity.engine import scan_integrity
 
     projected = sample_analysis_records(dataset['records'])
     report = scan_integrity(projected, now=_moment(dataset['metadata']['generated_at']))

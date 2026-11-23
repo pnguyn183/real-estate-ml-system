@@ -10,7 +10,7 @@ import tempfile
 import unittest
 import sqlite3
 
-from homenest.listings.publication_reference_store import (PublicationReferenceStore, normalize_reference_row,
+from homenest.publication.reference_store import (PublicationReferenceStore, normalize_reference_row,
     parse_reference_upload, template_reference_csv)
 
 
@@ -57,7 +57,7 @@ class PublicationReferenceStoreTests(unittest.TestCase):
                                           'market_max_age_days': 90, 'min_market_samples': 3})
 
     def test_locality_query_keeps_other_provinces_out_of_the_engine_scan_budget(self):
-        from homenest.listings.publication_price_review import review_publication_price
+        from homenest.publication.price_review import review_publication_price
         from tests.test_publication_price_review import subject
         for batch in range(2):
             self.add([government(reference_id=f'other-{batch}-{index}', province='Hà Nội',

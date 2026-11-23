@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from homenest.listings import listing_integrity_view as view
-from homenest.listings.listing_integrity_engine import scan_integrity
-from homenest.listings.listing_integrity_store import public_value
+import homenest.integrity.view as view
+from homenest.integrity.engine import scan_integrity
+from homenest.integrity.store import public_value
 from homenest.review.review_service import scan_listings
 from tests.test_listing_integrity_ui import HARNESS
 from tests.test_review_service import property_pair

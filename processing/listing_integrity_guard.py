@@ -37,7 +37,7 @@ def _pipeline_wrapper(record, source):
 
 def bounded_training_records(records):
     """Consume only one more than the integrity limit so truncation is detectable."""
-    from homenest.listings.listing_integrity_engine import MAX_INPUT_RECORDS
+    from homenest.integrity.engine import MAX_INPUT_RECORDS
     return list(islice(iter(records), MAX_INPUT_RECORDS + 1))
 
 
@@ -56,7 +56,7 @@ def filter_integrity_training_records(records, *, source='mongo', now=None,
     """Return a derived candidate layer and aggregate audit without raw contact."""
     if source not in {'catalog', 'mongo', 'market'}:
         raise ValueError('Unsupported integrity training source.')
-    from homenest.listings.listing_integrity_engine import (MAX_INPUT_RECORDS, scan_integrity,
+    from homenest.integrity.engine import (MAX_INPUT_RECORDS, scan_integrity,
                                           integrity_listing_fingerprint)
     from homenest.listings.listing_review import normalize_listing
     source_records = bounded_training_records(records)
@@ -71,7 +71,7 @@ def filter_integrity_training_records(records, *, source='mongo', now=None,
                    diagnostics.get('input_truncated') or diagnostics.get('partial_scan'))
     dispositions = scan.get('training_dispositions') or {}
     if review_states is None:
-        from homenest.listings.listing_integrity_service import training_review_state
+        from homenest.integrity.service import training_review_state
         review_states = training_review_state(report=scan,
                                               source='pipeline' if source == 'mongo' else 'catalog')
     states = review_states.get('groups', review_states) if isinstance(review_states, Mapping) else {}

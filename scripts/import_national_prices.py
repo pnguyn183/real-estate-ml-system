@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from homenest.national_price.national_price_import import MAX_NATIONAL_BYTES, parse_national_pack
-from homenest.listings.publication_reference_store import PublicationReferenceStore
+from homenest.publication.reference_store import PublicationReferenceStore
 
 
 def main():

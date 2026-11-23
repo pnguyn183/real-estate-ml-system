@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from homenest.listings.listing_integrity_engine import scan_integrity
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.integrity.engine import scan_integrity
+from homenest.publication.visibility import is_public_listing
 from homenest.review import review_sample_data as samples
 
 

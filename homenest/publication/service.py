@@ -19,9 +19,9 @@ from filelock import FileLock, Timeout
 from homenest.paths import PROJECT_ROOT
 from homenest.data import storage
 from homenest.data.gateway import load_properties
-from homenest.listings.publication_reference_store import PublicationReferenceStore
-from homenest.listings.publication_duplicate_history import remember_submission, review_own_history
-from homenest.listings.publication_review_agent import REVIEW_SCHEMA_VERSION
+from homenest.publication.reference_store import PublicationReferenceStore
+from homenest.publication.duplicate_history import remember_submission, review_own_history
+from homenest.publication.review_agent import REVIEW_SCHEMA_VERSION
 
 
 REVIEW_TIMEOUT_SECONDS = 30
@@ -87,7 +87,7 @@ def request_publication_recheck(listing_id, *, actor, role, expected_fingerprint
 
 
 def assess_publication(record, snapshot=None):
-    from homenest.listings.publication_review_agent import analyze_publication
+    from homenest.publication.review_agent import analyze_publication
     try:
         snapshot = snapshot if snapshot is not None else PublicationReferenceStore().snapshot(context=record)
         report = analyze_publication(record, prepare_review_snapshot(record, snapshot))
@@ -129,12 +129,12 @@ def _stamp():
 
 
 def _fingerprint(record):
-    from homenest.listings.publication_price_review import listing_price_fingerprint
+    from homenest.publication.price_review import listing_price_fingerprint
     return listing_price_fingerprint(record)
 
 
 def _valid_core(record):
-    from homenest.listings.publication_review_agent import valid_core_listing
+    from homenest.publication.review_agent import valid_core_listing
     return valid_core_listing(record)
 
 
@@ -244,7 +244,7 @@ def _claim_next_job(path):
 
 def _run_analysis(record, snapshot, timeout):
     payload = json.dumps({'record': record, 'snapshot': snapshot}, ensure_ascii=True, allow_nan=False)
-    result = subprocess.run([sys.executable, '-m', 'homenest.listings.publication_review_agent'],
+    result = subprocess.run([sys.executable, '-m', 'homenest.publication.review_agent'],
                             input=payload, capture_output=True, text=True, encoding='utf-8',
                             timeout=max(.01, timeout), check=True, cwd=PROJECT_ROOT,
                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -349,7 +349,7 @@ def stop_publication_worker(handle):
 
 def decide_pending_publication(listing_id, *, decision, reason, actor, role, expected_fingerprint,
                                duplicate_confirmed=False):
-    from homenest.listings.publication_price_review import listing_price_fingerprint
+    from homenest.publication.price_review import listing_price_fingerprint
     if role != 'Admin' or not isinstance(actor, str) or not actor.strip():
         raise PermissionError('Chỉ quản trị viên đã xác thực mới được duyệt tin.')
     if decision not in {'approve', 'reject', 'request_changes'} or type(duplicate_confirmed) is not bool:

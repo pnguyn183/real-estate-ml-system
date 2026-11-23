@@ -4,9 +4,9 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from homenest.ml import model_report
-from homenest.valuation import ml_prediction_client
-from homenest.valuation.model_panels import render_model_quality
+import homenest.valuation.ml.model_report as model_report
+import homenest.valuation.ml.client as ml_prediction_client
+from homenest.valuation.ml.panels import render_model_quality
 
 
 @st.cache_data(ttl=20, show_spinner=False)

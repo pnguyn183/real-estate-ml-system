@@ -25,7 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from modeling.auth import ROLES, AuthService, Role, UserRecord, build_auth_service, require_minimum_role
 from modeling.price_model import RealEstatePriceModel
-from homenest.ml.export_runtime import (configured_model_path, export_root, verify_export,
+from homenest.valuation.ml.export_runtime import (configured_model_path, export_root, verify_export,
                                         verify_loaded_model, MODEL_SHA256)
 
 

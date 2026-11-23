@@ -18,8 +18,8 @@ from homenest.community.support_view import render_messages
 from homenest.listings.listing_detail_view import confirm_delete, render_detail, request_delete
 from homenest.listings.listing_editor_view import (decide_publication, render_editor,
                                                    render_listing_management)
-from homenest.listings.listing_integrity_view import render_listing_integrity
-from homenest.listings.publication_price_view import render_publication_admin
+from homenest.integrity.view import render_listing_integrity
+from homenest.publication.price_view import render_publication_admin
 from homenest.pages.landing import render_landing
 from homenest.pages.member_pages import (render_design_catalog, render_market_overview,
                                          render_profile, render_services)

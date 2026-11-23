@@ -11,7 +11,7 @@ import math
 from pathlib import PurePath
 import re
 
-from homenest.listings.listing_integrity_engine import _normalize_records
+from homenest.integrity.engine import _normalize_records
 from homenest.listings.listing_review import build_market_context, compare_pair, distance_m, normalize_listing
 from homenest.review.review_service import _digest, decision_history
 from homenest.data import storage

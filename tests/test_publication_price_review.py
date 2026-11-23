@@ -6,7 +6,7 @@ import json
 import math
 import unittest
 
-from homenest.listings.publication_price_review import (listing_price_fingerprint, normalize_publication_fields,
+from homenest.publication.price_review import (listing_price_fingerprint, normalize_publication_fields,
                                       review_publication_price)
 
 

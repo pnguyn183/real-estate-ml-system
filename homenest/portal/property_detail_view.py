@@ -1,6 +1,6 @@
 import streamlit as st
 
-from homenest.listings.publication_visibility import can_view_listing
+from homenest.publication.visibility import can_view_listing
 from homenest.listings.property_map import listing_coordinates
 from homenest.listings.property_map_view import render_map_html
 from homenest.portal.services.catalog import public_catalog, own_listing_payload, listing_payload, number, real_listing
@@ -36,7 +36,7 @@ def render_detail(records, ui):
         st.warning('Tin chưa công khai · ' + STATUS_LABELS.get(prop.get('publication_status'), 'Đang chờ xử lý'))
         st.caption('Chỉ bạn và quản trị viên được xem. Chỉnh sửa rồi gửi duyệt lại để cập nhật.')
     if own:
-        from homenest.listings.publication_price_review import listing_price_fingerprint
+        from homenest.publication.price_review import listing_price_fingerprint
         from homenest.government_land.government_land_view import render_government_result
         report = raw.get('pricing_review') or {}
         if report.get('record_fingerprint') == listing_price_fingerprint(raw) and isinstance(report.get('government_price'),dict):

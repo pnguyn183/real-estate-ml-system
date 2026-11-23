@@ -12,7 +12,7 @@ import math
 import re
 import unicodedata
 
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.visibility import is_public_listing
 
 
 LOCAL_TIME = timezone(timedelta(hours=7))

@@ -12,7 +12,7 @@ from bisect import bisect_left
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from homenest.ml.export_runtime import MODEL_SHA256, TRUSTED_FILES, VERSION, export_root, verify_export
+from homenest.valuation.ml.export_runtime import MODEL_SHA256, TRUSTED_FILES, VERSION, export_root, verify_export
 
 # Quality thresholds for the plain-language grade. They describe the test
 # split only; they are not a promise about any single property.

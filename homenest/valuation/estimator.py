@@ -3,7 +3,7 @@ import math
 import unicodedata
 from statistics import median
 
-from homenest.listings.publication_visibility import is_public_listing, public_listing_payload
+from homenest.publication.visibility import is_public_listing, public_listing_payload
 
 def location_key(value):
     # Match full locations; do not conflate districts in different cities.

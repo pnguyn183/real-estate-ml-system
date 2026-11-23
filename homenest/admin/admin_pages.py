@@ -1,6 +1,6 @@
 """Thin admin page adapters over the admin dashboard module."""
 from homenest.admin import admin_dashboard
-from homenest.listings.listing_integrity_view import render_listing_integrity
+from homenest.integrity.view import render_listing_integrity
 from homenest.ui.data import load_messages
 from homenest.ui.navigation import navigate, open_detail, refresh_properties
 

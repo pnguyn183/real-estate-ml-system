@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 from pypdf import PdfReader
 
-from homenest.listings.publication_reference_store import LOCAL_TIME
+from homenest.publication.reference_store import LOCAL_TIME
 
 ORIGIN = 'https://congbao.hochiminhcity.gov.vn'
 ATTRIBUTES = ORIGIN + '/cong-bao/van-ban/nghi-quyet/so/87-2025-nq-hdnd/ngay/26-12-2025/48983?cbid=48991'

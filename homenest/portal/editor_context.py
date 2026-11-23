@@ -2,7 +2,7 @@
 import math
 import streamlit as st
 
-from homenest.listings.publication_price_view import AREA_BASES, ACCESS_TYPES, LAND_USES, DISADVANTAGES, PRICE_SCOPES
+from homenest.publication.price_view import AREA_BASES, ACCESS_TYPES, LAND_USES, DISADVANTAGES, PRICE_SCOPES
 from homenest.government_land.government_land_import import LAND_TYPES
 
 CUSTOMER_LAND_USES = {**LAND_USES, **LAND_TYPES}

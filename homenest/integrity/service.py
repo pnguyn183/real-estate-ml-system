@@ -18,7 +18,7 @@ from filelock import FileLock, Timeout
 from homenest.paths import PROJECT_ROOT
 from homenest.data import storage
 from homenest.data.gateway import load_properties
-from homenest.listings.listing_integrity_store import (ACTIONS, STATUSES, IntegrityStore, IntegrityStoreError,
+from homenest.integrity.store import (ACTIONS, STATUSES, IntegrityStore, IntegrityStoreError,
     IntegrityNotFoundError, StaleIntegrityError, _admin, database_path, pending_state,
     public_value, safe_json)
 
@@ -65,7 +65,7 @@ def source_fingerprint(records):
 
 
 def _versions():
-    from homenest.listings.listing_integrity_engine import ALGORITHM_VERSION, POLICY_VERSION
+    from homenest.integrity.engine import ALGORITHM_VERSION, POLICY_VERSION
     return ALGORITHM_VERSION, POLICY_VERSION
 
 
@@ -137,7 +137,7 @@ def integrity_job(job_id):
 
 def _run_scan(records, *, timeout, sample_mode=False):
     process = subprocess.run([sys.executable, '-X', 'utf8', '-m',
-                              'homenest.listings.listing_integrity_service', '--scan-child'],
+                              'homenest.integrity.service', '--scan-child'],
         input=safe_json({'records': records, 'sample_mode': sample_mode}), capture_output=True, text=True, encoding='utf-8',
         timeout=max(.01, timeout), check=True, cwd=PROJECT_ROOT,
         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -501,7 +501,7 @@ def training_review_state(report=None, *, source='catalog'):
 
 
 def _child_main():
-    from homenest.listings.listing_integrity_engine import scan_integrity
+    from homenest.integrity.engine import scan_integrity
     request = json.load(sys.stdin)
     records = request['records']
     sample_mode = request.get('sample_mode') is True

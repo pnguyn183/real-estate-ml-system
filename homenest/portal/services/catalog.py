@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from homenest.listings.listing_address import (is_current_address_record, legacy_address_value,
                              primary_address, resolve_province, resolve_ward)
-from homenest.listings.publication_visibility import public_listings
+from homenest.publication.visibility import public_listings
 import os
 from pathlib import Path
 

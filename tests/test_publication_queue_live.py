@@ -7,7 +7,7 @@ from streamlit.testing.v1 import AppTest
 HARNESS = '''
 import streamlit as st
 from homenest.data import storage
-from homenest.listings import publication_price_view as view
+import homenest.publication.price_view as view
 from unittest.mock import patch
 view.current_identity = lambda: {'role': st.session_state.get('role', 'Admin'), 'username': 'admin@example.test'}
 def load():

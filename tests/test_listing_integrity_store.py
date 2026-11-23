@@ -2,8 +2,8 @@ from contextlib import nullcontext
 
 import pytest
 
-from homenest.listings import listing_integrity_service as service
-from homenest.listings.listing_integrity_store import IntegrityNotFoundError, IntegrityStore, StaleIntegrityError
+import homenest.integrity.service as service
+from homenest.integrity.store import IntegrityNotFoundError, IntegrityStore, StaleIntegrityError
 
 
 def persist_group(store, *, source='catalog', group_id='DG-test'):

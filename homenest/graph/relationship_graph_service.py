@@ -10,7 +10,7 @@ from homenest.graph.relationship_graph import build_relationship_graph, GraphUna
 
 
 def read_reference_snapshot():
-    from homenest.listings.publication_reference_store import database_path
+    from homenest.publication.reference_store import database_path
     path = database_path()
     if not path.is_file():
         return [], 'missing'

@@ -5,7 +5,7 @@ import io
 import json
 
 from homenest.listings.listing_address import resolve_province
-from homenest.listings.publication_reference_store import normalize_reference_row
+from homenest.publication.reference_store import normalize_reference_row
 
 
 MAX_NATIONAL_BYTES = 20 * 1024 * 1024
@@ -48,7 +48,7 @@ def parse_national_pack(content, filename, *, now=None):
                 rows.append(row)
                 if len(rows) > MAX_NATIONAL_ROWS:
                     raise ValueError('Gói vượt 50.000 dòng.')
-            from homenest.listings.publication_reference_store import parse_reference_upload
+            from homenest.publication.reference_store import parse_reference_upload
             normalized = []
             for offset in range(0, len(rows), 1000):
                 output = io.StringIO(newline='')

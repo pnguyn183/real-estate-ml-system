@@ -18,7 +18,7 @@ from homenest.common.csv_export import spreadsheet_safe_csv
 from homenest.auth.session_auth import api_bearer_token
 from homenest.data.storage import load_users
 from homenest.review.review_explanation import case_sort_key, explain_case
-from homenest.listings.publication_visibility import is_public_listing
+from homenest.publication.visibility import is_public_listing
 
 
 PERIODS = ['Toàn bộ thời gian', '7 ngày gần đây', '30 ngày gần đây', '90 ngày gần đây']
@@ -313,7 +313,7 @@ def _feedback_metrics():
 
 def _model_health():
     try:
-        from homenest.ml import model_report
+        import homenest.valuation.ml.model_report as model_report
         card = model_report.load_model_card()
     except Exception:
         return None
@@ -540,7 +540,7 @@ def render_listings(records, *, navigate, refresh, open_detail, request_delete):
 
 
 def render_duplicates(records, *, open_detail):
-    from homenest.listings.listing_integrity_view import render_listing_integrity
+    from homenest.integrity.view import render_listing_integrity
     render_listing_integrity(open_detail=open_detail)
 
 

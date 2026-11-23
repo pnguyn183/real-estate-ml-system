@@ -322,7 +322,7 @@ def main():
             'HOMENEST_GEOCODER_URL': f'http://127.0.0.1:{api_port}/no-geocoder', 'PYTHONIOENCODING': 'utf-8'}))
         from homenest.data import storage
         from homenest.auth.auth_store import AccountStore
-        from homenest.listings.publication_reference_store import PublicationReferenceStore
+        from homenest.publication.reference_store import PublicationReferenceStore
         store = AccountStore(fixture / 'accounts.sqlite3')
         password = secrets.token_urlsafe(24)
         store.create_account('seller@example.test', 'Người đăng thử nghiệm', password, 'User')
@@ -342,7 +342,7 @@ def main():
             'document_number': 'FIXTURE-NOT-REAL', 'source_clause': 'Giá minh họa trong dữ liệu tạm.',
             'source_url': 'https://hanoi.gov.vn/fixture-only', 'effective_from': '2020-01-01',
         }], actor='admin@example.test', verify_sources=True)
-        from homenest.listings.publication_service import queue_publication
+        from homenest.publication.service import queue_publication
         from tests.test_publication_price_review import subject
         # A separate synthetic fixture represents already-verified location
         # facts. These technical details are never requested from the seller.

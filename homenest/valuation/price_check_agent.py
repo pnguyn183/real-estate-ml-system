@@ -9,7 +9,7 @@ def inspect_price(listing_id, principal):
     if record is None:
         raise LookupError('Không tìm thấy tin đăng.')
     prediction = gateway.predict(record)
-    from homenest.listings.publication_service import assess_publication
+    from homenest.publication.service import assess_publication
     dossier = assess_publication(record)
     # Each method retains its own units and evidence; no weighted/blended price.
     return {'listing_id': listing_id, 'asking_price_vnd': record.get('price'),

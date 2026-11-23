@@ -10,12 +10,12 @@ from homenest.admin.admin_ui import positive
 from homenest.auth.session_auth import current_identity
 from homenest.data import storage
 from homenest.data.storage import DataStoreError, transaction
-from homenest.listings import publication_service
+import homenest.publication.service as publication_service
 from homenest.listings.listing_address import confirm_listing_address, validate_listing_address
 from homenest.listings.listing_address_view import render_listing_address
 from homenest.listings.listing_detail_view import can_manage, request_delete
-from homenest.listings.publication_duplicate_history import remember_submission
-from homenest.listings.publication_service import decide_pending_publication, queue_publication
+from homenest.publication.duplicate_history import remember_submission
+from homenest.publication.service import decide_pending_publication, queue_publication
 from homenest.media.listing_media import MAX_LISTING_IMAGES, prepare_listing_images
 from homenest.review.review_case_view import literal_text
 from homenest.ui.components import heading, table

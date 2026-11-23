@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from homenest.ml import model_report
-from homenest.ml.export_runtime import MODEL_SHA256, VERSION, export_root
+import homenest.valuation.ml.model_report as model_report
+from homenest.valuation.ml.export_runtime import MODEL_SHA256, VERSION, export_root
 
 EXPORT = export_root()
 needs_export = pytest.mark.skipif(not (EXPORT / 'model' / 'metadata.json').is_file(),

@@ -55,8 +55,8 @@ def create_customer_router(current_principal, require_roles, micro_callback):
         estimates = {}
         ml_estimates = {}
         if request.include_ml:
-            from homenest.valuation.ml_gateway import ModelInputError
-            from homenest.valuation.ml_prediction_client import MLPredictionAPIError
+            from homenest.valuation.ml.gateway import ModelInputError
+            from homenest.valuation.ml.client import MLPredictionAPIError
             CustomerStore().check_rate(user['owner'], 'ml_comparison', 20)
             for record in records:
                 try:

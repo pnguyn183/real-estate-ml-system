@@ -14,8 +14,8 @@ from homenest.government_land.government_land_import import (DocumentMetadata, R
 from homenest.government_land.government_land_store import GovernmentLandStore
 from homenest.government_land.government_land_price import lookup_government_land, validate_government_context
 from homenest.listings.listing_address import wards_for_province
-from homenest.listings.publication_review_agent import analyze_publication
-from homenest.listings.publication_price_review import listing_price_fingerprint
+from homenest.publication.review_agent import analyze_publication
+from homenest.publication.price_review import listing_price_fingerprint
 from tests.test_customer_portal_api import portal, no_background
 
 NOW=datetime(2026,11,17,3,tzinfo=timezone.utc)
@@ -419,7 +419,7 @@ def test_api_invalid_numbers_units_strict_confirmations_and_listing_context(port
 def test_new_government_version_and_edited_context_invalidate_admin_review(portal):
     from datetime import datetime,timezone
     from homenest.data import storage
-    from homenest.listings import publication_service as service
+    import homenest.publication.service as service
     client,headers,records,_=portal
     record=subject(id=4,user_id='alice@example.test')
     pending=service.set_publication_result(record,service.assess_publication(record))

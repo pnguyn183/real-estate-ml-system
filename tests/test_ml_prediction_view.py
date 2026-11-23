@@ -2,10 +2,10 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from homenest.valuation import ml_prediction_view as view
+import homenest.valuation.ml.prediction_view as view
 
 
-APP_SOURCE = 'from homenest.valuation.ml_prediction_view import render_ml_prediction\nrender_ml_prediction()'
+APP_SOURCE = 'from homenest.valuation.ml.prediction_view import render_ml_prediction\nrender_ml_prediction()'
 READY = {'status': 'ready', 'model_exists': True}
 
 

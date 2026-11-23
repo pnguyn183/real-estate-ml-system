@@ -5,7 +5,7 @@ import unittest
 
 from homenest.valuation.estimator import estimate
 from homenest.listings.listing_review import market_assessment
-from homenest.listings.publication_visibility import can_view_listing, is_public_listing, public_listings, public_listing_payload
+from homenest.publication.visibility import can_view_listing, is_public_listing, public_listings, public_listing_payload
 from homenest.recommendations.recommendation_engine import recommend_properties
 from tests.test_listing_review import NOW, listing as review_listing, references
 from tests.test_recommendation_engine import listing, profile

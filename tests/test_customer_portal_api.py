@@ -69,8 +69,8 @@ def portal(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_background(monkeypatch):
-    monkeypatch.setattr('homenest.listings.publication_service.ensure_publication_worker', lambda: None)
-    monkeypatch.setattr('homenest.listings.listing_integrity_service.ensure_integrity_monitor', lambda: None)
+    monkeypatch.setattr('homenest.publication.service.ensure_publication_worker', lambda: None)
+    monkeypatch.setattr('homenest.integrity.service.ensure_integrity_monitor', lambda: None)
 
 
 def post(client, headers, path, data, actor='alice'):

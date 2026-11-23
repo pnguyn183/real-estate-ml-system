@@ -2,8 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
-from homenest.listings import listing_integrity_service as service
-from homenest.listings.listing_integrity_store import IntegrityStore
+import homenest.integrity.service as service
+from homenest.integrity.store import IntegrityStore
 from tests.test_listing_integrity_store import decision
 
 

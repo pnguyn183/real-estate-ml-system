@@ -6,7 +6,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from homenest.ml.export_runtime import configured_model_path, export_root, verify_export
+from homenest.valuation.ml.export_runtime import configured_model_path, export_root, verify_export
 
 
 def main():

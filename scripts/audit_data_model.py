@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def inventory():
-    from homenest.ml.export_runtime import export_root, verify_export, MODEL_SHA256
+    from homenest.valuation.ml.export_runtime import export_root, verify_export, MODEL_SHA256
     from run_local import env_entries
     config = ROOT / '.env'
     if config.is_file():

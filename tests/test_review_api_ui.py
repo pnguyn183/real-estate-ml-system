@@ -98,8 +98,8 @@ class ReviewUITests(unittest.TestCase):
         self.app = self.fixture.app
 
     def test_merged_review_saves_only_canonical_group_decision_and_reopens_after_source_edit(self):
-        from homenest.listings.listing_integrity_store import IntegrityStore
-        from homenest.listings import listing_integrity_service as integrity
+        from homenest.integrity.store import IntegrityStore
+        import homenest.integrity.service as integrity
         records = property_pair()
         storage.save_properties(records)
         self.fixture.scan_integrity()

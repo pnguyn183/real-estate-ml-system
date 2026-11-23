@@ -32,7 +32,7 @@ class AgentWorkloadTests(unittest.TestCase):
 
 class AgentShortcutTests(unittest.TestCase):
     def test_dashboard_shortcut_opens_the_authoritative_group_and_clears_filters(self):
-        from homenest.listings import listing_integrity_service as integrity
+        import homenest.integrity.service as integrity
         fixture = app_suite.AppInteractionTests(methodName='runTest')
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)

@@ -13,7 +13,7 @@ from homenest.paths import PROJECT_ROOT
 from homenest.admin.admin_ui import display_listing_time, display_time, money
 from homenest.review.review_case_view import literal_text
 from homenest.auth.session_auth import current_identity
-from homenest.listings.publication_moderation_view import (duplicate_report, needs_duplicate_review,
+from homenest.publication.moderation_view import (duplicate_report, needs_duplicate_review,
                                          render_duplicate_comparison, render_publication_history)
 
 
@@ -276,17 +276,17 @@ def render_price_review(report):
 
 
 def _store():
-    from homenest.listings.publication_reference_store import PublicationReferenceStore
+    from homenest.publication.reference_store import PublicationReferenceStore
     return PublicationReferenceStore()
 
 
 def _parse_upload(upload):
-    from homenest.listings.publication_reference_store import parse_reference_upload
+    from homenest.publication.reference_store import parse_reference_upload
     return parse_reference_upload(upload.getvalue(), upload.name)
 
 
 def _reference_template():
-    from homenest.listings.publication_reference_store import template_reference_csv
+    from homenest.publication.reference_store import template_reference_csv
     return template_reference_csv()
 
 

@@ -15,7 +15,7 @@ from tests.test_customer_portal_api import portal, no_background, BASE
 from tests.test_government_land_price import (documents, activate, subject as government_subject, NOW)
 from homenest.government_land.government_land_price import lookup_government_land
 from homenest.listings.listing_address import compose_address
-from homenest.listings.publication_visibility import public_listings
+from homenest.publication.visibility import public_listings
 from scripts.seed_homenest_demo import DATASET_ID, build_listings
 
 
@@ -106,7 +106,7 @@ def test_no_model_or_comparables_produces_no_price(portal):
 
 def test_optional_government_store_failure_does_not_break_price(portal, monkeypatch):
     client, headers, _, _ = portal
-    monkeypatch.setattr('homenest.listings.publication_reference_store.PublicationReferenceStore.snapshot',
+    monkeypatch.setattr('homenest.publication.reference_store.PublicationReferenceStore.snapshot',
                         lambda *a, **kw: (_ for _ in ()).throw(sqlite3.DatabaseError('PRIVATE-TECHNICAL-ERROR')))
     response = request(client, headers, subject())
     assert response.status_code == 201
