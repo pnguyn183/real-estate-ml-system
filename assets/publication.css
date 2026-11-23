@@ -21,9 +21,9 @@
 .st-key-hn-publication-job,
 .st-key-national-agent-dossier,
 .st-key-hn-publication-duplicates {
-  border-color: var(--admin-line, var(--hn-line, #e9ddd2));
-  background: var(--admin-surface, var(--hn-card, #fffdf9));
-  border-radius: 14px;
+  border-color: var(--admin-line, var(--hn-line, #d9e2dd));
+  background: var(--admin-surface, var(--hn-card, #fdfdfb));
+  border-radius: 10px;
 }
 .st-key-hn-publication-listing-context [data-testid="stText"],
 .st-key-hn-publication-price-report [data-testid="stText"] {

@@ -1,5 +1,6 @@
 [client]
-toolbarMode = "viewer"
+# No deploy/rerun/clear-cache menu for visitors.
+toolbarMode = "minimal"
 
 [server]
 fileWatcherType = "poll"
@@ -7,29 +8,33 @@ runOnSave = true
 
 [theme]
 base = "light"
-primaryColor = "#C65D28"
-backgroundColor = "#FBF7F2"
-secondaryBackgroundColor = "#FFFDF9"
-textColor = "#38291F"
-borderColor = "#E9DDD2"
+# Deep moss for actions, ivory ground, charcoal text. Prices use their own accent in assets/theme.css.
+primaryColor = "#2E4A3B"
+backgroundColor = "#FAF8F3"
+secondaryBackgroundColor = "#F3F1EB"
+textColor = "#1F2523"
+borderColor = "#E3E0D8"
 showWidgetBorder = true
 showSidebarBorder = true
-baseRadius = "10px"
-buttonRadius = "8px"
-font = "sans-serif"
+baseRadius = "6px"
+buttonRadius = "5px"
+font = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
 baseFontSize = 15
-headingFontSizes = ["32px", "26px", "21px", "18px", "16px", "14px"]
+headingFontSizes = ["30px", "24px", "19px", "17px", "15px", "14px"]
 headingFontWeights = [700, 650, 650, 600, 600, 600]
-chartCategoricalColors = ["#C65D28", "#8E4526", "#DEA06C", "#7B6A5F", "#E4C29F"]
-dataframeHeaderBackgroundColor = "#F5EDE5"
-linkColor = "#A94F24"
-orangeColor = "#B9501A"
-orangeBackgroundColor = "#FCE8D9"
-orangeTextColor = "#8A3412"
+chartCategoricalColors = ["#2E4A3B", "#7C9A88", "#B23A22", "#66706B", "#C9D3CB"]
+dataframeHeaderBackgroundColor = "#F3F1EB"
+linkColor = "#2E4A3B"
+orangeColor = "#B23A22"
+orangeBackgroundColor = "#F6E7E2"
+orangeTextColor = "#8A2C19"
+greenColor = "#2E4A3B"
+greenBackgroundColor = "#E7EDE8"
+greenTextColor = "#22382C"
 
 [theme.sidebar]
-backgroundColor = "#F6EEE5"
-secondaryBackgroundColor = "#EEE2D5"
-textColor = "#38291F"
-primaryColor = "#C65D28"
-borderColor = "#E9DDD2"
+backgroundColor = "#F3F1EB"
+secondaryBackgroundColor = "#E9E6DE"
+textColor = "#1F2523"
+primaryColor = "#2E4A3B"
+borderColor = "#E3E0D8"

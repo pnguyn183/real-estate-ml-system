@@ -1,7 +1,7 @@
 /* All layout refinements stay inside the dedicated micro-location workspace. */
 .st-key-hn-micro-location {
-  --micro-ink: var(--hn-ink, #38291f);
-  --micro-line: var(--hn-line, #e9ddd2);
+  --micro-ink: var(--hn-ink, #26312b);
+  --micro-line: var(--hn-line, #d9e2dd);
   --micro-muted: var(--hn-muted, #796b60);
 }
 .st-key-hn-micro-location h1 {
@@ -13,8 +13,8 @@
 .st-key-hn-micro-location .st-key-micro_subject_card,
 .st-key-hn-micro-location .st-key-micro_result_card {
   border-color: var(--micro-line);
-  border-radius: 14px;
-  background: var(--hn-card, #fffdf9);
+  border-radius: 10px;
+  background: var(--hn-card, #fdfdfb);
   padding: clamp(1rem, 2vw, 1.6rem);
 }
 .st-key-hn-micro-location [data-testid="stMetricValue"] > div {
@@ -35,7 +35,7 @@
   gap: .65rem;
   margin-bottom: 1rem;
 }
-.st-key-hn-micro-location iframe { border-radius: 12px; }
+.st-key-hn-micro-location iframe { border-radius: 10px; }
 @media (max-width: 760px) {
   .st-key-hn-micro-location [data-testid="stHorizontalBlock"] {
     flex-wrap: wrap;

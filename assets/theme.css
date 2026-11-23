@@ -1,0 +1,283 @@
+/* HomeNest theme layer. Loaded after every page stylesheet.
+   One restrained palette: moss green for actions, ivory ground, dark grey text,
+   and a single warm accent reserved for prices. */
+
+:root {
+  --hn-font: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+
+  --hn-primary: #2e4a3b;
+  --hn-primary-dark: #22382c;
+  --hn-primary-soft: #e7ede8;
+  --hn-ink: #1f2523;
+  --hn-copy: #3d4542;
+  --hn-muted: #66706b;
+  --hn-line: #e3e0d8;
+  --hn-line-strong: #cfcac0;
+  --hn-bg: #faf8f3;
+  --hn-card: #ffffff;
+  --hn-soft: #f3f1eb;
+  --hn-price: #b23a22;
+  --hn-radius: 6px;
+
+  /* Legacy token names used by the page stylesheets. */
+  --hn-teal: var(--hn-primary);
+  --hn-teal-dark: var(--hn-primary-dark);
+  --hn-cream: var(--hn-bg);
+  --hn-focus: var(--hn-primary);
+}
+
+/* ---- Streamlit chrome: no menu, deploy button, footer or colour bar ---- */
+#MainMenu,
+footer,
+[data-testid="stToolbar"],
+[data-testid="stAppDeployButton"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"] {
+  display: none !important;
+}
+
+[data-testid="stHeader"] {
+  background: transparent;
+  height: 0;
+}
+
+/* ---- Ground and type ---- */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+  background: var(--hn-bg);
+}
+
+[data-testid="stAppViewContainer"] :is(h1, h2, h3, h4, h5, h6, p, li, label, button, input, textarea, select, th, td),
+[data-testid="stSidebar"] :is(p, li, label, button) {
+  font-family: var(--hn-font) !important;
+}
+
+/* Material icons keep their own font; never let a text rule turn them into words. */
+[data-testid="stIconMaterial"],
+[data-testid="stAppViewContainer"] [data-testid="stIconMaterial"],
+[data-testid="stSidebar"] [data-testid="stIconMaterial"] {
+  font-family: "Material Symbols Rounded" !important;
+}
+
+[data-testid="stAppViewContainer"] :is(h1, h2, h3) {
+  color: var(--hn-ink);
+  letter-spacing: -0.01em;
+}
+
+[data-testid="stAppViewContainer"] h1 { font-size: clamp(24px, 2vw, 30px); font-weight: 700; }
+[data-testid="stAppViewContainer"] h2 { font-size: clamp(20px, 1.6vw, 24px); font-weight: 650; }
+[data-testid="stAppViewContainer"] h3 { font-size: 18px; font-weight: 650; }
+
+[data-testid="stAppViewContainer"] [data-testid="stMarkdownContainer"] p {
+  color: var(--hn-copy);
+}
+
+[data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] p {
+  color: var(--hn-muted);
+}
+
+/* Small uppercase eyebrow captions read as labels, not shouting. */
+[data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] p:only-child {
+  letter-spacing: 0.01em;
+}
+
+/* ---- Surfaces: flat, thin borders, small radius, no soft shadows ---- */
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stExpander"] details,
+[data-testid="stPopoverBody"] {
+  border-radius: var(--hn-radius) !important;
+  box-shadow: none !important;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: var(--hn-line) !important;
+  background: var(--hn-card);
+}
+
+[data-testid="stMetric"] {
+  border-radius: var(--hn-radius);
+}
+
+[data-testid="stMetricValue"] {
+  font-family: var(--hn-font) !important;
+  font-weight: 700;
+  color: var(--hn-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Buttons ---- */
+[data-testid="stAppViewContainer"] button,
+[data-testid="stSidebar"] button {
+  border-radius: 5px !important;
+  box-shadow: none !important;
+}
+
+[data-testid="stBaseButton-primary"] {
+  background: var(--hn-primary) !important;
+  border-color: var(--hn-primary) !important;
+  color: #fff !important;
+}
+
+[data-testid="stBaseButton-primary"] :is(p, span, div) {
+  color: #fff !important;
+}
+
+[data-testid="stBaseButton-primary"]:hover {
+  background: var(--hn-primary-dark) !important;
+  border-color: var(--hn-primary-dark) !important;
+}
+
+[data-testid="stBaseButton-secondary"] {
+  background: var(--hn-card) !important;
+  border-color: var(--hn-line-strong) !important;
+  color: var(--hn-ink) !important;
+}
+
+[data-testid="stBaseButton-secondary"]:hover {
+  border-color: var(--hn-primary) !important;
+  color: var(--hn-primary) !important;
+}
+
+/* ---- Listing cards: photo first, price prominent, facts in one dense row ---- */
+[class*="st-key-property-card-"] {
+  padding: 0 !important;
+  overflow: hidden;
+  gap: 0.35rem !important;
+  transition: border-color 0.15s ease;
+}
+
+[class*="st-key-property-card-"]:hover {
+  border-color: var(--hn-primary) !important;
+}
+
+[class*="st-key-property-card-"] [data-testid="stImage"] img,
+[class*="st-key-property-card-"] [data-testid="stFullScreenFrame"] img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  width: 100%;
+  border-radius: 0 !important;
+}
+
+[class*="st-key-property-card-"] > div:not(:has([data-testid="stImage"])) {
+  padding-inline: 0.85rem;
+}
+
+[class*="st-key-property-card-"] h3 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  padding: 0.1rem 0 0.35rem !important;
+  margin: 0 !important;
+}
+
+[class*="st-key-property-card-"] [data-testid="stHeadingWithActionElements"],
+[class*="st-key-property-card-"] [data-testid="stHeading"] {
+  margin-bottom: 0 !important;
+}
+
+[class*="st-key-property-card-"] [data-testid="stHorizontalBlock"]:last-child,
+[class*="st-key-property-card-"] > div:last-child {
+  padding-bottom: 0.85rem;
+}
+
+.hn-property-price {
+  color: var(--hn-price);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.hn-property-unit {
+  color: var(--hn-muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin-left: 0.4rem;
+}
+
+/* ---- Valuation and model panels ---- */
+.hn-quality-badge {
+  display: inline-block;
+  border-radius: 3px;
+  padding: 1px 8px;
+  margin-right: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.hn-quality-good { color: var(--hn-primary); }
+.hn-quality-fair { color: #8a6a1c; }
+.hn-quality-limited { color: var(--hn-price); }
+.hn-quality-unknown { color: var(--hn-muted); }
+
+.hn-range {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 0.75rem;
+  border-top: 1px solid var(--hn-line);
+  border-bottom: 1px solid var(--hn-line);
+  padding: 0.6rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hn-range span { color: var(--hn-muted); font-size: 14px; }
+.hn-range span:last-child { text-align: right; }
+.hn-range b { color: var(--hn-price); font-size: 22px; font-weight: 700; }
+
+/* ---- Sidebar ---- */
+[data-testid="stSidebar"] > div:first-child {
+  background: var(--hn-soft) !important;
+}
+
+[data-testid="stSidebar"] {
+  border-right: 1px solid var(--hn-line) !important;
+}
+
+[data-testid="stSidebar"] .hn-sidebar-lockup {
+  background: var(--hn-primary) !important;
+  border-color: var(--hn-primary-dark) !important;
+}
+
+/* ---- Brand mark ---- */
+.hn-brand-icon {
+  background: var(--hn-primary) !important;
+  color: #fff !important;
+  border-radius: 4px !important;
+  font-family: var(--hn-font) !important;
+}
+
+/* ---- Tables ---- */
+[data-testid="stDataFrame"] {
+  border: 1px solid var(--hn-line);
+  border-radius: var(--hn-radius);
+}
+
+/* ---- Focus ---- */
+[data-testid="stAppViewContainer"] :is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid var(--hn-primary);
+  outline-offset: 2px;
+}
+
+/* ---- Phones ---- */
+@media (max-width: 640px) {
+  .stMainBlockContainer {
+    padding: 0.75rem 0.75rem 3rem !important;
+  }
+
+  [data-testid="stAppViewContainer"] h1 { font-size: 22px; }
+
+  [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap;
+    gap: 0.5rem !important;
+  }
+
+  [data-testid="stMetric"] {
+    min-width: calc(50% - 0.5rem);
+  }
+
+  .hn-property-price { font-size: 18px; }
+
+  .hn-range b { font-size: 18px; }
+}

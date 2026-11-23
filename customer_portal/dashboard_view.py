@@ -15,11 +15,12 @@ def quick_search(ui):
 
 def render_dashboard(records, ui):
     name = st.session_state.get('display_name') or 'bạn'
-    ui.heading(f'Chào {name}, đây là không gian của bạn',
-        'Tiếp tục tìm tổ ấm, theo dõi tin đăng và những kết quả bạn đã lưu.', 'space_dashboard')
+    ui.heading(f'Chào {name}',
+        'Tin đăng, kết quả định giá đã lưu và thông báo của bạn.', 'space_dashboard')
     with st.container(border=True):
-        st.subheader('Bất động sản của bạn có giá tham khảo bao nhiêu?', anchor=False)
-        st.write('Nhập vị trí, loại tài sản và diện tích để HomeNest phân tích dữ liệu phù hợp. Bạn có thể định giá trước khi quyết định đăng bán.')
+        st.subheader('Định giá nhanh', anchor=False)
+        st.write('Nhập vị trí, loại và diện tích. HomeNest trả về giá theo model ML, '
+                 'giá trung vị tin tương tự và cho biết mức độ tin cậy của từng con số.')
         st.button('Định giá bất động sản', type='primary', icon=':material/query_stats:',
                   key='home_price_guide', on_click=ui.navigate, args=('valuation',), width='stretch')
     with st.container(border=True, key='hn-member-home'):

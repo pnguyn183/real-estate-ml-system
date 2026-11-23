@@ -55,7 +55,7 @@ class DeleteDialogSecurityTests(unittest.TestCase):
 
         # AppTest runs the entire script for dialog clicks. Compile the actual
         # dialog body so this test follows the browser's fragment-only rerun.
-        app_file = Path(__file__).resolve().parents[1] / "app.py"
+        app_file = Path(__file__).resolve().parents[1] / "homenest" / "listings" / "listing_detail_view.py"
         tree = ast.parse(app_file.read_text(encoding="utf-8"))
         functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                      and node.name in {"clear_delete", "can_manage", "confirm_delete"}]

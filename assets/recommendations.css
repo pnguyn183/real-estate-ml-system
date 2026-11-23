@@ -1,27 +1,27 @@
 /* Profile-based suggestions reuse the application's existing property cards. */
 .st-key-hn-recommendations-home { padding-block: 12px 24px; }
-.st-key-hn-recommendations-home h3, .st-key-hn-recommendations-page h1 { color: var(--hn-ink, #1d4357); }
+.st-key-hn-recommendations-home h3, .st-key-hn-recommendations-page h1 { color: var(--hn-ink, #33413a); }
 .st-key-hn-recommendations-context {
-  border-radius: 15px !important;
+  border-radius: 10px !important;
   border-color: var(--hn-line, #d8e5e8) !important;
-  background: var(--hn-card, #fffdf9);
+  background: var(--hn-card, #fdfdfb);
   padding: 18px 20px !important;
 }
-.st-key-hn-recommendations-context [data-testid="stText"] { color: var(--hn-ink, #254b5d); overflow-wrap: anywhere; }
+.st-key-hn-recommendations-context [data-testid="stText"] { color: var(--hn-ink, #394940); overflow-wrap: anywhere; }
 [class*="st-key-hn-recommendation-item-"] { gap: 10px; }
 [class*="st-key-hn-recommendation-item-"] [data-testid="stExpander"] {
-  border-radius: 11px;
+  border-radius: 10px;
   border-color: var(--hn-line, #e0e8e9);
-  background: var(--hn-cream, #fbf7f2);
+  background: var(--hn-cream, #f9f8f4);
 }
 .st-key-hn-recommendation-preferences {
   margin-top: 16px;
   padding: 22px !important;
   border-color: var(--hn-line, #d8e5e8) !important;
-  border-radius: 16px !important;
+  border-radius: 10px !important;
   background: var(--hn-card, #fff);
 }
-.st-key-hn-recommendation-preferences h3 { color: var(--hn-ink, #21485b); }
+.st-key-hn-recommendation-preferences h3 { color: var(--hn-ink, #37453e); }
 .st-key-hn-recommendation-preferences [data-testid="stText"] { overflow-wrap: anywhere; }
 .st-key-hn-recommendation-preferences [data-testid="stCaptionContainer"] { line-height: 1.6; }
 .st-key-hn-recommendations-page {
@@ -29,9 +29,9 @@
   container: hn-recommendations / inline-size;
 }
 .st-key-hn-recommendations-page > [data-testid="stExpander"] {
-  background: var(--hn-card, #fffdf9);
-  border-color: var(--hn-line, #e9ddd2);
-  border-radius: 14px;
+  background: var(--hn-card, #fdfdfb);
+  border-color: var(--hn-line, #d9e2dd);
+  border-radius: 10px;
 }
 .st-key-hn-recommendations-page .st-key-hn-recommendation-preferences {
   margin-top: 0;
