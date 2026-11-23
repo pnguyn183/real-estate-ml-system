@@ -1,123 +1,20 @@
-"""Copy crawled market listings from the pipeline's MongoDB into the HomeNest catalogue.
-
-Each imported record is a *market reference*: it keeps its source name and original link,
-carries no seller phone number or hot-linked photos, and is shown to members as
-"Tin tham khảo thị trường". Running the script again updates records by their source URL
-instead of duplicating them, and never touches listings posted by HomeNest members.
+"""Copy crawled market listings from MongoDB into the HomeNest catalogue now.
 
     python scripts/import_market_listings.py            # import / refresh
     python scripts/import_market_listings.py --dry-run  # only report what would change
-"""
-from __future__ import annotations
 
+The HomeNest API already does this every 30 minutes when MONGO_URI is set; this
+script is for an immediate refresh.
+"""
 import argparse
 import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from homenest.data import storage  # noqa: E402
-from homenest.listings.listing_address import resolve_province, resolve_ward  # noqa: E402
-
-TYPE_LABELS = {'apartment': 'Căn hộ', 'house': 'Nhà phố', 'land': 'Đất nền',
-               'villa_townhouse': 'Biệt thự'}
-SOURCE_LABELS = {'alonhadat': 'Alonhadat', 'homedy': 'Homedy', 'guland': 'Guland'}
-# The owner approved showing crawled listings publicly *with* source and link (thread 23/11/2026).
-PERMISSION_BASIS = 'Hiển thị kèm tên nguồn và liên kết tin gốc; không sao chép ảnh và số điện thoại.'
-MARKET_FIELDS = ('market_reference', 'source', 'source_label', 'source_url')
-
-
-def _number(value):
-    return value if type(value) in (int, float) and value > 0 else None
-
-
-def _usable(doc):
-    return (doc.get('is_synthetic') is not True and doc.get('training_excluded') is not True
-            and doc.get('extraction_status') == 'valid' and doc.get('is_price_anomaly') is not True
-            and doc.get('listing_type') in {'sell', 'rent'}
-            and _number(doc.get('price_vnd')) and _number(doc.get('area_m2'))
-            and (doc.get('source_url') or doc.get('url')) and doc.get('title'))
-
-
-def _address(doc):
-    province = resolve_province(doc.get('province'))
-    current = doc.get('address_current') or doc.get('address_raw') or ''
-    # Prefer the post-2025 ward named in the current address over the legacy one.
-    parts = [part.strip() for part in str(current).split(',')]
-    candidates = [part for part in parts if part.startswith(('Phường', 'Xã', 'Đặc khu'))] + [doc.get('ward')]
-    ward = None
-    for candidate in candidates if province else []:
-        if candidate and (ward := resolve_ward(province.code, candidate)):
-            break
-    return {
-        'province': province.name if province else doc.get('province'),
-        'province_code': province.code if province else None,
-        'ward': ward.name if ward else doc.get('ward'),
-        'ward_code': ward.code if ward else None,
-        'street': doc.get('street') or '',
-        'location': ' '.join(str(current).replace(' ,', ',').split()) or (province.name if province else ''),
-    }
-
-
-def to_listing(doc, identifier):
-    source = str(doc.get('source') or 'web').casefold()
-    moment = doc.get('crawl_timestamp') or doc.get('scraped_at') or datetime.now(timezone.utc).isoformat()
-    record = {
-        'id': identifier,
-        'title': ' '.join(str(doc['title']).split())[:200],
-        'type': TYPE_LABELS.get(doc.get('property_type'), 'Khác'),
-        'status': 'Bán' if doc['listing_type'] == 'sell' else 'Cho thuê',
-        'price': int(doc['price_vnd']),
-        'area': float(doc['area_m2']),
-        'bedrooms': int(doc['bedroom_count']) if _number(doc.get('bedroom_count')) else 0,
-        'bathrooms': int(doc['bathroom_count']) if _number(doc.get('bathroom_count')) else 0,
-        'description': str(doc.get('description') or '')[:4000],
-        'legal': doc.get('legal') or None,
-        'frontage': doc.get('front_width_m'),
-        'road_width': doc.get('road_width_m'),
-        'images': [], 'contact': '', 'user_id': None, 'rating': 0, 'reviews': [],
-        'created_at': moment, 'published_at': moment, 'updated_at': doc.get('updated_at') or moment,
-        'publication_status': 'published', 'visibility': 'public',
-        'market_reference': True, 'source_type': 'scraped', 'source': source,
-        'source_label': SOURCE_LABELS.get(source, source.title()),
-        'source_url': doc.get('source_url') or doc.get('url'),
-        'source_listing_id': doc.get('source_listing_id'),
-        'source_verification_status': 'verified', 'source_permission_status': 'approved',
-        'public_display_allowed': True, 'source_permission_basis': PERMISSION_BASIS,
-        **_address(doc),
-    }
-    if doc.get('listing_type') == 'rent':
-        record['rental_period'] = 'month'
-    return record
-
-
-def merge(existing, docs):
-    """Return (records, added, updated). Member listings are kept exactly as they are."""
-    by_url = {r.get('source_url'): r for r in existing if r.get('market_reference') and r.get('source_url')}
-    next_id = max([r['id'] for r in existing if type(r.get('id')) is int] + [0]) + 1
-    added = updated = 0
-    for doc in docs:
-        url = doc.get('source_url') or doc.get('url')
-        if url in by_url:
-            old = by_url[url]
-            fresh = to_listing(doc, old['id'])
-            fresh['created_at'] = old.get('created_at', fresh['created_at'])
-            fresh['published_at'] = old.get('published_at', fresh['published_at'])
-            if any(old.get(k) != fresh.get(k) for k in ('price', 'area', 'title', 'description', 'location')):
-                old.clear()
-                old.update(fresh)
-                updated += 1
-        else:
-            record = to_listing(doc, next_id)
-            existing.append(record)
-            by_url[url] = record
-            next_id += 1
-            added += 1
-    return existing, added, updated
+from homenest.data.market_import import sync_once  # noqa: E402
 
 
 def main(argv=None):
@@ -126,15 +23,10 @@ def main(argv=None):
     parser.add_argument('--database', default=os.environ.get('MONGO_DB', 'real_estate_db'))
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args(argv)
-    from pymongo import MongoClient
-    client = MongoClient(args.mongo_uri, serverSelectionTimeoutMS=5000)
-    docs = [doc for doc in client[args.database]['training_features'].find({}, {'raw_data': 0})
-            if _usable(doc)]
-    records, added, updated = merge(storage.load_properties(), docs)
-    print(f'Tin hợp lệ trong Mongo: {len(docs)} · thêm mới: {added} · cập nhật: {updated} · '
-          f'tổng danh mục: {len(records)}')
+    usable, added, updated, total = sync_once(args.mongo_uri, args.database, dry_run=args.dry_run)
+    print(f'Tin hợp lệ trong Mongo: {usable} · thêm mới: {added} · cập nhật: {updated} · '
+          f'tổng danh mục: {total}')
     if not args.dry_run and (added or updated):
-        storage.save_properties(records)
         print('Đã lưu vào', storage.DATA_FILE)
     return 0
 

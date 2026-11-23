@@ -28,11 +28,14 @@ from homenest.government_land.government_land_api import create_government_land_
 async def application_lifespan(application):
     from homenest.publication.service import ensure_publication_worker, stop_publication_worker
     from homenest.integrity.service import ensure_integrity_monitor, stop_integrity_monitor
+    from homenest.data.market_import import start_market_sync, stop_market_sync
     worker = ensure_publication_worker()
     integrity_monitor = ensure_integrity_monitor()
+    market_sync = start_market_sync()
     try:
         yield
     finally:
+        stop_market_sync(market_sync)
         stop_integrity_monitor(integrity_monitor)
         stop_publication_worker(worker)
 
