@@ -161,3 +161,38 @@ def test_distinct_listings_are_not_compared_pairwise():
     pairs = sum(1 for _ in engine._candidate_pairs(prepared))
     # Comparing every pair in the province would be about 8 million comparisons.
     assert pairs < len(records) * 10
+
+
+# ---- (f) official land price table as evidence ----
+from homenest.government_land.street_evidence import street_land_evidence  # noqa: E402
+
+
+def _gov_snapshot(usable=True, price=120_000_000):
+    doc = {'id': 'd1', 'usable': usable, 'sha256': 'ab' * 32,
+           'metadata': {'document_number': '87/2025/NQ-HĐND', 'source_url': 'https://tphcm.chinhphu.vn/x.htm',
+                        'effective_from': '2026-01-01'}}
+    rows = [{'document_id': 'd1', 'ward_code': '26968', 'street': 'BÀNH VĂN TRÂN', 'segment_from': 'TRỌN ĐƯỜNG',
+             'segment_to': 'TRỌN ĐƯỜNG', 'land_type': 'residential', 'position_code': 'VT1',
+             'price_vnd_per_m2': price, 'source_page': '214'},
+            {'document_id': 'd1', 'ward_code': '26968', 'street': 'BÀNH VĂN TRÂN', 'segment_from': 'TRỌN ĐƯỜNG',
+             'segment_to': 'TRỌN ĐƯỜNG', 'land_type': 'commercial', 'position_code': 'VT1',
+             'price_vnd_per_m2': price * 0.7, 'source_page': '214'}]
+    return {'government_land': {'documents': [doc], 'rows': rows}}
+
+
+def test_listing_is_compared_with_the_official_street_price():
+    result = street_land_evidence(BASE, _gov_snapshot())
+    assert result['status'] == 'matched' and result['low_vnd_m2'] == 120_000_000
+    assert result['legal_document'] == '87/2025/NQ-HĐND' and result['rows'][0]['source_page'] == '214'
+    assert result['flags'] == []                       # 86,7 triệu/m² is a normal house price on a 120 triệu/m² street
+    low = street_land_evidence({**BASE, 'price': 2_000_000_000}, _gov_snapshot())
+    assert 'thấp hơn cả giá đất' in low['flags'][0]   # 22 triệu/m² < 32 % of the frontage price
+    high = street_land_evidence({**BASE, 'price': 78_000_000_000}, _gov_snapshot())
+    assert 'cao gấp' in high['flags'][0]
+
+
+def test_official_table_is_not_used_without_a_usable_matching_row():
+    assert street_land_evidence(BASE, _gov_snapshot(usable=False))['status'] == 'no_data'
+    assert street_land_evidence({**BASE, 'street': 'Đường Lê Lợi'}, _gov_snapshot())['status'] == 'no_data'
+    assert street_land_evidence({**BASE, 'status': 'Cho thuê'}, _gov_snapshot())['status'] == 'not_applicable'
+    assert street_land_evidence({**BASE, 'type': 'Căn hộ'}, _gov_snapshot())['status'] == 'not_applicable'

@@ -202,6 +202,16 @@ def analyze_publication(record, snapshot, *, now=None):
         check = market_check(original, public_catalog(load_properties()))
     except Exception:  # the dossier must still be produced if the catalogue is busy
         check = {'status': 'skipped'}
+    # Official land price table (activated, in force): street-level evidence for the reviewer.
+    from homenest.government_land.street_evidence import street_land_evidence
+    evidence = street_land_evidence(original, snapshot)
+    report['government_evidence'] = evidence
+    if evidence.get('status') == 'matched':
+        verification[:] = [item for item in verification if not item.startswith('Chưa có dòng bảng giá đất Nhà nước')]
+    if evidence.get('flags'):
+        check = dict(check)
+        check['flags'] = list(check.get('flags') or []) + evidence['flags']
+        check['status'] = 'unusual'
     report['market_check'] = check
     if check.get('status') == 'unusual' and gate_status != 'blocked':
         report['recommendation'] = 'needs_attention'

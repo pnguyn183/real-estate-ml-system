@@ -101,6 +101,36 @@ def render_publication_fields(defaults, prefix):
     return values
 
 
+def render_government_evidence(land):
+    """Official land price for the listing's street, in plain words, with the source pages."""
+    from homenest.listings.price_input import format_vnd
+    low, high = land.get('low_vnd_m2'), land.get('high_vnd_m2')
+    street = (land.get('rows') or [{}])[0].get('street') or 'đường này'
+    price_text = (f'{format_vnd(low)}/m²' if low == high else f'{format_vnd(low)} – {format_vnd(high)}/m²')
+    comparison = land.get('comparison') or {}
+    asking = comparison.get('asking_unit_vnd_m2')
+    sentence = (f'Theo bảng giá đất Nhà nước ({land.get("legal_document")}), đất ở mặt tiền đường '
+                f'**{street.title()}** trong phường/xã này là **{price_text}**.')
+    if asking:
+        ratios = comparison.get('ratio_range') or []
+        times = (f'{ratios[1]:.1f}'.replace('.', ',') if len(ratios) == 2 and math.isclose(ratios[0], ratios[1])
+                 else ' – '.join(f'{value:.1f}'.replace('.', ',') for value in sorted(ratios)))
+        sentence += f' Đơn giá chào {format_vnd(asking)}/m² bằng **{times} lần** mức này.'
+    st.markdown(sentence)
+    with st.expander('Xem dòng giá trong văn bản gốc', icon=':material/gavel:'):
+        st.caption('Giá hành chính dùng để tham chiếu, không phải giá thị trường. Giá nhà thường cao hơn vì gồm cả công trình; '
+                   'nhà trong hẻm áp dụng 50%, 40% hoặc 32% giá mặt tiền tùy độ rộng hẻm.')
+        table = [{'Đoạn từ': row.get('segment_from'), 'Đến': row.get('segment_to'),
+                  'Đất ở (VT1)': f"{format_vnd(row.get('price_vnd_per_m2'))}/m²",
+                  'Trang văn bản': row.get('source_pdf_page') or row.get('source_page')}
+                 for row in land.get('rows') or []]
+        st.dataframe(pd.DataFrame(table), hide_index=True, width='stretch')
+        if land.get('source_url'):
+            st.link_button('Mở văn bản chính thức', land['source_url'], icon=':material/open_in_new:')
+        if land.get('document_sha256'):
+            st.caption(f'Mã kiểm tra tệp gốc (SHA-256): {land["document_sha256"][:16]}…')
+
+
 def _money(value):
     if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
         return 'Chưa xác định'
@@ -636,10 +666,13 @@ def _render_publication_queue(records, on_decision, snapshot):
         direction = 'cao hơn' if value > 0 else 'thấp hơn'
         st.markdown(f'Giá chào **{direction} {abs(value):.0f}%** so với {against}.'
                     if abs(value) >= 1 else f'Giá chào **gần bằng** {against}.')
+    land = _mapping(report.get('government_evidence'))
+    if land.get('status') == 'matched':
+        render_government_evidence(land)
     if report.get('price_flag') == 'unusual':
         st.warning('Giá khác thường. Nên yêu cầu người đăng kiểm tra lại giá trước khi duyệt.',
                    icon=':material/price_change:')
-    if not comparisons and not processing:
+    if not comparisons and land.get('status') != 'matched' and not processing:
         st.caption('Chưa có giá tham chiếu cho khu vực này; hãy tự đánh giá giá chào.')
     if not processing and not _valid_core(record, report):
         st.error('Giá hoặc diện tích của bài đăng không hợp lệ. Yêu cầu người đăng chỉnh sửa trước khi phê duyệt.')
