@@ -184,6 +184,14 @@ class MongoSourceTests(unittest.TestCase):
             with self.subTest(limit=limit), self.assertRaises(sources.ReviewSourceError):
                 sources.load_pipeline_listings(limit)
 
+    def test_integrity_scan_may_read_the_whole_crawled_catalogue(self):
+        result = sources.load_pipeline_listings(limit=20000, maximum=sources.MAX_SCAN_ROWS)
+        self.assertFalse(result['truncated'])
+        self.collection.find.return_value.sort.return_value.limit.assert_called_with(20001)
+        for limit, maximum in ((20001, sources.MAX_SCAN_ROWS), (600, 600)):
+            with self.subTest(limit=limit, maximum=maximum), self.assertRaises(sources.ReviewSourceError):
+                sources.load_pipeline_listings(limit, maximum=maximum)
+
 
 class MarketSearchTests(unittest.TestCase):
     def setUp(self):

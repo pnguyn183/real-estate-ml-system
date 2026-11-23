@@ -1,6 +1,9 @@
 """Price entry sanity, market check on submissions, and duplicates without house numbers."""
 import copy
+from itertools import combinations
+import random
 
+from homenest.integrity import engine
 from homenest.integrity.engine import scan_integrity
 from homenest.listings.price_input import (default_unit, format_vnd, price_problem, price_summary,
                                            to_vnd)
@@ -105,3 +108,56 @@ def test_large_catalogue_is_scanned_without_truncation():
     report = scan_integrity(records)
     assert report['summary']['analyzed_count'] == 1200
     assert not report['truncated']
+
+
+def _mixed_catalogue(count, seed):
+    """Listings that overlap on every kind of evidence the engine can match on."""
+    rng = random.Random(seed)
+    records = []
+    for index in range(count):
+        ward, code = rng.choice([('Phường Tân Sơn Nhất', '26968'), ('Phường Bến Thành', '26743'), (None, None)])
+        record = {**BASE, 'id': 1000 + index, 'source': rng.choice(['alonhadat', 'homedy']),
+                  'source_url': f'https://example.test/{rng.randint(0, count)}',
+                  'title': rng.choice([BASE['title'], 'Nhà phố mặt tiền kinh doanh', f'Tin {index}']),
+                  'description': rng.choice([BASE['description'] * 2, f'Mô tả {index}']),
+                  'price': rng.choice([7_800_000_000, 7_900_000_000, 5e9, 0]),
+                  'area': rng.choice([90.0, 91.0, 92.0, 60.0, 0]),
+                  'street': rng.choice(['Đường Bành Văn Trân', 'Đường Lê Lợi', None]),
+                  'ward': ward, 'ward_code': code,
+                  'province': rng.choice(['Thành phố Hồ Chí Minh', 'Thành phố Hà Nội', None]),
+                  'type': rng.choice(['Nhà phố', 'Căn hộ', 'Đất nền']), 'status': rng.choice(['Bán', 'Cho thuê']),
+                  'house_number': rng.choice([None, '12', '14']), 'phone': rng.choice([None, '0909123456']),
+                  'latitude': 10.8 + rng.random() * 1e-4, 'longitude': 106.66,
+                  'coordinate_precision': rng.choice(['exact', None]),
+                  'image_hashes': rng.choice([[], ['a' * 64], ['b' * 64, 'c' * 64]])}
+        records.append(record)
+    return records
+
+
+def test_evidence_blocking_finds_exactly_what_an_all_pairs_scan_finds(monkeypatch):
+    records = _mixed_catalogue(160, seed=3)
+    now = engine._moment(None)
+    fast = scan_integrity(records, now=now)
+
+    def every_comparable_pair(listings):
+        return ((left, right) if left['key'] <= right['key'] else (right, left)
+                for left, right in combinations(listings, 2) if engine._comparable(left, right))
+
+    monkeypatch.setattr(engine, '_candidate_pairs', every_comparable_pair)
+    slow = scan_integrity(records, now=now)
+    assert fast['summary']['group_count'] > 10
+    assert [group['member_keys'] for group in fast['groups']] == [group['member_keys'] for group in slow['groups']]
+    assert fast['groups'] == slow['groups']
+
+
+def test_distinct_listings_are_not_compared_pairwise():
+    records = []
+    for index in range(4000):
+        records.append({**BASE, 'id': 100 + index, 'source_url': f'https://example.test/{index}',
+                        'title': f'Tin số {index}', 'description': f'Mô tả riêng số {index} ' * 8,
+                        'price': 1_000_000_000 + index * 7_000_000, 'area': 30.0 + index % 270,
+                        'street': f'Đường số {index % 300}', 'ward': f'Phường {index % 90}', 'ward_code': None})
+    prepared = [engine._prepare(record) for record in records]
+    pairs = sum(1 for _ in engine._candidate_pairs(prepared))
+    # Comparing every pair in the province would be about 8 million comparisons.
+    assert pairs < len(records) * 10

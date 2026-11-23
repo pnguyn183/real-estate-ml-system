@@ -25,8 +25,8 @@ from homenest.integrity.store import (ACTIONS, STATUSES, IntegrityStore, Integri
 
 StaleIntegrityReviewError = StaleIntegrityError
 SCAN_TIMEOUT_SECONDS = 30
-MAX_SCAN_INPUT = 5000
-MAX_CHILD_OUTPUT = 20 * 1024 * 1024
+MAX_SCAN_INPUT = 20000  # matches homenest.integrity.engine.MAX_SCAN_RECORDS
+MAX_CHILD_OUTPUT = 64 * 1024 * 1024  # about 1.3 KB of findings per listing at 20,000 listings
 AUTO_SCAN_INTERVAL_SECONDS = 15
 SOURCES = {'catalog', 'pipeline', 'combined', 'sample'}
 UNIFIED_REVIEW_VERSION = 'unified-group-pair-v1'
@@ -82,8 +82,8 @@ def _source_records(source):
         metadata['source_truncated'] = len(catalog) > MAX_SCAN_INPUT
         records.extend(catalog)
     if source in {'pipeline', 'combined'}:
-        from homenest.review.review_sources import load_pipeline_listings
-        pipeline = load_pipeline_listings(limit=500)
+        from homenest.review.review_sources import MAX_SCAN_ROWS, load_pipeline_listings
+        pipeline = load_pipeline_listings(limit=MAX_SCAN_ROWS, maximum=MAX_SCAN_ROWS)
         records.extend(pipeline['records'])
         metadata.update(pipeline_count=len(pipeline['records']), pipeline_fetched_at=pipeline['fetched_at'])
         metadata['source_truncated'] = metadata['source_truncated'] or bool(pipeline.get('truncated'))

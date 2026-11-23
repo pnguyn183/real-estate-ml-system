@@ -103,11 +103,11 @@ class TrainingFeatureRepository:
 
     def review_snapshot(self, query, projection, *, limit, client_factory):
         """Internal evidence may include anomalies; never used as public inventory."""
-        if type(limit) is not int or not 1 <= limit <= 500:
-            raise ValueError('Review read limit must be between 1 and 500')
+        if type(limit) is not int or not 1 <= limit <= 20000:
+            raise ValueError('Review read limit must be between 1 and 20000')
         uri, database, collection = self._settings()
         client = client_factory(uri, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000,
-                                socketTimeoutMS=3000, appname='HomeNestAdminReview')
+                                socketTimeoutMS=10000, appname='HomeNestAdminReview')
         try:
             return list(client[database][collection].find(query, projection).sort(
                 [('scraped_at', -1), ('_id', -1)]).limit(limit + 1))

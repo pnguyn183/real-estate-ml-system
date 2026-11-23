@@ -21,7 +21,7 @@ from homenest.listings.listing_review import (normalize_listing, distance_m, _no
 
 ALGORITHM_VERSION = 'listing-integrity-v1'
 POLICY_VERSION = 'integrity-policy-v1'
-# Pairs are only compared inside one province (see ``_candidate_pairs``), so the scan
+# Only listings sharing evidence are compared (see ``_blocking_keys``), so the scan
 # stays fast as the crawled catalogue grows.
 MAX_RECORDS = MAX_SCAN_RECORDS = 20000
 MAX_INPUT_RECORDS = 25000
@@ -565,27 +565,70 @@ def _group(records, edges, quality, now, *, kind='duplicate_candidate'):
     return group
 
 
-def _candidate_pairs(listings):
-    """Pairs worth comparing: same province, or same source URL, or province unknown.
+def _comparable(left, right):
+    """Two listings in different provinces cannot be the same property unless they share a URL."""
+    lp, rp = _province(left['province']), _province(right['province'])
+    return not (lp and rp and lp != rp) or bool(left['url'] and left['url'] == right['url'])
 
-    Two listings in different provinces cannot be the same property, so skipping those
-    pairs changes no result while turning an all-pairs scan into many small ones.
+
+def _positive(value):
+    return type(value) in (int, float) and value > 0
+
+
+def _blocking_keys(record):
+    """Every piece of evidence ``_pair`` can match on becomes a block key.
+
+    ``_pair`` returns a result only for pairs that share a URL, an image, a numbered
+    address in one province, an identical long description, a phone plus precise
+    coordinates, or (``_similar_listing``) a street/ward with the same kind and status.
+    Comparing only listings that share one of these keys therefore gives the same
+    groups as comparing every pair, without the all-pairs cost.
     """
-    buckets, unknown, by_url = {}, [], {}
+    facts = record['_facts']
+    province = _province(record['province'])
+    keys = []
+    if record['url']:
+        keys.append(('url', record['url']))
+    keys += [('image', value) for value in sorted(facts['images'])]
+    if facts['house'] and province:
+        keys.append(('house', province, facts['house']))
+    if len(facts['description']) >= 80:
+        keys.append(('text', facts['description']))
+    if facts['phone'] and facts['precise']:
+        keys.append(('phone', facts['phone']))
+    if (province and record['type'] and record['type'] != 'Căn hộ' and record['status']
+            and _positive(record.get('price')) and _positive(record.get('area'))):
+        base = (province, record['type'], record['status'])
+        if street := _street(record['street']):
+            keys.append(('street', *base, street))
+        if ward := _norm(record['raw'].get('ward_code') or record['raw'].get('ward')):
+            keys.append(('ward', *base, ward))
+    return keys
+
+
+def _area_window(members):
+    """Pairs whose areas differ by at most 3 % (the ``_similar_listing`` size rule)."""
+    members = sorted(members, key=lambda record: record['area'])
+    for index, left in enumerate(members):
+        for position in range(index + 1, len(members)):
+            right = members[position]
+            if abs(left['area'] - right['area']) / max(left['area'], right['area']) > .03:
+                break
+            yield left, right
+
+
+def _candidate_pairs(listings):
+    """Pairs worth comparing: those sharing at least one block key (see ``_blocking_keys``)."""
+    blocks = {}
     for record in listings:
-        province = _province(record.get('province'))
-        (buckets.setdefault(province, []) if province else unknown).append(record)
-        if record.get('url'):
-            by_url.setdefault(record['url'], []).append(record)
+        for key in _blocking_keys(record):
+            blocks.setdefault(key, []).append(record)
     seen = set()
-    groups = list(buckets.values()) + [unknown]
-    for group in groups:
-        yield from _new_pairs(combinations(group, 2), seen)
-    # Listings without a province can still be duplicates of a located one.
-    located = [record for group in buckets.values() for record in group]
-    yield from _new_pairs(((left, right) for left in unknown for right in located), seen)
-    for group in by_url.values():
-        yield from _new_pairs(combinations(group, 2), seen)
+    for key, members in blocks.items():
+        if len(members) < 2:
+            continue
+        pairs = _area_window(members) if key[0] in {'street', 'ward'} else combinations(members, 2)
+        yield from _new_pairs(((left, right) for left, right in pairs if _comparable(left, right)), seen)
 
 
 def _new_pairs(pairs, seen):
@@ -614,13 +657,16 @@ def scan_integrity(records, *, now=None):
                 reused.append(pair)
     # Deterministic complete-link clusters: each member must match every other
     # member. Remaining bridge evidence is retained as separate review groups.
+    neighbours = {}
+    for left_key, right_key in edges:
+        neighbours.setdefault(left_key, set()).add(right_key)
+        neighbours.setdefault(right_key, set()).add(left_key)
     assigned, clusters, included = set(), [], set()
     for key in sorted(by_key):
         if key in assigned:
             continue
         cluster = [key]
-        candidates = sorted(candidate for candidate in by_key if candidate not in assigned and candidate != key
-                            and tuple(sorted((key, candidate))) in edges)
+        candidates = sorted(candidate for candidate in neighbours.get(key, ()) if candidate not in assigned)
         for candidate in candidates:
             if all(tuple(sorted((member, candidate))) in edges for member in cluster):
                 cluster.append(candidate)

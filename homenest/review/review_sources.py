@@ -23,6 +23,7 @@ import requests
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 500
+MAX_SCAN_ROWS = 20000  # the listing-integrity agent reads the whole crawled catalogue
 MARKET_DOMAINS = ('batdongsan.com.vn', 'homedy.com', 'alonhadat.com.vn', 'guland.vn')
 TAVILY_ENDPOINT = 'https://api.tavily.com/search'
 LOCAL_TIME = timezone(timedelta(hours=7))
@@ -86,10 +87,15 @@ def _safe_url(value, *, search=False):
     return value
 
 
-def load_pipeline_listings(limit=MAX_ROWS):
-    """Read real records, including flagged records, from the feature collection."""
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_ROWS:
-        raise ReviewSourceError('Số tin cần tải phải từ 1 đến 500.')
+def load_pipeline_listings(limit=MAX_ROWS, *, maximum=MAX_ROWS):
+    """Read real records, including flagged records, from the feature collection.
+
+    Interactive pages keep the 500-row ceiling; the integrity scan passes ``maximum=MAX_SCAN_ROWS``.
+    """
+    if maximum not in {MAX_ROWS, MAX_SCAN_ROWS}:
+        raise ReviewSourceError('Giới hạn đọc MongoDB không hợp lệ.')
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= maximum:
+        raise ReviewSourceError(f'Số tin cần tải phải từ 1 đến {maximum}.')
     uri = os.environ.get('MONGO_URI', '').strip()
     if not uri:
         raise ReviewSourceError('Chưa cấu hình MONGO_URI để đọc dữ liệu từ module data.')
