@@ -194,6 +194,20 @@ def analyze_publication(record, snapshot, *, now=None):
                       'government_candidate_count': len(government), 'requires_location_verification': not exact})
     if gate_status == 'blocked':
         report['summary'] = gate['reason']
+    # Second opinion from the live catalogue and the price model: flags only, never blocks.
+    try:
+        from homenest.portal.services.catalog import public_catalog
+        from homenest.data.storage import load_properties
+        from homenest.publication.market_check import market_check
+        check = market_check(original, public_catalog(load_properties()))
+    except Exception:  # the dossier must still be produced if the catalogue is busy
+        check = {'status': 'skipped'}
+    report['market_check'] = check
+    if check.get('status') == 'unusual' and gate_status != 'blocked':
+        report['recommendation'] = 'needs_attention'
+        report['price_flag'] = 'unusual'
+        report['summary'] = 'Giá chào khác thường so với thị trường: ' + ' '.join(check['flags'])
+        verification.insert(0, 'Hỏi lại người đăng về giá: ' + ' '.join(check['flags']))
     report['message'] = report['summary']
     report['national_assessment'] = build_national_assessment(original, report, snapshot, now=moment)
     report['micro_evidence_fingerprint'] = micro_evidence_fingerprint(snapshot)

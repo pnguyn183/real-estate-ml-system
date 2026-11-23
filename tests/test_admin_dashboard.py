@@ -247,6 +247,7 @@ class AdminDashboardTests(unittest.TestCase):
         self.app.text_input(key=f"{prefix}_title").set_value("Tin mới từ dashboard Admin")
         self.fixture.fill_editor_address()
         self.app.text_input(key=f"{prefix}_contact").set_value("0901234567")
+        self.app.selectbox(key=f"{prefix}_price_unit").set_value("đồng")
         self.app.number_input(key=f"{prefix}_price").set_value(3_200_000_000)
         self.app.number_input(key=f"{prefix}_area").set_value(85)
         self.app.text_area(key=f"{prefix}_description").set_value("Căn hộ đã được kiểm tra nội dung và liên hệ.")

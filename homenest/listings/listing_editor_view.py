@@ -13,6 +13,8 @@ from homenest.data.storage import DataStoreError, transaction
 import homenest.publication.service as publication_service
 from homenest.listings.listing_address import confirm_listing_address, validate_listing_address
 from homenest.listings.listing_address_view import render_listing_address
+from homenest.listings.price_input import (UNITS, amount_in_unit, default_unit, price_problem,
+                                          price_summary, to_vnd)
 from homenest.listings.listing_detail_view import can_manage, request_delete
 from homenest.publication.duplicate_history import remember_submission
 from homenest.publication.service import decide_pending_publication, queue_publication
@@ -88,7 +90,20 @@ def render_editor(properties):
         with a:
             kind = st.selectbox("Loại bất động sản *", types, index=types.index(defaults.get("type", "Căn hộ")), key=f"{prefix}_type")
             status = st.selectbox("Nhu cầu *", ["Bán", "Cho thuê"], index=0 if defaults.get("status", preferred_status) == "Bán" else 1, key=f"{prefix}_status")
-            price = st.number_input("Giá chào (VNĐ) *", min_value=0, value=int(defaults.get("price", 0)), step=1000000, key=f"{prefix}_price")
+            # People say "7,8 tỷ" or "15 triệu", so the amount comes with a unit.
+            saved_price = int(defaults.get("price", 0) or 0)
+            start_unit = default_unit(saved_price, status)
+            amount_column, unit_column = st.columns([2, 1], gap="small", vertical_alignment="bottom")
+            with unit_column:
+                price_unit = st.selectbox("Đơn vị", list(UNITS), index=list(UNITS).index(start_unit),
+                                          key=f"{prefix}_price_unit")
+            with amount_column:
+                amount = st.number_input("Giá chào *", min_value=0.0,
+                                         value=amount_in_unit(saved_price, start_unit),
+                                         step={"tỷ": 0.1, "triệu": 1.0, "đồng": 1_000_000.0}[price_unit],
+                                         format="%.2f" if price_unit == "tỷ" else "%.0f",
+                                         key=f"{prefix}_price")
+            price = to_vnd(amount, price_unit)
             rental_period = defaults.get('rental_period') if defaults.get('rental_period') in ('month', 'day', 'year') else 'month'
             if status == 'Cho thuê':
                 rental_period = st.selectbox('Kỳ thanh toán tiền thuê', ['month', 'day', 'year'],
@@ -100,6 +115,11 @@ def render_editor(properties):
             bedrooms = st.number_input("Phòng ngủ", min_value=0, value=int(defaults.get("bedrooms", 0)), step=1, key=f"{prefix}_bedrooms")
             bathrooms = st.number_input("Phòng tắm", min_value=0, value=int(defaults.get("bathrooms", 0)), step=1, key=f"{prefix}_bathrooms")
             contact = st.text_input("Số điện thoại liên hệ *", value=defaults.get("contact", ""), max_chars=40, key=f"{prefix}_contact")
+        if summary := price_summary(price, area, status, rental_period):
+            problem = price_problem(price, area, status, rental_period)
+            (st.warning if problem else st.caption)(problem or summary, **({'icon': icon('warning')} if problem else {}))
+            if problem:
+                st.caption(summary)
         description = st.text_area("Mô tả chi tiết *", value=defaults.get("description", ""), height=150,
                                    max_chars=10000, key=f"{prefix}_description")
     address_fields = render_listing_address(defaults, prefix, kind)
@@ -148,6 +168,8 @@ def render_editor(properties):
         missing.append('Tiêu đề, liên hệ hoặc mô tả vượt quá độ dài cho phép')
     if positive(price) is None:
         missing.append("Giá phải lớn hơn 0")
+    elif problem := price_problem(price, area, status, rental_period):
+        missing.append(problem.rstrip('.'))
     if positive(area) is None:
         missing.append("Diện tích phải lớn hơn 0")
     images = [] if replace_images else list(existing)

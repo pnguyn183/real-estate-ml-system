@@ -507,14 +507,19 @@ def render_publication_admin(records, on_decision):
             st.info('Chưa có bảng giá tham chiếu. Không tự tạo giá Nhà nước hoặc hệ số hẻm khi thiếu nguồn.')
 
 
+def _unusual_price(record):
+    report = _mapping(record.get('pricing_review'))
+    return (_mapping(report.get('publication_gate')).get('status') == 'blocked'
+            or report.get('price_flag') == 'unusual')
+
+
 def _render_publication_queue(records, on_decision, snapshot):
     pending = [record for record in records if isinstance(record, Mapping) and record.get('id') is not None
                and record.get('publication_status') == 'pending_price_review']
     with st.container(horizontal=True, key='hn-publication-kpis'):
         st.metric('Tin chờ duyệt', len(pending), border=True)
-        st.metric('Giá bất thường', sum(_mapping(_mapping(record.get('pricing_review')).get('publication_gate')).get('status') == 'blocked'
-                                      for record in pending), border=True,
-                  help='Giá chênh quá ngưỡng so với giá tham chiếu; người đăng cần sửa trước khi duyệt.')
+        st.metric('Giá bất thường', sum(_unusual_price(record) for record in pending), border=True,
+                  help='Giá chênh nhiều so với các tin cùng khu vực hoặc giá ước tính của model.')
         st.metric('Nghi đăng lại', sum(needs_duplicate_review(record) for record in pending), border=True,
                   help='Tin giống một tin đã từng đăng hoặc bị từ chối.')
     if not pending:
@@ -533,7 +538,7 @@ def _render_publication_queue(records, on_decision, snapshot):
     if selected_filter == 'duplicates':
         pending = [record for record in pending if needs_duplicate_review(record)]
     elif selected_filter == 'blocked':
-        pending = [record for record in pending if _mapping(_mapping(record.get('pricing_review')).get('publication_gate')).get('status') == 'blocked']
+        pending = [record for record in pending if _unusual_price(record)]
     elif selected_filter != 'all':
         allowed = {'ready': {'completed'}, 'processing': {'queued', 'reviewing'}, 'failed': {'failed'}}[selected_filter]
         pending = [record for record in pending if _job_status(record) in allowed]
@@ -615,12 +620,26 @@ def _render_publication_queue(records, on_decision, snapshot):
     from homenest.national_price.national_price_view import render_verified_fact_editor
     render_verified_fact_editor(record, fingerprint, processing=processing)
     st.subheader('Quyết định', anchor=False)
+    check = _mapping(report.get('market_check'))
+    comparisons = []
     deviation = _mapping(report.get('benchmark')).get('deviation_pct')
     if type(deviation) in (int, float) and math.isfinite(deviation):
-        direction = 'cao hơn' if deviation > 0 else 'thấp hơn'
-        st.markdown(f'Giá chào **{direction} {abs(deviation):.0f}%** so với mức tham chiếu của khu vực.'
-                    if abs(deviation) >= 1 else 'Giá chào **gần bằng** mức tham chiếu của khu vực.')
-    elif not processing:
+        comparisons.append((deviation, 'mức tham chiếu đã xác minh'))
+    elif type(_mapping(check.get('catalog')).get('deviation_pct')) in (int, float):
+        bench = check['catalog']
+        comparisons.append((bench['deviation_pct'], f"{bench['sample_count']} tin cùng loại trong {bench['scope']}"))
+    if type(_mapping(check.get('model')).get('deviation_pct')) in (int, float):
+        comparisons.append((check['model']['deviation_pct'], 'giá ước tính của model'))
+    for value, against in comparisons:
+        if not math.isfinite(value):
+            continue
+        direction = 'cao hơn' if value > 0 else 'thấp hơn'
+        st.markdown(f'Giá chào **{direction} {abs(value):.0f}%** so với {against}.'
+                    if abs(value) >= 1 else f'Giá chào **gần bằng** {against}.')
+    if report.get('price_flag') == 'unusual':
+        st.warning('Giá khác thường. Nên yêu cầu người đăng kiểm tra lại giá trước khi duyệt.',
+                   icon=':material/price_change:')
+    if not comparisons and not processing:
         st.caption('Chưa có giá tham chiếu cho khu vực này; hãy tự đánh giá giá chào.')
     if not processing and not _valid_core(record, report):
         st.error('Giá hoặc diện tích của bài đăng không hợp lệ. Yêu cầu người đăng chỉnh sửa trước khi phê duyệt.')

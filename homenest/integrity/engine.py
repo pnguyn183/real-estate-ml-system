@@ -21,9 +21,11 @@ from homenest.listings.listing_review import (normalize_listing, distance_m, _no
 
 ALGORITHM_VERSION = 'listing-integrity-v1'
 POLICY_VERSION = 'integrity-policy-v1'
-MAX_RECORDS = MAX_SCAN_RECORDS = 500
-MAX_INPUT_RECORDS = 5000
-MAX_GROUPS = 500
+# Pairs are only compared inside one province (see ``_candidate_pairs``), so the scan
+# stays fast as the crawled catalogue grows.
+MAX_RECORDS = MAX_SCAN_RECORDS = 20000
+MAX_INPUT_RECORDS = 25000
+MAX_GROUPS = 2000
 _CONTENT_FIELDS = (
     'id', 'source_listing_id', 'listing_id', '_id', 'property_uid', 'title', 'description',
     'type', 'property_type', 'status', 'transaction', 'transaction_type', 'listing_type',
@@ -276,7 +278,19 @@ def _pair(left, right):
         # a precise numbered address/unit, real image + location, or independent
         # long-description/phone/precise-location corroboration.
         if not (same_address or shared or desc_match or geo is not None and geo <= 30 and phone_match):
-            return None
+            # Crawled listings rarely carry a house number, photos or a phone. Still flag the
+            # same property posted twice: same small area, same kind, almost the same size and
+            # price, and clearly similar wording. Medium confidence; an admin decides.
+            similar = _similar_listing(left, right, area_close=area_close, same_kind=same_kind,
+                                       same_province=same_province, same_street=same_street)
+            if similar is None:
+                return None
+            score, codes, reasons = similar
+            if geo is not None:
+                reasons.append(f'Khoảng cách từ hai tọa độ được ghi chính xác: {geo:.0f} m (đường chim bay).')
+            reasons.append('Không có số nhà/ảnh/điện thoại để đối chiếu; cần admin xem hai tin trước khi kết luận.')
+            return {'left_key': left['key'], 'right_key': right['key'], 'score': score, 'kind': kind,
+                    'codes': codes, 'reasons': reasons, 'distance_m': geo, 'physical_conflict': physical_conflict}
         title = _similarity(lf['title'], rf['title'])
         union = lf['words'] | rf['words']
         desc_similarity = len(lf['words'] & rf['words']) / len(union) if union else 0.0
@@ -294,7 +308,11 @@ def _pair(left, right):
         elif shared:
             score, kind, codes, reasons = .35, 'evidence_reuse', ['shared_image_uncertain_identity'], ['Có ảnh dùng chung nhưng chưa đủ bằng chứng xác định cùng tài sản; ảnh có thể là ảnh dự án hoặc minh họa.']
         else:
-            return None
+            similar = _similar_listing(left, right, area_close=area_close, same_kind=same_kind,
+                                       same_province=same_province, same_street=same_street)
+            if similar is None:
+                return None
+            score, codes, reasons = similar
         if shared:
             codes.append('shared_image')
         if desc_match:
@@ -306,6 +324,53 @@ def _pair(left, right):
     reasons.append('Giá không được dùng để xác định danh tính; điểm quy tắc không phải xác suất trùng.')
     return {'left_key': left['key'], 'right_key': right['key'], 'score': score, 'kind': kind,
             'codes': codes, 'reasons': reasons, 'distance_m': geo, 'physical_conflict': physical_conflict}
+
+
+def _same_ward(left, right):
+    lw = _norm(left['raw'].get('ward_code') or left['raw'].get('ward'))
+    rw = _norm(right['raw'].get('ward_code') or right['raw'].get('ward'))
+    return bool(lw and lw == rw)
+
+
+def _similar_listing(left, right, *, area_close, same_kind, same_province, same_street):
+    """Medium-confidence duplicate for listings without numbered address, photo or phone."""
+    if not (same_province and same_kind and left['status'] and left['status'] == right['status']):
+        return None
+    if left['type'] == 'Căn hộ':
+        # Units in one building share text, size and price; without a unit number this is
+        # not evidence of the same apartment (the original rules handle numbered units).
+        return None
+    if not (same_street or _same_ward(left, right)):
+        return None
+    lp, rp = left.get('price'), right.get('price')
+    la, ra = left.get('area'), right.get('area')
+    if not all(type(v) in (int, float) and v > 0 for v in (lp, rp, la, ra)):
+        return None
+    size_close = abs(la - ra) / max(la, ra) <= .03
+    price_close = abs(lp - rp) / max(lp, rp) <= .05
+    if not (size_close and price_close and area_close):
+        return None
+    lf, rf = left['_facts'], right['_facts']
+    title = _similarity(lf['title'], rf['title'])
+    union = lf['words'] | rf['words']
+    words = len(lf['words'] & rf['words']) / len(union) if union else 0.0
+    same_text = bool(lf['description']) and lf['description'] == rf['description']
+    # Brokers reuse title templates ("BÁN ĐẤT … DT 80M NGANG 5M") for different plots, so a
+    # listing on another street needs near-identical wording, not just a similar title.
+    named_streets_differ = bool(_street(left['street']) and _street(right['street']) and not same_street)
+    if named_streets_differ and not same_text:
+        return None
+    title_needed, words_needed = (.6, .8) if same_street else (.85, .9)
+    if not (same_text or title >= title_needed or words >= words_needed):
+        return None
+    reasons = ['Cùng khu vực, cùng loại; diện tích lệch dưới 3% và giá lệch dưới 5%.']
+    if same_text:
+        reasons.append('Mô tả giống hệt nhau.')
+    elif title >= .6:
+        reasons.append(f'Tiêu đề giống nhau khoảng {title * 100:.0f}%.')
+    else:
+        reasons.append(f'Mô tả trùng khoảng {words * 100:.0f}% từ ngữ.')
+    return (.8 if same_text else .7), ['similar_listing_same_area'], reasons
 
 
 def _conflict(code, field, members, values, message, *, severity='medium', critical=True, resolution=None):
@@ -500,6 +565,37 @@ def _group(records, edges, quality, now, *, kind='duplicate_candidate'):
     return group
 
 
+def _candidate_pairs(listings):
+    """Pairs worth comparing: same province, or same source URL, or province unknown.
+
+    Two listings in different provinces cannot be the same property, so skipping those
+    pairs changes no result while turning an all-pairs scan into many small ones.
+    """
+    buckets, unknown, by_url = {}, [], {}
+    for record in listings:
+        province = _province(record.get('province'))
+        (buckets.setdefault(province, []) if province else unknown).append(record)
+        if record.get('url'):
+            by_url.setdefault(record['url'], []).append(record)
+    seen = set()
+    groups = list(buckets.values()) + [unknown]
+    for group in groups:
+        yield from _new_pairs(combinations(group, 2), seen)
+    # Listings without a province can still be duplicates of a located one.
+    located = [record for group in buckets.values() for record in group]
+    yield from _new_pairs(((left, right) for left in unknown for right in located), seen)
+    for group in by_url.values():
+        yield from _new_pairs(combinations(group, 2), seen)
+
+
+def _new_pairs(pairs, seen):
+    for left, right in pairs:
+        key = tuple(sorted((left['key'], right['key'])))
+        if key not in seen:
+            seen.add(key)
+            yield (left, right) if left['key'] <= right['key'] else (right, left)
+
+
 def scan_integrity(records, *, now=None):
     """Analyze a bounded snapshot without modifying records or accepting decisions."""
     moment = _moment(now)
@@ -508,7 +604,7 @@ def scan_integrity(records, *, now=None):
     training = {record['key']: _base_disposition(record, quality[record['key']]) for record in listings}
     by_key = {record['key']: record for record in listings}
     edges, reused = {}, []
-    for left, right in combinations(listings, 2):
+    for left, right in _candidate_pairs(listings):
         if left['_facts']['synthetic'] or right['_facts']['synthetic']:
             continue
         if pair := _pair(left, right):

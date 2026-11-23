@@ -89,6 +89,7 @@ class UserValuationUITests(unittest.TestCase):
         self.assertEqual(self.app.selectbox(key=prefix+'_context_access_type').value, 'alley')
         self.assertEqual(self.app.number_input(key=prefix+'_context_alley_width_m').value, 3.5)
         self.assertEqual(storage.load_properties(), before)
+        self.app.selectbox(key=prefix+'_price_unit').set_value('đồng')
         self.app.number_input(key=prefix+'_price').set_value(2_300_000_000)
         self.app.text_input(key=prefix+'_contact').set_value('0900000000')
         self.app.text_area(key=prefix+'_description').set_value('Mô tả tài sản của chủ sở hữu để gửi Admin kiểm duyệt.')

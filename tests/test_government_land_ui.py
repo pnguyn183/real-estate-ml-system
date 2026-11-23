@@ -39,6 +39,7 @@ class GovernmentLandUITests(unittest.TestCase):
         self.app.text_input(key=prefix+'_contact').set_value('0912345678')
         self.app.text_area(key=prefix+'_description').set_value('Fixture for source-bound government price review.')
         self.app.selectbox(key=prefix+'_type').select('Đất nền')
+        self.app.selectbox(key=prefix+'_price_unit').set_value('đồng')
         self.app.number_input(key=prefix+'_price').set_value(10_000_000_000)
         self.app.number_input(key=prefix+'_area').set_value(100.0)
         self.fixture.fill_editor_address(province='79',ward=WARD.code,street=subject()['street'])
@@ -59,6 +60,7 @@ class GovernmentLandUITests(unittest.TestCase):
         self.assertEqual(preview['market_price']['status'],'insufficient_data')
         self.assertTrue(any('không đồng nghĩa' in row.value for row in self.app.caption))
         # An edit invalidates the preview before any new request is made.
+        self.app.selectbox(key=prefix+'_price_unit').set_value('đồng')
         self.app.number_input(key=prefix+'_price').set_value(20_000_000_000).run()
         self.assertFalse(any(row.label=='Giá đất Nhà nước /m²' for row in self.app.metric))
         self.app.button(key='submit_editor').click().run()
