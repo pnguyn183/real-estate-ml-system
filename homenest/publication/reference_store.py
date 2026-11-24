@@ -30,7 +30,13 @@ MAX_ROWS = 1000
 MAX_BYTES = 2 * 1024 * 1024
 PROPERTY_TYPES = ('Căn hộ', 'Nhà phố', 'Đất nền', 'Biệt thự', 'Khác')
 DEFAULT_POLICY = {'tolerance_pct': 20.0, 'missing_reference_action': 'hold',
-                  'market_max_age_days': 90, 'min_market_samples': 3}
+                  'market_max_age_days': 90, 'min_market_samples': 3,
+                  # 'manual': every listing waits for an administrator.
+                  # 'auto_when_clear': the review agent publishes listings with valid data,
+                  # no unusual price and no duplicate suspicion; the rest still wait.
+                  'publication_mode': 'manual'}
+PUBLICATION_MODES = {'manual': 'Luôn chờ quản trị viên duyệt',
+                     'auto_when_clear': 'Tự đăng khi tin hợp lệ và không có dấu hiệu bất thường'}
 _TEXT_FIELDS = ('province', 'ward', 'street', 'segment_from', 'segment_to', 'land_use',
                 'property_type', 'access_type', 'source_kind', 'area_basis', 'transaction',
                 'price_period', 'document_number', 'source_clause', 'source_url',
@@ -221,7 +227,19 @@ def normalize_policy(changes, *, current=None):
     for field, lower, upper in (('market_max_age_days', 1, 365), ('min_market_samples', 3, 20)):
         if type(policy[field]) is not int or not lower <= policy[field] <= upper:
             raise ValueError('Khoảng thời gian hoặc số mẫu thị trường nằm ngoài phạm vi cho phép.')
+    if policy['publication_mode'] not in PUBLICATION_MODES:
+        raise ValueError('Chế độ đăng tin không hợp lệ.')
     return policy
+
+
+def publication_mode(path=None):
+    """Current publication mode; 'manual' whenever the policy cannot be read."""
+    try:
+        with PublicationReferenceStore(path)._connection() as connection:
+            row = connection.execute('SELECT policy FROM publication_reference_meta WHERE id=1').fetchone()
+        return normalize_policy(json.loads(row[0])).get('publication_mode', 'manual')
+    except Exception:  # noqa: BLE001 - fail closed: listings keep waiting for an admin
+        return 'manual'
 
 
 def database_path():

@@ -134,8 +134,13 @@ def render_editor(properties):
                                  accept_multiple_files=True, max_upload_size=5,
                                  help="Mỗi ảnh tối đa 5 MB. Ảnh được kiểm tra và gỡ metadata trước khi lưu.",
                                  key=f"{prefix}_images")
-    st.caption('Sau khi gửi, HomeNest kiểm tra thông tin và giá rồi chuyển cho quản trị viên duyệt. '
-               'Tin sẽ hiện công khai ngay khi được duyệt.')
+    from homenest.publication.reference_store import publication_mode
+    if publication_mode() == 'auto_when_clear':
+        st.caption('Sau khi gửi, HomeNest kiểm tra thông tin và giá. Nếu không có dấu hiệu bất thường, tin được hiển thị '
+                   'ngay; nếu có, tin chờ quản trị viên duyệt.')
+    else:
+        st.caption('Sau khi gửi, HomeNest kiểm tra thông tin và giá rồi chuyển cho quản trị viên duyệt. '
+                   'Tin sẽ hiện công khai ngay khi được duyệt.')
     submitted = st.button("Gửi lại để duyệt" if prop else "Đăng tin", type="primary",
                           icon=icon("save" if prop else "publish"), width="stretch", key="submit_editor")
     with st.container(horizontal=True):

@@ -54,7 +54,8 @@ class PublicationReferenceStoreTests(unittest.TestCase):
         self.assertEqual(result['references'], [])
         self.assertEqual(result['revision'], 0)
         self.assertEqual(result['policy'], {'tolerance_pct': 20.0, 'missing_reference_action': 'hold',
-                                          'market_max_age_days': 90, 'min_market_samples': 3})
+                                          'market_max_age_days': 90, 'min_market_samples': 3,
+                                          'publication_mode': 'manual'})
 
     def test_locality_query_keeps_other_provinces_out_of_the_engine_scan_budget(self):
         from homenest.publication.price_review import review_publication_price

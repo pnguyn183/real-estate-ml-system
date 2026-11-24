@@ -142,6 +142,38 @@ def _object(value):
     return value if isinstance(value, dict) else {}
 
 
+def auto_publication_blockers(record):
+    """Reasons a reviewed listing may NOT be published without an administrator."""
+    report = _object(record.get('pricing_review'))
+    duplicate = _object(record.get('duplicate_review'))
+    reasons = []
+    if not _valid_core(record) or report.get('invalid_core_fields'):
+        reasons.append('Giá, diện tích hoặc loại tin chưa hợp lệ.')
+    if _object(report.get('publication_gate')).get('status') == 'blocked':
+        reasons.append('Giá không hợp lý theo nguồn đối chiếu đã xác minh.')
+    if report.get('price_flag') == 'unusual' or _object(report.get('market_check')).get('status') == 'unusual':
+        reasons.append('Giá chào khác thường so với thị trường hoặc bảng giá đất Nhà nước.')
+    if duplicate.get('status') != 'clear':
+        reasons.append('Có dấu hiệu đăng lại hoặc chưa kiểm tra được lịch sử đăng tin.')
+    if report.get('fingerprint') is None or report.get('record_fingerprint') != _fingerprint(record):
+        reasons.append('Kết quả rà soát không khớp nội dung tin hiện tại.')
+    return reasons
+
+
+def _auto_publish(record):
+    stamp = _stamp()
+    report = _object(record.get('pricing_review'))
+    audit = {'decision': 'approve', 'actor': 'system:auto-publish', 'reviewed_at': stamp,
+             'reason': 'Hệ thống tự đăng: dữ liệu hợp lệ, giá không bất thường, không nghi đăng lại.',
+             'review_fingerprint': report.get('fingerprint'), 'reference_revision': report.get('reference_revision'),
+             'duplicate_fingerprint': _object(record.get('duplicate_review')).get('fingerprint'),
+             'duplicate_confirmed': False, 'duplicate_resolution': None, 'automatic': True}
+    history = record.get('publication_history') if isinstance(record.get('publication_history'), list) else []
+    return {**record, 'publication_status': 'published', 'published_at': stamp, 'updated_at': stamp,
+            'admin_price_decision': audit, 'publication_history': [*history[-19:], audit],
+            'auto_publication': {'status': 'published', 'checked_at': stamp, 'reasons': []}}
+
+
 def queue_publication(record):
     """Prepare a private durable job; caller commits this record before waking worker."""
     if not isinstance(record, dict) or not _valid_core(record):
@@ -163,6 +195,7 @@ def queue_publication(record):
               'duplicate_review': {'status': 'pending', 'matches': [], 'candidate_count': 0}}
     result.pop('admin_price_decision', None)
     result.pop('published_at', None)
+    result.pop('auto_publication', None)
     return result
 
 
@@ -309,6 +342,13 @@ def process_pending_publications(*, limit=5):
                     job['error'] = 'Chưa hoàn tất rà soát tự động. Admin cần kiểm tra thủ công hoặc yêu cầu rà soát lại.'
                 updated = {**current, 'pricing_review': report, 'publication_review_job': job,
                            'duplicate_review': duplicate}
+                mode = _object(_object(snapshot).get('policy')).get('publication_mode', 'manual') if snapshot else 'manual'
+                if not failed and mode == 'auto_when_clear':
+                    blockers = auto_publication_blockers(updated)
+                    if not blockers:
+                        updated = _auto_publish(updated)
+                    else:
+                        updated['auto_publication'] = {'status': 'held', 'checked_at': _stamp(), 'reasons': blockers}
                 storage._save_json(data_path, [updated if item.get('id') == updated['id'] else item for item in records])
                 completed += 1
     finally:

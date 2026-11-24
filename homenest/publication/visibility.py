@@ -13,7 +13,8 @@ _MODERATION_PUBLIC_STATES = frozenset({'published', 'approved', 'accepted', 'ver
 _TRUE = frozenset({'true', '1', 'yes'})
 _FALSE = frozenset({'false', '0', 'no'})
 _PRIVATE_REVIEW_FIELDS = frozenset({'pricing_review', 'publication_review_job', 'duplicate_review',
-                                  'publication_history', 'admin_price_decision', 'property_uid'})
+                                  'publication_history', 'admin_price_decision', 'property_uid',
+                                  'auto_publication'})
 
 
 def _state(value):

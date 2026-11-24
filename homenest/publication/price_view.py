@@ -436,6 +436,29 @@ def _select_pending(identifier):
     st.session_state.publication_pending_id = identifier
 
 
+def _render_publication_mode(store, policy):
+    """Let the administrator choose: every listing waits, or clear listings go live automatically."""
+    from homenest.publication.reference_store import PUBLICATION_MODES
+    current = policy.get('publication_mode', 'manual')
+    with st.container(border=True):
+        st.markdown('**Chế độ đăng tin**')
+        with st.form('publication_mode_form', border=False):
+            mode = st.radio('Khi thành viên gửi tin', list(PUBLICATION_MODES), format_func=PUBLICATION_MODES.get,
+                            index=list(PUBLICATION_MODES).index(current), key='publication_mode_choice',
+                            label_visibility='collapsed')
+            st.caption('Ở chế độ tự đăng, tin chỉ được hiển thị ngay khi Agent không thấy vấn đề: dữ liệu hợp lệ, giá không '
+                       'khác thường so với thị trường và bảng giá đất Nhà nước, không nghi đăng lại. Tin có dấu hiệu bất '
+                       'thường vẫn chờ bạn duyệt. Bạn có thể sửa hoặc xóa tin đã tự đăng ở trang Tin đăng.')
+            if st.form_submit_button('Lưu chế độ', key='publication_mode_save', disabled=False):
+                if mode != current:
+                    try:
+                        store.save_policy({'publication_mode': mode}, actor=_admin_actor())
+                        st.session_state._publication_admin_notice = 'Đã đổi chế độ đăng tin: ' + PUBLICATION_MODES[mode] + '.'
+                        st.rerun()
+                    except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+                        _mutation_error(error)
+
+
 def render_publication_admin(records, on_decision):
     try:
         _admin_actor()
@@ -456,6 +479,7 @@ def render_publication_admin(records, on_decision):
         return
     if message := st.session_state.pop('_publication_admin_notice', None):
         st.success(literal_text(message))
+    _render_publication_mode(store, snapshot['policy'])
     if any(isinstance(record, Mapping) and record.get('publication_status') == 'pending_price_review'
            and _job_status(record) in {'queued', 'reviewing'} for record in records):
         _watch_publication_queue(_queue_revision(records), uuid4().hex)
@@ -650,6 +674,10 @@ def _render_publication_queue(records, on_decision, snapshot):
     from homenest.national_price.national_price_view import render_verified_fact_editor
     render_verified_fact_editor(record, fingerprint, processing=processing)
     st.subheader('Quyết định', anchor=False)
+    held = _mapping(record.get('auto_publication'))
+    if held.get('status') == 'held' and held.get('reasons'):
+        st.info('Chế độ tự đăng đang bật nhưng tin này cần bạn duyệt vì: ' + ' '.join(map(str, held['reasons'])),
+                icon=':material/pause_circle:')
     check = _mapping(report.get('market_check'))
     comparisons = []
     deviation = _mapping(report.get('benchmark')).get('deviation_pct')
