@@ -223,6 +223,10 @@ def login_account(email, password):
     })
 
 
+def login_with_google(id_token):
+    return post_public('/api/v1/auth/google', {'id_token': id_token})
+
+
 def request_password_reset(email):
     return post_public('/api/v1/auth/password-reset/request', {'email': email})
 

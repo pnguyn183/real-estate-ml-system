@@ -22,6 +22,21 @@ def oidc_auth_configured():
     return all(auth.get(key) for key in required)
 
 
+GOOGLE_METADATA_PREFIX = "https://accounts.google.com/"
+
+
+def google_auth_enabled():
+    """True when [auth] points at Google: then st.login() is "Tiếp tục với Google" for every member.
+
+    A Google sign-in is exchanged for an ordinary HomeNest account session, so the raw Google
+    identity is never used as an API identity or mapped to staff roles.
+    """
+    if not oidc_auth_configured():
+        return False
+    auth = st.secrets.get("auth", {})
+    return isinstance(auth, Mapping) and str(auth.get("server_metadata_url", "")).startswith(GOOGLE_METADATA_PREFIX)
+
+
 def oidc_id_token_exposed():
     auth = st.secrets.get("auth", {})
     exposed = auth.get("expose_tokens", []) if isinstance(auth, Mapping) else []
@@ -62,7 +77,7 @@ def current_identity():
         st.session_state.clear()
         st.session_state.update(auth_notice=notice, public_page="auth", auth_screen="login")
         return None
-    if not oidc_auth_configured() or not st.user.is_logged_in:
+    if not oidc_auth_configured() or google_auth_enabled() or not st.user.is_logged_in:
         return None
     claims = st.user.to_dict()
     try:
@@ -97,7 +112,7 @@ def api_bearer_token():
         if not token:
             raise RuntimeError("Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.")
         return token
-    if oidc_auth_configured() and st.user.is_logged_in:
+    if oidc_auth_configured() and not google_auth_enabled() and st.user.is_logged_in:
         try:
             return st.user.tokens["id"]
         except KeyError as error:

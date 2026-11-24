@@ -56,6 +56,9 @@ def logout():
         browser_auth.queue_cookie_clear()
     if oidc_session:
         st.logout()
+    else:
+        from homenest.auth.google_login_view import queue_google_logout
+        queue_google_logout()
 
 
 def clear_route_url():

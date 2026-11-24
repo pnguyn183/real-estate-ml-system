@@ -14,6 +14,7 @@ from homenest.auth.registration_verification_api import (
     resend_registration,
     verify_registration)
 from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field
 from homenest.api.deps import (
     current_principal,
     require_roles,
@@ -63,6 +64,25 @@ def login(request: LoginRequest):
                             headers={'WWW-Authenticate': 'Bearer'})
     user, session_version = authenticated
     return {**identity_user(user), **issue_token(user, session_version=session_version)}
+
+
+class GoogleLoginRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    id_token: str = Field(min_length=20, max_length=8192)
+
+
+@router.post('/api/v1/auth/google')
+def login_with_google(request: GoogleLoginRequest):
+    """Exchange a verified Google ID token for an ordinary HomeNest session."""
+    from homenest.auth.google_login import google_account, verify_google_id_token
+    identity = verify_google_id_token(request.id_token)
+    store = AccountStore()
+    try:
+        user, session_version, created = google_account(identity, store=store, users_transaction=transaction,
+                                                        load_profiles=load_users, persist_profiles=save_users)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return {**identity_user(user), **issue_token(user, session_version=session_version or 0), 'created': created}
 
 
 @router.get('/api/v1/auth/me')

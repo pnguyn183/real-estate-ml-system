@@ -10,7 +10,8 @@ from homenest.admin.admin_accounts import render_accounts
 from homenest.admin.admin_pages import (render_admin_overview, render_duplicates, render_reports,
                                         render_settings)
 from homenest.auth import browser_auth
-from homenest.auth.login_view import render_login, set_auth_screen
+from homenest.auth.google_login_view import complete_google_login, finish_google_logout
+from homenest.auth.login_view import establish_internal_session, render_login, set_auth_screen
 from homenest.auth.session_auth import current_identity
 from homenest.community.feedback_view import render_admin_feedback, render_feedback_invitation
 from homenest.community.forum_page import render_forum
@@ -40,6 +41,7 @@ if st.session_state.pop("_clear_auth_form", False):
     for key in ("login_password", "register_password", "register_password_confirm"):
         st.session_state.pop(key, None)
 browser_auth.restore_login()
+complete_google_login(establish_internal_session)
 identity = current_identity()
 if identity is None and st.session_state.get("auth_notice") and browser_auth.enabled():
     browser_auth.queue_cookie_clear()
@@ -95,6 +97,7 @@ if st.session_state.logged_in and st.session_state.role != 'Admin' and st.sessio
     # Older bookmarks return to the app; satisfaction is now an automatic prompt.
     navigate('overview')
 browser_auth.sync_cookie()
+finish_google_logout()
 if not st.session_state.logged_in:
     if st.session_state.public_page == "auth":
         render_login(public_properties)

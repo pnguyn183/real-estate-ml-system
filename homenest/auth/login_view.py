@@ -2,10 +2,12 @@
 import streamlit as st
 
 from homenest.auth import browser_auth
+from homenest.auth.google_login_view import render_google_button
 from homenest.auth.password_reset_view import clear_password_reset_state, render_password_reset
 from homenest.auth.registration_verification_view import (clear_registration_state,
                                                           render_registration)
-from homenest.auth.session_auth import oidc_auth_configured, oidc_id_token_exposed
+from homenest.auth.session_auth import (google_auth_enabled, oidc_auth_configured,
+                                         oidc_id_token_exposed)
 from homenest.integrations.api_client import login_account, ValuationAPIError
 from homenest.ui.data import load_users
 from homenest.ui.navigation import allowed_view, clear_route_url, write_route_url
@@ -146,19 +148,23 @@ def render_login(properties):
                 st.button("Quay lại đăng nhập", icon=icon("arrow_back"),
                           on_click=set_auth_screen, args=("login",),
                           key="back_to_login")
+                if google_auth_enabled():
+                    render_google_button(register=True)
                 st.caption("Mật khẩu cần dài ít nhất 12 ký tự.")
                 render_user_registration()
             else:
                 render_internal_login()
                 st.button("Quên tài khoản", icon=icon("lock_reset"), key="forgot_account",
                           type="tertiary", on_click=set_auth_screen, args=("recovery",))
+                if google_auth_enabled():
+                    render_google_button()
                 with st.container(horizontal=True, key="hn-register-prompt"):
                     st.caption("Chưa có tài khoản?")
                     st.button("Tạo tài khoản", icon=icon("person_add"),
                               on_click=set_auth_screen, args=("register",),
                               key="show_register")
 
-        if oidc_auth_configured() and not is_recovery:
+        if oidc_auth_configured() and not google_auth_enabled() and not is_recovery:
             with right:
                 st.divider()
                 st.caption("Dành cho nhân viên và quản trị viên được cấp quyền.")

@@ -1384,6 +1384,31 @@
   padding-top: 0.8rem;
 }
 
+.hn-auth-or {
+  align-items: center;
+  color: var(--hn-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 0.75rem;
+  margin: 0.4rem 0 0.1rem;
+}
+
+.hn-auth-or::before,
+.hn-auth-or::after {
+  border-top: 1px solid #dce2ec;
+  content: "";
+  flex: 1;
+}
+
+.st-key-google_login button,
+.st-key-google_register button {
+  background: #fff;
+  border: 1px solid #c9d1dd;
+  border-radius: 8px;
+  font-weight: 600;
+  min-height: 3.05rem;
+}
+
 .st-key-hn-market-kpis {
   gap: 0.8rem;
   margin: 0.35rem 0 1.4rem;
