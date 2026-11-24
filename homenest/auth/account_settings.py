@@ -5,6 +5,7 @@ from html import escape
 
 import streamlit as st
 
+from homenest.auth.registration_profile import normalize_registration_phone
 from homenest.paths import PROJECT_ROOT
 from homenest.data import storage
 from homenest.media.account_media import save_account_images
@@ -56,6 +57,8 @@ def _save_settings(profile, **changes):
         raise ValueError("Họ và tên cần có từ 1 đến 120 ký tự.")
     if len(payload["phone"]) > 30 or len(payload["bio"]) > 2000:
         raise ValueError("Thông tin liên hệ hoặc giới thiệu vượt quá độ dài cho phép.")
+    if payload["phone"].strip() and "phone" in changes:
+        payload["phone"] = normalize_registration_phone(payload["phone"].strip())
     if payload["default_listing_status"] not in {"Bán", "Cho thuê"}:
         raise ValueError("Nhu cầu mặc định không hợp lệ.")
     if type(payload["page_size"]) is not int or payload["page_size"] not in {9, 18, 27}:
@@ -231,6 +234,8 @@ def render_account_settings(*, on_logout):
                                 st.error("Mật khẩu nhập lại chưa khớp.")
                             elif not current or not new:
                                 st.error("Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.")
+                            elif not 12 <= len(new) <= 128:
+                                st.error("Mật khẩu mới cần có từ 12 đến 128 ký tự.")
                             else:
                                 try:
                                     change_account_password(current, new, api_bearer_token())

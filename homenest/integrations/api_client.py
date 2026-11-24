@@ -44,9 +44,12 @@ def _error_message(response, path=''):
     if status == 400 and isinstance(detail, str):
         return detail
     if status == 422:
+        if isinstance(detail, str) and detail.strip():
+            # The API already wrote a plain Vietnamese sentence for this field.
+            return detail.strip()
         if isinstance(detail, list):
             detail = "; ".join(
-                str(item.get("msg", "Dữ liệu không hợp lệ"))
+                str(item.get("msg", "Dữ liệu không hợp lệ")).removeprefix("Value error, ").rstrip(".")
                 for item in detail if isinstance(item, dict)
             )
         return f'Dữ liệu gửi tới dịch vụ không hợp lệ: {detail or "hãy kiểm tra các trường nhập"}.'

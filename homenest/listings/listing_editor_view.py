@@ -7,6 +7,7 @@ import streamlit as st
 from homenest.portal.editor_context import render_context, validate_context
 from homenest.admin import admin_dashboard
 from homenest.admin.admin_ui import positive
+from homenest.auth.registration_profile import normalize_registration_phone
 from homenest.auth.session_auth import current_identity
 from homenest.data import storage
 from homenest.data.storage import DataStoreError, transaction
@@ -171,6 +172,13 @@ def render_editor(properties):
     if any(isinstance(value, str) and len(value) > limit
            for value, limit in ((title, 200), (contact, 40), (description, 10000))):
         missing.append('Tiêu đề, liên hệ hoặc mô tả vượt quá độ dài cho phép')
+    # A new or changed contact must be a callable Vietnamese number; untouched older
+    # records (for example imported market listings) keep their stored contact text.
+    if isinstance(contact, str) and contact.strip() and contact.strip() != str(defaults.get("contact", "")).strip():
+        try:
+            normalize_registration_phone(contact.strip())
+        except ValueError:
+            missing.append("Số điện thoại liên hệ chưa hợp lệ (ví dụ 0912345678 hoặc +84912345678)")
     if positive(price) is None:
         missing.append("Giá phải lớn hơn 0")
     elif problem := price_problem(price, area, status, rental_period):

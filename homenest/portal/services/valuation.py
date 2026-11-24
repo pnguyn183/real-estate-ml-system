@@ -50,6 +50,11 @@ def normalize_subject(subject):
             raise ValueError
     except (TypeError, ValueError, OverflowError) as error:
         raise PortalError('Diện tích: cần là số dương hữu hạn, không vượt quá 1 tỷ m².') from error
+    # Built property far above these sizes is almost surely a typo (an extra zero, or m² vs ha).
+    built_limit = {'Căn hộ': 2_000, 'Nhà phố': 10_000, 'Biệt thự': 20_000}.get(result['type'])
+    if built_limit and area > built_limit:
+        raise PortalError(f'Diện tích {area:,.0f} m² vượt mức hợp lý cho {result["type"].lower()} '
+                          f'(tối đa {built_limit:,} m²). Vui lòng kiểm tra lại diện tích.'.replace(',', '.'))
     result['area'] = area
     # Codes, when supplied, must agree with their names and with one another.
     province = resolve_province(result.get('province_code') or result.get('province'))

@@ -10,7 +10,7 @@ from homenest.integrations.api_client import (ValuationAPIError, admin_create_us
                         admin_update_user, admin_user_detail)
 from homenest.admin.admin_ui import admin_heading, normalized
 from homenest.auth.session_auth import api_bearer_token
-from homenest.auth.registration_profile import PURPOSE_LABELS
+from homenest.auth.registration_profile import PURPOSE_LABELS, normalize_registration_phone
 
 
 DETAIL_FIELDS = (
@@ -220,7 +220,15 @@ def render_accounts(on_open_listing):
                                                   icon=":material/save:", key="account_update_submit")
             st.text("Tỉnh/thành phố: " + (str(profile.get("city") or "Chưa cập nhật")))
             st.text("Nhu cầu sử dụng: " + PURPOSE_LABELS.get(profile.get("purpose"), "Chưa cập nhật"))
-            if submitted:
+            phone_problem = None
+            if submitted and (phone or "").strip() and (phone or "").strip() != str(profile.get("phone") or "").strip():
+                try:
+                    phone = normalize_registration_phone((phone or "").strip())
+                except ValueError as error:
+                    phone_problem = str(error)
+            if submitted and phone_problem:
+                st.error(phone_problem)
+            elif submitted:
                 try:
                     admin_update_user(selected, {"full_name": (name or "").strip(), "phone": (phone or "").strip(),
                                                  "bio": (bio or "").strip(), "admin_note": (note or "").strip()}, token)
@@ -331,6 +339,8 @@ def render_account_access(user, token):
                 st.error("Hai mật khẩu không trùng khớp.")
             elif not confirmed or not reason.strip():
                 st.error("Vui lòng nhập lý do và đánh dấu xác nhận đặt lại mật khẩu.")
+            elif not 12 <= len(password) <= 128:
+                st.error("Mật khẩu cần có từ 12 đến 128 ký tự.")
             else:
                 try:
                     admin_reset_user_password(user["email"], password, reason.strip(), token)

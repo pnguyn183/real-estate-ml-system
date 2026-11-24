@@ -97,14 +97,17 @@ def render_explore(records, ui):
     try:
         filters = filter_controls(property_types=[row['type'] for row in records if isinstance(row.get('type'), str)])
     except ValidationError as error:
-        st.warning('; '.join(item['msg'] for item in error.errors()))
+        st.warning('; '.join(item['msg'].removeprefix('Value error, ') for item in error.errors()))
         return
     matches = matching_listings(records, filters)
     with st.expander('Lưu bộ lọc này', icon=':material/bookmark_add:'):
         name = st.text_input('Tên bộ lọc', max_chars=100, key='cp_search_name')
         if st.button('Lưu tìm kiếm', key='cp_search_save'):
-            client.post('/saved-searches', {'name': name, 'filters': filters.model_dump()})
-            flash('Đã lưu bộ lọc. Tin mới phù hợp sẽ xuất hiện trong Thông báo khi cập nhật.')
+            if not name.strip():
+                st.warning('Vui lòng nhập tên bộ lọc trước khi lưu.')
+            else:
+                client.post('/saved-searches', {'name': name.strip(), 'filters': filters.model_dump()})
+                flash('Đã lưu bộ lọc. Tin mới phù hợp sẽ xuất hiện trong Thông báo khi cập nhật.')
     st.subheader(f'{len(matches)} bất động sản phù hợp')
     if filters.order.startswith('price') and filters.transaction == 'all':
         st.caption('Giá được sắp xếp riêng trong từng nhóm mua bán và từng kỳ thuê.')
