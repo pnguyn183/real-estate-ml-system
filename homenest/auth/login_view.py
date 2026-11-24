@@ -56,6 +56,10 @@ def render_internal_login():
             width="stretch", key="account_login_submit")
     if not submitted:
         return
+    missing = [label for label, value in (("email", email.strip()), ("mật khẩu", password)) if not value]
+    if missing:
+        st.error("Vui lòng nhập " + " và ".join(missing) + ".", icon=icon("error_outline"))
+        return
     try:
         with st.spinner("Đang xác thực tài khoản…"):
             account = login_account(email.strip(), password)

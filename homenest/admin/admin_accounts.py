@@ -78,6 +78,8 @@ def render_account_create(token):
                 st.error("Hai mật khẩu không trùng khớp.")
             elif not name.strip() or not email.strip():
                 st.error("Vui lòng nhập họ tên và email đăng nhập.")
+            elif not 12 <= len(password) <= 128:
+                st.error("Mật khẩu cần có từ 12 đến 128 ký tự.")
             else:
                 try:
                     result = admin_create_user({"email": email.strip(), "full_name": name.strip(),
