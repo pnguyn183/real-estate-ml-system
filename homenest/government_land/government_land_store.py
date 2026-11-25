@@ -55,6 +55,27 @@ def government_snapshot(connection, moment, context=None):
     return {'documents':documents, 'rows':rows, 'truncated':False}
 
 
+def validity_alerts(store=None, *, now=None, within_days=7):
+    """Active documents whose legal re-check is due within `within_days` (or already lapsed).
+
+    After LEGAL_CHECK_MAX_DAYS the review agent stops using a table, silently from the
+    member's point of view, so the administrator is warned beforehand.
+    """
+    moment = now or datetime.now(timezone.utc)
+    alerts = []
+    for document in (store or GovernmentLandStore()).list_documents():
+        verification = document.get('verification') or {}
+        if document.get('status') != 'active' or not verification.get('checked_at'):
+            continue
+        expires = datetime.fromisoformat(verification['checked_at']) + timedelta(days=LEGAL_CHECK_MAX_DAYS)
+        days_left = (expires - moment).total_seconds() / 86400
+        if verification.get('legal_status') != 'current' or days_left <= within_days:
+            alerts.append({'id': document['id'], 'document_number': document['metadata'].get('document_number', ''),
+                           'expires_at': expires, 'days_left': days_left,
+                           'lapsed': days_left <= 0 or verification.get('legal_status') != 'current'})
+    return sorted(alerts, key=lambda item: item['days_left'])
+
+
 class GovernmentLandStore:
     def __init__(self, path=None):
         self.references = PublicationReferenceStore(path)

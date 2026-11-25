@@ -196,3 +196,53 @@ def test_official_table_is_not_used_without_a_usable_matching_row():
     assert street_land_evidence({**BASE, 'street': 'Đường Lê Lợi'}, _gov_snapshot())['status'] == 'no_data'
     assert street_land_evidence({**BASE, 'status': 'Cho thuê'}, _gov_snapshot())['status'] == 'not_applicable'
     assert street_land_evidence({**BASE, 'type': 'Căn hộ'}, _gov_snapshot())['status'] == 'not_applicable'
+
+
+def test_model_never_overrules_local_listings(monkeypatch):
+    # The exported model underprices central Ho Chi Minh City several times over.
+    import homenest.publication.market_check as market
+    monkeypatch.setattr(market, 'model_estimate', lambda record: {'price': 800_000_000, 'unit_price_vnd_m2': 8_000_000})
+    check = market_check(_subject(7_500_000_000), _catalog())
+    assert check['status'] == 'ok' and check['flags'] == []
+    assert check['model']['role'] == 'reference' and check['model']['agrees_with_listings'] is False
+
+
+def test_model_alone_flags_only_extreme_prices(monkeypatch):
+    import homenest.publication.market_check as market
+    monkeypatch.setattr(market, 'model_estimate', lambda record: {'price': 7_000_000_000, 'unit_price_vnd_m2': 80_000_000})
+    assert market_check(_subject(15_000_000_000), _catalog(2))['flags'] == []
+    far = market_check(_subject(40_000_000_000), _catalog(2))
+    assert far['status'] == 'unusual' and 'gấp' in far['flags'][0]
+
+
+def test_province_wide_comparison_allows_more_room():
+    rows = [{**row, 'ward': f'Phường {row["id"]}'} for row in _catalog()]
+    # 50 % above the province median: unusual within one ward, normal across a whole province.
+    assert market_check(_subject(80_000_000 * 90 * 1.5), rows, use_model=False)['flags'] == []
+    assert market_check(_subject(80_000_000 * 90 * 1.5), _catalog(), use_model=False)['status'] == 'unusual'
+
+
+def test_description_facts_are_read_only_from_explicit_wording():
+    from homenest.integrity.engine import _text_facts
+    facts = _text_facts({'description': 'Nhà 3 tầng, hẻm xe hơi, DT 4,5 x 15m, số nhà 45/12 Bành Văn Trân'}, 'Bán nhà')
+    assert facts == {'dimensions': (4.5, 15.0), 'floors': 3, 'access': 'hẻm/ngõ', 'house': '45/12'}
+    assert _text_facts({'description': 'Mặt tiền đường, ngang 5m dài 20m, 1 trệt 2 lầu, gần chợ ngoài'}, '') == \
+        {'dimensions': (5.0, 20.0), 'floors': 3, 'access': 'mặt tiền'}
+    assert _text_facts({'description': 'Nhà đẹp, giá tốt, liên hệ ngay'}, '') == {}
+
+
+def test_description_facts_confirm_or_rule_out_a_duplicate():
+    from homenest.integrity.engine import _prepare, _similar_listing
+
+    def listing(key, text):
+        return _prepare({'id': key, 'title': 'Bán nhà hẻm xe hơi Bành Văn Trân Tân Bình', 'type': 'Nhà phố',
+                         'status': 'Bán', 'price': 7_800_000_000, 'area': 90, 'street': 'Bành Văn Trân',
+                         'province': 'Thành phố Hồ Chí Minh', 'ward': 'Phường Tân Sơn Nhất', 'description': text})
+
+    def check(a, b):
+        return _similar_listing(a, b, area_close=True, same_kind=True, same_province=True, same_street=True)
+
+    same = check(listing(1, 'Nhà 3 tầng, 4,5 x 20m, hẻm xe hơi.'), listing(2, 'Cần bán gấp, 3 tầng, DT 4,5x20m, hẻm 6m.'))
+    assert same is not None and 'matching_description_facts' in same[1] and same[0] > .7
+    assert check(listing(1, 'Nhà 3 tầng, 4,5 x 20m.'), listing(2, 'Nhà 3 tầng, 5 x 18m.')) is None
+    assert check(listing(1, 'Nhà 3 tầng.'), listing(2, 'Nhà 5 tầng.')) is None

@@ -16,7 +16,7 @@ def persist_group(store, *, source='catalog', group_id='DG-test'):
     }
     report = {
         'snapshot_fingerprint': 'b' * 64,
-        'algorithm_version': 'listing-integrity-v1',
+        'algorithm_version': 'listing-integrity-v2',
         'policy_version': 'integrity-policy-v1',
         'generated_at': '2026-11-06T12:00:00+00:00',
         'groups': [group],

@@ -19,7 +19,7 @@ from homenest.listings.listing_review import (normalize_listing, distance_m, _no
                             TYPE_LABELS)
 
 
-ALGORITHM_VERSION = 'listing-integrity-v1'
+ALGORITHM_VERSION = 'listing-integrity-v2'
 POLICY_VERSION = 'integrity-policy-v1'
 # Only listings sharing evidence are compared (see ``_blocking_keys``), so the scan
 # stays fast as the crawled catalogue grows.
@@ -168,6 +168,82 @@ def _blurred(raw):
             or _norm(raw.get('address_precision')) in {'approximate', 'blurred', 'district', 'ward', 'street', 'masked'})
 
 
+_DIMENSION = re.compile(r'(\d{1,3}(?:[.,]\d{1,2})?)\s*m?\s*[x×*]\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*m?\b')
+_WIDTH = re.compile(r'\bngang\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*m')
+_LENGTH = re.compile(r'\b(?:dai|sau)\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*m')
+_FLOORS = re.compile(r'\b(\d{1,2})\s*tang\b')
+_UPPER_FLOORS = re.compile(r'\b(\d{1,2})\s*lau\b')  # "1 trệt 2 lầu": lầu does not count the ground floor
+_HOUSE_IN_TEXT = re.compile(r'\bso nha\s+(\d{1,4}[a-z]?(?:/\d{1,4}[a-z]?)*)\b')
+_ALLEY = re.compile(r'\b(?:hem|hxh|ngo|kiet)\b')
+
+
+def _fold(value):
+    """Lower-case, no accents, but keep the separators of '4,5 x 15m'."""
+    import unicodedata
+    text = unicodedata.normalize('NFKD', str(value or '').casefold().replace('đ', 'd'))
+    return ''.join(c for c in text if not unicodedata.combining(c))[:4000]
+
+
+def _float(value):
+    return float(value.replace(',', '.'))
+
+
+def _text_facts(raw, title):
+    """Facts a crawled listing usually states only in words: plot size, floors, access, house number.
+
+    Each fact is taken only from an explicit pattern ("4 x 15 m", "ngang 4m dài 15m",
+    "3 tầng", "hẻm xe hơi", "số nhà 45/12"); nothing is guessed.
+    """
+    text = _fold(str(title or '') + ' . ' + str(raw.get('description') or ''))
+    facts = {}
+    match = _DIMENSION.search(text)
+    if match:
+        width, length = _float(match[1]), _float(match[2])
+        if 1 <= width <= 100 and 1 <= length <= 300:
+            facts['dimensions'] = (min(width, length), max(width, length))
+    else:
+        width, length = _WIDTH.search(text), _LENGTH.search(text)
+        if width and length:
+            facts['dimensions'] = tuple(sorted((_float(width[1]), _float(length[1]))))
+    floors = {int(value) for value in _FLOORS.findall(text) if 1 <= int(value) <= 60}
+    floors |= {int(value) + 1 for value in _UPPER_FLOORS.findall(text) if 1 <= int(value) <= 60}
+    if len(floors) == 1:
+        facts['floors'] = floors.pop()
+    if 'mat tien' in text and not _ALLEY.search(text):
+        facts['access'] = 'mặt tiền'
+    elif _ALLEY.search(text) and 'mat tien' not in text:
+        facts['access'] = 'hẻm/ngõ'
+    house = _HOUSE_IN_TEXT.search(_norm(text))
+    if house:
+        facts['house'] = house[1]
+    return facts
+
+
+def _text_fact_comparison(lf, rf):
+    """(conflicts, agreements) between facts read from two descriptions."""
+    left, right = lf.get('text_facts') or {}, rf.get('text_facts') or {}
+    conflicts, agreements = [], []
+    if 'dimensions' in left and 'dimensions' in right:
+        same = all(abs(a - b) / max(a, b) <= .05 for a, b in zip(left['dimensions'], right['dimensions']))
+        label = '{:g} x {:g} m'
+        (agreements if same else conflicts).append(
+            'Cùng kích thước ' + label.format(*left['dimensions']) if same else
+            'Kích thước khác nhau: ' + label.format(*left['dimensions']) + ' và ' + label.format(*right['dimensions']))
+    if 'floors' in left and 'floors' in right:
+        same = left['floors'] == right['floors']
+        (agreements if same else conflicts).append(
+            f"Cùng {left['floors']} tầng" if same else f"Số tầng khác nhau: {left['floors']} và {right['floors']}")
+    if 'access' in left and 'access' in right:
+        same = left['access'] == right['access']
+        (agreements if same else conflicts).append(
+            f"Cùng lối vào {left['access']}" if same else f"Lối vào khác nhau: {left['access']} và {right['access']}")
+    if 'house' in left and 'house' in right:
+        same = left['house'] == right['house']
+        (agreements if same else conflicts).append(
+            f"Cùng số nhà {left['house']} ghi trong mô tả" if same else f"Số nhà ghi trong mô tả khác nhau: {left['house']} và {right['house']}")
+    return conflicts, agreements
+
+
 def _prepare(record):
     normalized = normalize_listing(record)
     raw = normalized['raw']
@@ -186,6 +262,7 @@ def _prepare(record):
         'images': _images(raw)[0], 'precise': _precise(raw), 'blurred': _blurred(raw),
         'publisher': _text(raw.get('user_id') or raw.get('publisher_id') or raw.get('owner_id')),
         'synthetic': _synthetic(raw), 'area_basis': _area_basis(normalized),
+        'text_facts': _text_facts(raw, normalized['title']),
     }
     return normalized
 
@@ -288,7 +365,10 @@ def _pair(left, right):
             score, codes, reasons = similar
             if geo is not None:
                 reasons.append(f'Khoảng cách từ hai tọa độ được ghi chính xác: {geo:.0f} m (đường chim bay).')
-            reasons.append('Không có số nhà/ảnh/điện thoại để đối chiếu; cần admin xem hai tin trước khi kết luận.')
+            if 'matching_description_facts' in codes:
+                reasons.append('Không có ảnh/điện thoại; đã đối chiếu kích thước, số tầng, lối vào hoặc số nhà ghi trong mô tả. Admin vẫn cần xem hai tin trước khi kết luận.')
+            else:
+                reasons.append('Không có số nhà/ảnh/điện thoại để đối chiếu; cần admin xem hai tin trước khi kết luận.')
             return {'left_key': left['key'], 'right_key': right['key'], 'score': score, 'kind': kind,
                     'codes': codes, 'reasons': reasons, 'distance_m': geo, 'physical_conflict': physical_conflict}
         title = _similarity(lf['title'], rf['title'])
@@ -363,6 +443,11 @@ def _similar_listing(left, right, *, area_close, same_kind, same_province, same_
     title_needed, words_needed = (.6, .8) if same_street else (.85, .9)
     if not (same_text or title >= title_needed or words >= words_needed):
         return None
+    # Facts stated in the two descriptions: a different plot size, floor count, access or
+    # house number means two different properties, however similar the wording.
+    conflicts, agreements = _text_fact_comparison(lf, rf)
+    if conflicts:
+        return None
     reasons = ['Cùng khu vực, cùng loại; diện tích lệch dưới 3% và giá lệch dưới 5%.']
     if same_text:
         reasons.append('Mô tả giống hệt nhau.')
@@ -370,7 +455,12 @@ def _similar_listing(left, right, *, area_close, same_kind, same_province, same_
         reasons.append(f'Tiêu đề giống nhau khoảng {title * 100:.0f}%.')
     else:
         reasons.append(f'Mô tả trùng khoảng {words * 100:.0f}% từ ngữ.')
-    return (.8 if same_text else .7), ['similar_listing_same_area'], reasons
+    codes = ['similar_listing_same_area']
+    if agreements:
+        codes.append('matching_description_facts')
+        reasons.append('Dữ kiện rút từ mô tả trùng khớp: ' + '; '.join(agreements) + '.')
+    score = (.8 if same_text else .7) + min(.1, .05 * len(agreements))
+    return round(score, 2), codes, reasons
 
 
 def _conflict(code, field, members, values, message, *, severity='medium', critical=True, resolution=None):

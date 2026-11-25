@@ -10,7 +10,7 @@ from tests.test_listing_integrity_store import decision
 def report(moment):
     return {
         'snapshot_fingerprint': 'b' * 64,
-        'algorithm_version': 'listing-integrity-v1',
+        'algorithm_version': 'listing-integrity-v2',
         'policy_version': 'integrity-policy-v1',
         'generated_at': moment.isoformat(),
         'groups': [{

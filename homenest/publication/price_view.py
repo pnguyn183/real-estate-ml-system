@@ -687,7 +687,12 @@ def _render_publication_queue(records, on_decision, snapshot):
         bench = check['catalog']
         comparisons.append((bench['deviation_pct'], f"{bench['sample_count']} tin cùng loại trong {bench['scope']}"))
     if type(_mapping(check.get('model')).get('deviation_pct')) in (int, float):
-        comparisons.append((check['model']['deviation_pct'], 'giá ước tính của model'))
+        label = 'giá ước tính của model'
+        if check['model'].get('agrees_with_listings') is False:
+            label += ' (ở khu vực này model lệch nhiều so với các tin rao, chỉ để tham khảo)'
+        elif check['model'].get('role') == 'reference':
+            label += ' (tham khảo)'
+        comparisons.append((check['model']['deviation_pct'], label))
     for value, against in comparisons:
         if not math.isfinite(value):
             continue

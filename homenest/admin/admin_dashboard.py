@@ -343,6 +343,28 @@ PUBLICATION_LABELS = {'published': 'Đang hiển thị', 'pending_price_review':
                       'changes_requested': 'Cần bổ sung', 'price_rejected': 'Bị từ chối'}
 
 
+def _render_land_validity_alerts(navigate):
+    """Warn before the review agent stops using an official land price table."""
+    try:
+        from homenest.government_land.government_land_store import validity_alerts
+        alerts = validity_alerts()
+    except Exception:  # the overview must render even if the reference DB is busy
+        return
+    for alert in alerts:
+        day = alert['expires_at'].astimezone(LOCAL_TIME).strftime('%d/%m/%Y')
+        if alert['lapsed']:
+            st.error(f"Bảng giá đất {alert['document_number']} đã quá hạn kiểm tra hiệu lực pháp lý (hạn {day}). "
+                     'Agent rà soát đang KHÔNG dùng bảng này. Hãy đối chiếu văn bản còn hiệu lực rồi ghi nhận lại.',
+                     icon=':material/gavel:')
+        else:
+            st.warning(f"Bảng giá đất {alert['document_number']} cần kiểm tra lại hiệu lực pháp lý trước {day} "
+                       f"(còn {max(1, int(alert['days_left']))} ngày). Sau hạn này Agent rà soát sẽ ngừng dùng bảng.",
+                       icon=':material/gavel:')
+    if alerts:
+        st.button('Mở trang kiểm tra hiệu lực bảng giá đất', key='admin_land_validity_open', icon=':material/open_in_new:',
+                  on_click=navigate, args=('price_review',))
+
+
 def render_overview(records, *, navigate, refresh, messages):
     admin_heading('Tổng quan quản trị', 'Những việc cần làm và tình hình hoạt động của HomeNest.')
     now = datetime.now(LOCAL_TIME)
@@ -366,6 +388,7 @@ def render_overview(records, *, navigate, refresh, messages):
 
     # 1. What needs a decision: every card opens the page where that work is done.
     _section('Việc cần xử lý', 'Bấm "Mở" để tới đúng trang xử lý.')
+    _render_land_validity_alerts(navigate)
     todo = [
         ('Tin chờ duyệt', len(pending), 'price_check', 'price_review', 'admin_publication_open',
          'Tin người dùng gửi lên, chưa hiển thị công khai.'),

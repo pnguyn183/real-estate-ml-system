@@ -11,8 +11,10 @@ import math
 from statistics import median
 
 MIN_SAMPLES = 5
-CATALOG_TOLERANCE = 0.40   # flag when the asking price per m² is 40 % above/below the local median
-MODEL_TOLERANCE = 0.60     # the model is less precise (about 27 % typical error), so allow more room
+CATALOG_TOLERANCE = 0.40   # flag when the asking price per m² is 40 % above/below the ward median
+PROVINCE_TOLERANCE = 0.60  # a province mixes central and outer wards, so allow more room
+MODEL_AGREEMENT = 0.50     # the model counts only where it is within 50 % of local listings
+MODEL_ALONE_FACTOR = 4.0   # with no local listings, flag only prices 4x above or below the model
 
 
 def _number(value):
@@ -68,7 +70,7 @@ def market_check(record, catalog, *, use_model=True):
     if bench:
         deviation = unit / bench['unit_price_vnd_m2'] - 1
         bench['deviation_pct'] = deviation * 100
-        if abs(deviation) > CATALOG_TOLERANCE:
+        if abs(deviation) > (CATALOG_TOLERANCE if bench['scope'] == 'phường/xã' else PROVINCE_TOLERANCE):
             direction = 'cao' if deviation > 0 else 'thấp'
             result['flags'].append(f"Đơn giá {direction} hơn {abs(deviation) * 100:.0f}% so với "
                                    f"{bench['sample_count']} tin cùng loại trong {bench['scope']}.")
@@ -76,9 +78,21 @@ def market_check(record, catalog, *, use_model=True):
     if model and model.get('unit_price_vnd_m2'):
         deviation = unit / model['unit_price_vnd_m2'] - 1
         model['deviation_pct'] = deviation * 100
-        if abs(deviation) > MODEL_TOLERANCE:
-            direction = 'cao' if deviation > 0 else 'thấp'
-            result['flags'].append(f"Giá chào {direction} hơn {abs(deviation) * 100:.0f}% so với giá ước tính của model.")
+        if bench:
+            # Local asking prices are the better yardstick. The model only shows whether it
+            # agrees with them here; it never adds a flag of its own (it underprices some
+            # areas, for example central Ho Chi Minh City, by several times).
+            gap = model['unit_price_vnd_m2'] / bench['unit_price_vnd_m2'] - 1
+            model['agrees_with_listings'] = abs(gap) <= MODEL_AGREEMENT
+            model['role'] = 'reference'
+        else:
+            model['role'] = 'only_reference'
+            ratio = unit / model['unit_price_vnd_m2']
+            if ratio >= MODEL_ALONE_FACTOR or ratio <= 1 / MODEL_ALONE_FACTOR:
+                direction = 'cao' if ratio > 1 else 'thấp'
+                times = ratio if ratio > 1 else 1 / ratio
+                result['flags'].append(f"Không có đủ tin cùng khu vực để so; giá chào {direction} gấp "
+                                       f"{times:.1f} lần giá ước tính của model, cần hỏi lại người đăng.")
     if result['flags']:
         result['status'] = 'unusual'
     elif not bench and not (model and model.get('unit_price_vnd_m2')):
