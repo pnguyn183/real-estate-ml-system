@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from homenest.government_land.government_land_import import normalized_text
+from homenest.government_land.government_land_import import normalized_text, street_matches
 
 # Position 4 (narrowest alley) is 0.32 × position 1 under NQ 87/2025 (Điều 6).
 # A sale priced below that per m² of the *whole* listing is below even the
@@ -31,11 +31,8 @@ def _number(value):
 
 
 def _same_street(a, b):
-    a, b = normalized_text(a), normalized_text(b)
-    if not a or not b:
-        return False
-    # Table rows sometimes carry the ward after a comma ("LÊ ĐÌNH QUẢN, PHƯỜNG CÁT LÁI").
-    return a == b or b.split(',')[0].strip() == a
+    # Exact, with a ward suffix after a comma, or equal without accents (see street_matches).
+    return street_matches(a, b)
 
 
 def street_land_evidence(record, snapshot):
@@ -80,7 +77,13 @@ def street_land_evidence(record, snapshot):
     if price is None or area is None:
         return result
     unit = price / area
-    floor = low * LOWEST_POSITION_FACTOR
+    # Tables that list every position (Đà Nẵng, Hà Nội) give the street's own lowest price;
+    # otherwise use the HCMC rule that position 4 is 0.32 × position 1.
+    lowest = [row['price_vnd_per_m2'] for row in government.get('rows', [])
+              if row.get('document_id') in documents and str(row.get('ward_code')) == ward_code
+              and row.get('land_type') == 'residential' and row.get('position_code') == 'VT4'
+              and _same_street(street, row.get('street')) and _number(row.get('price_vnd_per_m2'))]
+    floor = min(lowest) if lowest else low * LOWEST_POSITION_FACTOR
     ratio_low, ratio_high = unit / high, unit / low
     result['comparison'] = {'asking_unit_vnd_m2': unit, 'ratio_to_low': ratio_low if low == high else None,
                             'ratio_range': [ratio_low, ratio_high], 'lowest_position_vnd_m2': floor}

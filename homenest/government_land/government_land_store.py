@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from homenest.publication.reference_store import PublicationReferenceStore, _moment, _actor, LOCAL_TIME
 from homenest.government_land.government_land_import import (DocumentMetadata, extract_for_staging, normalize_government_rows,
-                                    normalized_text, MAX_DOCUMENT_ROWS)
+                                    normalized_text, street_matches, MAX_DOCUMENT_ROWS)
 
 LEGAL_CHECK_MAX_DAYS = 30
 
@@ -47,7 +47,7 @@ def government_snapshot(connection, moment, context=None):
             if context:
                 if context.get('ward_code') and context['ward_code'] != value['ward_code']:
                     continue
-                if context.get('street') and normalized_text(context['street']) != normalized_text(value['street']):
+                if context.get('street') and not street_matches(context['street'], value['street']):
                     continue
             rows.append({**value, 'document_id':stored['id']})
             if len(rows) > MAX_DOCUMENT_ROWS:

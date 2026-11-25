@@ -65,6 +65,24 @@ def normalized_text(value):
     return ' '.join(value.split())
 
 
+def _without_accents(value):
+    text = unicodedata.normalize('NFKD', value.replace('đ', 'd'))
+    return ''.join(c for c in text if not unicodedata.combining(c))
+
+
+def street_matches(listing_street, table_street):
+    """Same street in a listing and a price table row.
+
+    Exact after normalisation, or with the ward suffix some rows carry ("LÊ ĐÌNH QUẢN, PHƯỜNG
+    CÁT LÁI"), or equal once accents are removed: members often type "Ba Trieu" for "Bà Triệu".
+    """
+    a, b = normalized_text(listing_street), normalized_text(table_street)
+    if not a or not b:
+        return False
+    head = b.split(',')[0].strip()
+    return a in (b, head) or _without_accents(a) in (_without_accents(b), _without_accents(head))
+
+
 def _text(value, label, maximum=300, required=False):
     if value is None:
         value = ''

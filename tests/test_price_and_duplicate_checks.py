@@ -246,3 +246,16 @@ def test_description_facts_confirm_or_rule_out_a_duplicate():
     assert same is not None and 'matching_description_facts' in same[1] and same[0] > .7
     assert check(listing(1, 'Nhà 3 tầng, 4,5 x 20m.'), listing(2, 'Nhà 3 tầng, 5 x 18m.')) is None
     assert check(listing(1, 'Nhà 3 tầng.'), listing(2, 'Nhà 5 tầng.')) is None
+
+
+def test_street_without_accents_still_matches_the_table():
+    assert street_land_evidence({**BASE, 'street': 'Banh Van Tran'}, _gov_snapshot())['status'] == 'matched'
+    assert street_land_evidence({**BASE, 'street': 'Banh Van Tra'}, _gov_snapshot())['status'] == 'no_data'
+
+
+def test_lowest_position_comes_from_the_table_when_it_lists_vt4():
+    snapshot = _gov_snapshot()
+    snapshot['government_land']['rows'].append({**snapshot['government_land']['rows'][0], 'position_code': 'VT4',
+                                                'price_vnd_per_m2': 20_000_000})
+    # 22 triệu/m² is above this street's own VT4 (20 triệu), so it is not flagged as too low.
+    assert street_land_evidence({**BASE, 'price': 2_000_000_000}, snapshot)['flags'] == []
