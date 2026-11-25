@@ -25,11 +25,14 @@ def render_saved_searches(records, ui):
                 try:
                     filters = filter_controls('cp_edit_' + identifier, item['filters'])
                 except ValidationError as error:
-                    st.warning('; '.join(row['msg'] for row in error.errors()))
+                    st.warning('; '.join(row['msg'].removeprefix('Value error, ') for row in error.errors()))
                     filters = None
                 if st.button('Lưu thay đổi', key='cp_saved_update_' + identifier, disabled=filters is None):
-                    client.post('/saved-searches/' + identifier, {'name': name, 'filters': filters.model_dump()})
-                    flash('Đã cập nhật tìm kiếm. Các tin hiện có được dùng làm mốc theo dõi mới khi đổi điều kiện.')
+                    if not name.strip():
+                        st.warning('Vui lòng nhập tên tìm kiếm trước khi lưu.')
+                    else:
+                        client.post('/saved-searches/' + identifier, {'name': name.strip(), 'filters': filters.model_dump()})
+                        flash('Đã cập nhật tìm kiếm. Các tin hiện có được dùng làm mốc theo dõi mới khi đổi điều kiện.')
             confirmed = st.checkbox('Tôi muốn xóa bộ lọc này và thông báo liên quan', key='cp_saved_confirm_' + identifier)
             if st.button('Xóa bộ lọc', key='cp_saved_delete_' + identifier, disabled=not confirmed):
                 client.delete('/saved-searches/' + identifier)
