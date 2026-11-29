@@ -1,9 +1,10 @@
 # 🏠 Project Flow — One Visual Reference
 
 Read the large picture from left to right. **Blue** is the normal property-data
-path. **Orange** is a separate stress-test path. **Purple** is optional AI help
-for data the normal parser cannot reliably read. The AI never replaces the
-three existing processing workers.
+path. **Orange** is the isolated stress-test path. **Purple** is optional AI
+extraction for difficult text. **Green** is the load-control plane, and
+**yellow** marks research-only forecasting. Extraction and control are separate
+agents; neither replaces the three processing workers.
 
 ![End-to-end project flow](docs/assets/project-flow.svg)
 
@@ -11,12 +12,8 @@ three existing processing workers.
 
 The selected adapter set is Alonhadat, Guland and Homedy. Alonhadat/Homedy are
 configurable live sources, but automatic crawling is disabled by default.
-Guland is offline-only pending permission/live review. Batdongsan is removed
-from active selection. The optional
-[Homedy source trial](README.md#alternative-source-trial-not-scheduled-ingestion)
-only writes local files under ignored `runtime/source_trials/`; it is not
-connected to Kafka, MongoDB or training and is not a replacement data source.
-Its partial results are recorded in [source validation](docs/evidence/PIPELINE_VALIDATION_20260910.md#homedy-source-trial--2026-09-10).
+Guland remains offline-only pending permission and live review. Source status
+and restrictions are documented in [source migration](docs/SOURCE_MIGRATION.md).
 
 ## The story in plain language
 
@@ -31,72 +28,38 @@ Its partial results are recorded in [source validation](docs/evidence/PIPELINE_V
    validate it again before storing it. Failed extractions are kept for review.
 4. Training learns only from eligible real data. The application uses the
    trained price model—not an LLM—to answer the user's prediction request.
+5. Prometheus and the telemetry observer collect traffic, p95 latency, errors,
+   Kafka lag, health and resource data. When explicitly enabled, the LLM
+   Feedback Control Agent proposes typed actions that pass through deterministic
+   schema, freshness, budget, lease, RAM and dependency guards.
+6. Control actions cover the selected ingress rate, training permission,
+   processor/trainer CPU and RAM, and lifecycle of allowlisted auxiliary
+   containers. The rule-based controller is a separate comparison baseline.
+   The 5/10-minute traffic forecast remains an offline research result and is
+   not connected to the controller.
 
-Both generation and AI API calls are disabled by default. No API key is needed
-to run the normal system. Enabling real-data AI does not enable stress-data AI.
+Stress generation, Extraction API calls and LLM feedback control are disabled
+by default. No API key is needed to run the normal data pipeline. Enabling
+real-data Extraction does not enable stress-data Extraction.
 
 <details>
-<summary>Editable source of the simple visual</summary>
+<summary>Editable source of the main visual</summary>
 
-```mermaid
-flowchart LR
-    subgraph Sources["1 · COLLECT OR SIMULATE"]
-        Website["🏠 Alonhadat / Homedy<br/>live crawl opt-in"]
-        Collector["🕷️ Source adapters<br/>one canonical format v2"]
-        Offline["Guland adapter<br/>offline / permission review"]
-        Stress["🔥 Stress generator<br/>test data only"]
-        Website --> Collector
-    end
-    subgraph Inboxes["2 · SHARE THE WORK · KAFKA"]
-        RealInbox["📦 Real-listing inbox"]
-        TestInbox["📦 Separate test inbox"]
-    end
-    Workers["⚙️ Three processing workers<br/>clean · check · organize"]
-    RealDB[("🗄️ Real data<br/>MongoDB")]
-    TestDB[("🧪 Test data<br/>separate MongoDB database")]
-    Trainer["🧠 Learn from eligible REAL data"]
-    Model["🔮 Trained price model"]
-    App["🖥️ Price prediction application<br/>FastAPI + React"]
-    User["👤 User"]
-    subgraph Help["3 · OPTIONAL AI HELP · ONLY DIFFICULT DATA"]
-        Request["📨 AI request inbox"]
-        Agent["🧠 AI extraction service"]
-        LLM["☁️ External LLM API<br/>extract fields from text"]
-        Result["📬 Checked AI result inbox"]
-        Request --> Agent --> LLM
-        LLM -->|JSON response| Agent
-        Agent -->|schema and business checks| Result
-    end
-    Review["🔎 Failed extraction<br/>saved for review · DLQ"]
-    Monitoring["📊 Measurements and dashboard<br/>Prometheus + Grafana"]
-    Collector --> RealInbox --> Workers
-    Stress --> TestInbox --> Workers
-    Workers -->|valid real data| RealDB
-    Workers -->|valid synthetic data| TestDB
-    Workers -->|difficult data, when enabled| Request
-    Result -->|same workers revalidate| Workers
-    Workers -->|failed AI result| Review
-    RealDB --> Trainer --> Model --> App --> User
-    Workers -. metrics .-> Monitoring
-    Agent -. metrics .-> Monitoring
-    Stress -. metrics .-> Monitoring
-    Trainer -. metrics .-> Monitoring
-    classDef normal fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:2px
-    classDef synthetic fill:#fff7ed,stroke:#ea580c,color:#7c2d12,stroke-width:2px
-    classDef ai fill:#f3e8ff,stroke:#9333ea,color:#581c87,stroke-width:2px
-    classDef review fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
-    class Website,Collector,RealInbox,Workers,RealDB,Trainer,Model,App,User normal
-    class Stress,TestInbox,TestDB synthetic
-    class Request,Agent,LLM,Result ai
-    class Review review
+The canonical Mermaid source is
+[`docs/assets/project-flow.mmd`](docs/assets/project-flow.mmd). Regenerate the
+SVG with:
+
+```text
+npx -y @mermaid-js/mermaid-cli -i docs/assets/project-flow.mmd -o docs/assets/project-flow.svg -b white --size 3200
 ```
 
 </details>
 
 ## Technical architecture reference
 
-The existing technical diagram is retained below and extended to match the
-implemented Agent queues. Worker-to-partition arrows are illustrative: Kafka
+The detailed data-plane diagram is retained below for topic, consumer and
+storage detail. The control plane is shown in the main visual above.
+Worker-to-partition arrows are illustrative: Kafka
 assigns **nine partitions across three subscribed topics** to the three workers.
 Assignments change during a rebalance; no partition is permanently tied to a
 named worker. All seven application topics have 3 partitions, RF=3 and min ISR=2.

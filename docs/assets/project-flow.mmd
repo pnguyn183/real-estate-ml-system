@@ -1,0 +1,132 @@
+---
+config:
+  theme: base
+  flowchart:
+    htmlLabels: true
+    curve: basis
+  themeVariables:
+    fontFamily: "trebuchet ms, verdana, arial, sans-serif"
+    primaryTextColor: "#0f172a"
+    lineColor: "#475569"
+    clusterBkg: "#ffffff"
+    clusterBorder: "#94a3b8"
+---
+flowchart LR
+    subgraph DataPlane["A. PIPELINE."]
+        direction LR
+
+        subgraph Inputs["1. INPUT."]
+            direction TB
+            Sources["Alonhadat / Homedy<br/>live crawl is opt-in"]
+            Guland["Guland adapter<br/>offline / permission review"]
+            Adapters["Source adapters<br/>canonical schema v2"]
+            Stress["Stress Agent<br/>seeded synthetic workload"]
+            Sources --> Adapters
+            Guland -. parser and fixtures .-> Adapters
+        end
+
+        subgraph Kafka["2. KAFKA."]
+            direction TB
+            KafkaInfo["3 brokers on one host<br/>7 topics total<br/>each: 3 partitions - RF3 - min ISR2"]
+            RealTopic["real_estate_raw<br/>3 partitions - RF3 - min ISR2"]
+            StressTopic["real_estate_stress_raw<br/>separate test ingress"]
+            AIRequest["real_estate_ai_input"]
+            AIResult["real_estate_ai_results"]
+            AIDLQ["real_estate_ai_dlq<br/>manual review"]
+            KafkaInfo --- RealTopic
+            KafkaInfo --- StressTopic
+        end
+
+        subgraph Processing["3. PROCESSORS."]
+            direction TB
+            Workers["3 Processors<br/>normalize - validate - enrich<br/>manual commit and Mongo upsert"]
+            Extraction["Extraction Agent - optional<br/>schema and evidence validation<br/>cache - retry - rate limit"]
+            ExtractionLLM["External LLM API<br/>field extraction only"]
+        end
+
+        subgraph Storage["4. STORAGE + MODEL."]
+            direction TB
+            RealDB[("MongoDB real data<br/>training_features")]
+            StressDB[("Separate synthetic database<br/>excluded from training")]
+            Trainer["Trainer<br/>eligible real data only"]
+            Model["Versioned price model<br/>artifacts/models"]
+            RealDB --> Trainer --> Model
+        end
+
+        subgraph Serving["5. SERVING."]
+            direction TB
+            API["FastAPI<br/>health - ready - predict - batch"]
+            UI["React / Vite demo<br/>host port 3000"]
+            User["User"]
+            API --> UI --> User
+        end
+
+        Adapters --> RealTopic --> Workers
+        Stress --> StressTopic --> Workers
+        Workers -->|valid real records| RealDB
+        Workers -->|synthetic records| StressDB
+        Workers -. difficult text when enabled .-> AIRequest
+        AIRequest --> Extraction --> ExtractionLLM
+        ExtractionLLM -->|JSON response| Extraction
+        Extraction -->|validated result| AIResult --> Workers
+        Extraction -->|invalid or failed| AIDLQ
+        Model --> API
+    end
+
+    subgraph Operations["B. OPERATIONS."]
+        direction LR
+
+        subgraph Observe["6. TELEMETRY."]
+            direction TB
+            Signals["Telemetry snapshot<br/>traffic - p95 latency - errors<br/>Kafka lag - CPU/RAM - health"]
+            Prometheus["Prometheus<br/>15-second scrape"]
+            Grafana["Grafana<br/>3 provisioned dashboards"]
+            Prometheus --> Grafana
+        end
+
+        subgraph Feedback["7. LOAD CONTROL."]
+            direction TB
+            ControlAgent["LLM Feedback Control Agent<br/>implemented - default OFF<br/>real decisions verified<br/>A/B benefit not demonstrated"]
+            ControlLLM["Primary / fallback LLM"]
+            Guard["Deterministic guard<br/>JSON schema - freshness - budgets<br/>lease - RAM and dependency checks"]
+            Actuator["Typed actuators<br/>rate - training permission<br/>processor/trainer CPU and RAM<br/>container lifecycle<br/>pause ingress; processors keep draining"]
+            LifecycleTargets["Lifecycle allowlist - default<br/>trainer - Grafana - mongo-express"]
+            RuleBaseline["Rule-based controller<br/>separate comparison baseline"]
+            ControlAgent <--> ControlLLM
+            ControlAgent --> Guard --> Actuator
+            Actuator --> LifecycleTargets
+            Signals -. same metrics .-> RuleBaseline
+        end
+
+        subgraph Research["8. FORECAST - OFFLINE."]
+            direction TB
+            Forecast["Traffic forecast 5 / 10 minutes<br/>offline synthetic evaluation<br/>not connected to controller"]
+        end
+
+        Signals --> ControlAgent
+        Signals -. historical telemetry .-> Forecast
+    end
+
+    Workers -. application metrics .-> Prometheus
+    Extraction -. agent metrics .-> Prometheus
+    Stress -. workload metrics .-> Prometheus
+    Trainer -. trainer metrics .-> Prometheus
+    RealTopic -. consumer lag .-> Signals
+    Workers -. processing outcomes .-> Signals
+    Actuator -. controlled ingress; default stress topic .-> Stress
+    Actuator -. resource update .-> Workers
+    Actuator -. training lease and resources .-> Trainer
+    RuleBaseline -. rate-control experiment .-> Stress
+
+    classDef real fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:2px
+    classDef synthetic fill:#fff7ed,stroke:#ea580c,color:#7c2d12,stroke-width:2px
+    classDef extraction fill:#f3e8ff,stroke:#9333ea,color:#581c87,stroke-width:2px
+    classDef control fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px
+    classDef observe fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:2px
+    classDef research fill:#fefce8,stroke:#ca8a04,color:#713f12,stroke-width:2px,stroke-dasharray:5 5
+    class Sources,Adapters,KafkaInfo,RealTopic,Workers,RealDB,Trainer,Model,API,UI,User real
+    class Stress,StressTopic,StressDB synthetic
+    class AIRequest,AIResult,AIDLQ,Extraction,ExtractionLLM extraction
+    class ControlAgent,ControlLLM,Guard,Actuator,LifecycleTargets,RuleBaseline control
+    class Signals,Prometheus,Grafana observe
+    class Guland,Forecast research
