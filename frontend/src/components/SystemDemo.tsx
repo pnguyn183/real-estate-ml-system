@@ -80,8 +80,8 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
             <div className="mt-6 space-y-4">
               <StatusRow label="Telemetry hai giờ" status="Đã kiểm chứng" tone="success" />
               <StatusRow label="LLM dừng và bật container" status="Đã kiểm chứng chức năng" tone="success" />
-              <StatusRow label="LLM ổn định hệ thống khi quá tải" status="Chưa đủ bằng chứng" tone="warning" />
-              <StatusRow label="Forecast tham gia controller" status="Chưa tích hợp" tone="neutral" />
+              <StatusRow label="LLM control loop" status="Đã triển khai · đang kiểm chứng A/B khi quá tải" tone="warning" />
+              <StatusRow label="Dự báo tải" status="Đã kiểm chứng offline · đang tích hợp predictive control" tone="neutral" />
             </div>
           </div>
         </div>
