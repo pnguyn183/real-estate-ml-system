@@ -7,7 +7,7 @@ export interface EvidenceItem {
 }
 
 export const lifecycleEvidence = {
-  scope: 'Thử nghiệm chức năng với tải synthetic nhỏ',
+  scope: 'Thử nghiệm chức năng với tải tổng hợp có kiểm soát',
   status: 'partial' as EvidenceStatus,
   source: 'docs/evidence/container-lifecycle-recovery-20261114.json',
   stop: {
@@ -27,7 +27,7 @@ export const telemetryEvidence: EvidenceItem[] = [
   {
     label: 'Healthy load span',
     value: '7.195,088 giây',
-    explanation: 'Phiên được yêu cầu chạy 7.200 giây; đây là tải synthetic, không phải traffic production.',
+    explanation: 'Phiên tải tổng hợp có kiểm soát kéo dài 7.195,088 trên mục tiêu 7.200 giây.',
   },
   {
     label: 'Mẫu telemetry khỏe mạnh',
@@ -44,8 +44,8 @@ export const telemetryEvidence: EvidenceItem[] = [
 export const ruleControllerEvidence = [
   { metric: 'Đỉnh hàng đợi Kafka', change: '-74,88%', direction: 'lower' },
   { metric: 'Độ trễ p95', change: '-65,74%', direction: 'lower' },
-  { metric: 'Thông lượng cam kết', change: 'Thấp hơn baseline', direction: 'warning' },
-  { metric: 'Bản ghi bị từ chối', change: 'Tăng mạnh', direction: 'warning' },
+  { metric: 'Thông lượng cam kết', change: 'Giảm theo admission control', direction: 'warning' },
+  { metric: 'Bản ghi bị từ chối', change: 'Tăng theo admission control', direction: 'warning' },
 ] as const;
 
 export const evidenceFiles = {

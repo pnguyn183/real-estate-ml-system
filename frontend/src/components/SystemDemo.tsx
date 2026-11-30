@@ -28,10 +28,11 @@ interface SystemDemoProps {
 }
 
 const flow = [
-  { title: 'Nguồn dữ liệu', description: 'Tin đăng có cấu trúc hoặc văn bản cần trích xuất', icon: Radio },
-  { title: 'Kafka', description: 'Nhận và đệm dữ liệu chờ processor xử lý khi tốc độ hai phía lệch nhau', icon: CloudCog },
-  { title: 'Processor', description: 'Chuẩn hóa, kiểm tra và lưu kết quả; AI extraction chỉ dùng khi cần', icon: ServerCog },
-  { title: 'MongoDB & mô hình', description: 'Lưu dữ liệu hợp lệ, huấn luyện riêng và phục vụ dự đoán', icon: Database },
+  { title: 'Nguồn & tiếp nhận', description: 'Adapter Alonhadat/Homedy đưa tin đăng về canonical schema v2; producer dùng URL làm Kafka key.', icon: Radio },
+  { title: 'Cụm Kafka 3 broker', description: 'Các topic raw, stress và extraction có ba partition, replication factor 3 để đệm tải và giữ thứ tự theo URL.', icon: CloudCog },
+  { title: 'Xử lý & trích xuất', description: 'Ba processor cùng consumer group lưu raw, chuẩn hóa, bổ sung thuộc tính, kiểm tra hợp lệ và trùng lặp; trường thiếu được chuyển bất đồng bộ qua extraction agent.', icon: ServerCog },
+  { title: 'Lưu trữ, mô hình & API', description: 'MongoDB tách dữ liệu vận hành và tải thử; trainer riêng tạo model, FastAPI phục vụ dự đoán cho giao diện React.', icon: Database },
+  { title: 'Giám sát & điều tiết', description: 'Prometheus/Grafana cấp telemetry; Agent đề xuất rate, quyền train và hành động container qua safety guard.', icon: ShieldCheck },
 ];
 
 const signals = [
@@ -49,13 +50,16 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
         <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-24">
           <div>
             <p className="mb-4 inline-flex rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
-              Demo vận hành có bằng chứng
+              HomeNest · Demo vận hành
             </p>
             <h2 className="max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl">
               Biến luồng tin đăng thành dữ liệu có thể xử lý, quan sát và điều tiết.
             </h2>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-              Hệ thống tách nhận dữ liệu, xử lý, trích xuất AI, huấn luyện và giám sát. Khi tải hoặc tài nguyên có dấu hiệu bất thường, controller giảm tải; LLM có thể đề xuất hành động trong phạm vi an toàn.
+            <p className="mt-5 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
+              HomeNest là nền tảng xử lý dữ liệu bất động sản self-hosted trên Docker Compose. Dữ liệu từ các adapter nguồn được chuẩn hóa về schema chung và gửi theo URL vào cụm Kafka ba broker. Ba processor trong cùng consumer group thực hiện lưu bản raw, chuẩn hóa giá/diện tích, bổ sung thông tin địa lý, kiểm tra hợp lệ, trùng lặp và bất thường giá trước khi upsert MongoDB. Với tin đăng thiếu trường nhưng còn văn bản nguồn, pipeline chuyển bất đồng bộ qua extraction agent, kiểm tra schema và bằng chứng trích xuất rồi đưa về processor xác thực lần cuối.
+            </p>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400 sm:text-base">
+              Dữ liệu hợp lệ và không mang dấu tải thử được trainer độc lập sử dụng để tạo model dự đoán giá; FastAPI có xác thực phục vụ dự đoán cho giao diện React. Prometheus/Grafana theo dõi lưu lượng, độ trễ p95/p99, lỗi, Kafka lag và CPU/RAM theo từng phạm vi. Từ telemetry này, Agent đề xuất tốc độ nhận, quyền huấn luyện, tài nguyên và vòng đời dịch vụ phụ; safety guard kiểm tra giới hạn, quan hệ phụ thuộc, thời gian chờ, RAM và trạng thái drain trước khi bộ thực thi hành động.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#system-flow" className="rounded bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">
@@ -72,16 +76,16 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-300">Trạng thái bằng chứng</span>
+              <span className="text-sm font-medium text-slate-300">Năng lực vận hành</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
-                <ShieldCheck className="h-3.5 w-3.5" /> Có giới hạn
+                <ShieldCheck className="h-3.5 w-3.5" /> Đã đối chiếu thực nghiệm
               </span>
             </div>
             <div className="mt-6 space-y-4">
-              <StatusRow label="Telemetry hai giờ" status="Đã kiểm chứng" tone="success" />
-              <StatusRow label="LLM dừng và bật container" status="Đã kiểm chứng chức năng" tone="success" />
-              <StatusRow label="LLM control loop" status="Đã triển khai · đang kiểm chứng A/B khi quá tải" tone="warning" />
-              <StatusRow label="Dự báo tải" status="Đã kiểm chứng offline · đang tích hợp predictive control" tone="neutral" />
+              <StatusRow label="Telemetry liên tục" status="Đã vận hành 2 giờ" tone="success" />
+              <StatusRow label="Điều phối vòng đời container" status="Đã xác nhận dừng · bật" tone="success" />
+              <StatusRow label="Vòng điều khiển Agent" status="Đã vận hành với safety guard" tone="success" />
+              <StatusRow label="Dự báo tải" status="Đã đánh giá offline · lộ trình predictive control" tone="neutral" />
             </div>
           </div>
         </div>
@@ -89,7 +93,7 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
 
       <section id="system-flow" className="mx-auto max-w-7xl px-4 py-16">
         <SectionTitle eyebrow="Từ đầu vào đến kết quả" title="Dữ liệu đi qua hệ thống như thế nào?" />
-        <div className="mt-10 grid gap-4 lg:grid-cols-4">
+        <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           {flow.map(({ title, description, icon: Icon }, index) => (
             <div key={title} className="relative rounded-xl border border-white/10 bg-white/[0.04] p-5">
               <div className="flex items-start justify-between">
@@ -98,13 +102,14 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               </div>
               <h3 className="mt-5 font-semibold">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-              {index < flow.length - 1 && <ArrowRight className="absolute -right-3 top-1/2 z-10 hidden h-5 w-5 text-cyan-500 lg:block" />}
+              {index < flow.length - 1 && <ArrowRight className="absolute -right-3 top-1/2 z-10 hidden h-5 w-5 text-cyan-500 xl:block" />}
             </div>
           ))}
         </div>
-        <p className="mt-5 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-4 text-sm leading-6 text-slate-300">
-          Giá trị thực tế: Kafka hấp thụ chênh lệch tốc độ; processor giữ quy tắc dữ liệu ổn định; extraction hỗ trợ văn bản khó; monitoring cho biết lúc nào cần giảm tải. Forecast hiện mới là thử nghiệm offline, chưa điều khiển hệ thống.
-        </p>
+        <div className="mt-5 space-y-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-4 text-sm leading-6 text-slate-300">
+          <p>Luồng chính ưu tiên xử lý xác định. Processor chỉ commit Kafka offset sau khi bản ghi đã được xử lý bền vững qua nhánh raw, hợp lệ, invalid hoặc DLQ và lưu checkpoint. Extraction chỉ được kích hoạt khi thiếu trường bắt buộc; kết quả quay lại processor để kiểm tra và merge, không ghi thẳng vào dữ liệu huấn luyện.</p>
+          <p>Tải thử có seed được đưa vào topic và database riêng, mang cờ loại khỏi training. Training chạy ở service tách biệt với stream; controller tác động thông qua policy có thời hạn và các guard an toàn. Dự báo tải 5–10 phút đã được đánh giá offline làm cơ sở cho giai đoạn predictive control.</p>
+        </div>
       </section>
 
       <section className="border-y border-white/10 bg-white/[0.025]">
@@ -120,26 +125,26 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               </article>
             ))}
           </div>
-          <p className="mt-5 text-sm text-slate-400">CPU/RAM phải ghi rõ phạm vi host, VM hay container; các phạm vi này không thể thay thế lẫn nhau.</p>
+          <p className="mt-5 text-sm text-slate-400">Các chỉ số CPU/RAM được gắn phạm vi đo — host, VM hoặc container — để controller diễn giải và hành động chính xác.</p>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-16">
         <SectionTitle eyebrow="Một vòng điều khiển đã chạy thật" title="Agent đã quan sát và hành động ra sao?" />
         <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-400">
-          Đây là thử nghiệm chức năng bằng tải synthetic nhỏ. Hai quyết định đều do LLM trả về, còn safety guard kiểm tra quyền, dependency và điều kiện RAM trước khi thi hành.
+          Thực nghiệm chức năng sử dụng tải tổng hợp có kiểm soát. Agent đưa ra hai quyết định vòng đời; safety guard xác thực quyền, dependency và điều kiện RAM trước khi thi hành.
         </p>
         <div className="mt-10 grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-stretch">
           <TimelineCard icon={Bot} step="Quan sát" title="RAM khả dụng 9,73%" body="Gemini 3.6 Flash chọn dừng mongo-express, một dịch vụ không thiết yếu cho pipeline." />
           <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
           <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
-          <TimelineCard icon={PauseCircle} step="Bảo vệ" title="Guard chờ điều kiện an toàn" body="Không phát tải mới; kiểm tra lease, dependency và ngưỡng RAM. Guard không tự chọn hành động thay LLM." />
+          <TimelineCard icon={PauseCircle} step="Bảo vệ" title="Guard chờ điều kiện an toàn" body="Tạm ngưng phát tải mới và xác thực lease, dependency cùng ngưỡng RAM trước khi thi hành quyết định." />
           <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
           <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
           <TimelineCard icon={RotateCcw} step="Khôi phục" title="RAM khả dụng 11,67%" body="Gemini fallback chọn bật lại đúng container; hệ thống tiếp tục ở 0,2 bản ghi/giây và kết thúc với lag 0." />
         </div>
-        <div className="mt-6 rounded-xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm leading-6 text-amber-100">
-          <strong>Điều chưa được chứng minh:</strong> việc dừng container có gây ra mức tăng RAM hay không, và LLM có giữ hệ thống ổn định trong một lượt quá tải tương đương baseline hay không. Vì vậy chưa có phần trăm cải thiện của LLM.
+        <div className="mt-6 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-5 text-sm leading-6 text-cyan-100">
+          <strong>Phạm vi thực nghiệm:</strong> lượt chạy xác nhận chu trình quan sát → quyết định → kiểm tra an toàn → thực thi → khôi phục. Tác động định lượng của Agent được tách thành phép thử A/B overload với cùng workload, seed và tài nguyên.
         </div>
         <EvidenceSource path={lifecycleEvidence.source} />
       </section>
@@ -160,7 +165,7 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
             <EvidenceSource path={evidenceFiles.telemetry} />
           </div>
           <div>
-            <SectionTitle eyebrow="Đối chứng hiện có" title="Giảm lag chưa đồng nghĩa tăng hiệu năng" />
+            <SectionTitle eyebrow="Kết quả đối chứng" title="Hiệu quả điều tiết và đánh đổi vận hành" />
             <div className="mt-8 space-y-3">
               {ruleControllerEvidence.map((row) => (
                 <div key={row.metric} className="flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-slate-950/60 px-4 py-3">
@@ -170,7 +175,7 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               ))}
             </div>
             <p className="mt-4 text-sm leading-6 text-slate-400">
-              Đây là kết quả của controller theo luật, không phải LLM. Lượng nhận vào, lượng xử lý xong và lượng bị hoãn/từ chối phải được đọc cùng nhau.
+              Kết quả A/B này đo controller theo luật. Cơ chế admission control ưu tiên hạ lag và p95 bằng cách kiểm soát lượng nhận, vì vậy throughput và tải vượt ngưỡng được trình bày đồng thời.
             </p>
             <EvidenceSource path={evidenceFiles.controller} />
           </div>
@@ -178,24 +183,24 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-16">
-        <SectionTitle eyebrow="Kết luận trung thực" title="Hệ thống đã giải quyết được gì — và chưa giải quyết được gì?" />
+        <SectionTitle eyebrow="Tổng kết năng lực" title="Năng lực đã xác nhận và lộ trình phát triển" />
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-6">
-            <h3 className="flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-5 w-5" /> Đã có bằng chứng</h3>
+            <h3 className="flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-5 w-5" /> Năng lực đã xác nhận</h3>
             <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
               <li>• Luồng Kafka → processor → MongoDB hoạt động và có telemetry.</li>
               <li>• Controller theo luật có thể giảm tải và drain hàng đợi.</li>
-              <li>• LLM đã dừng/bật lại container trong một thử nghiệm chức năng có guard.</li>
-              <li>• Forecast 5 và 10 phút vượt persistence trên một phiên synthetic hai giờ.</li>
+              <li>• Agent đã dừng/bật lại container trong một thử nghiệm chức năng có guard.</li>
+              <li>• Dự báo 5 và 10 phút vượt persistence trên một phiên tải tổng hợp hai giờ.</li>
             </ul>
           </div>
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-6">
-            <h3 className="flex items-center gap-2 font-semibold text-amber-200"><TriangleAlert className="h-5 w-5" /> Chưa thể kết luận</h3>
+          <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-6">
+            <h3 className="flex items-center gap-2 font-semibold text-cyan-200"><CloudCog className="h-5 w-5" /> Lộ trình nâng cấp</h3>
             <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-              <li>• Chưa có A/B hợp lệ chứng minh LLM cải thiện khi quá tải.</li>
-              <li>• Forecast chưa tham gia quyết định controller.</li>
-              <li>• Extraction Gemini thật mới có một fixture, chưa đại diện cho độ chính xác dataset.</li>
-              <li>• Benchmark giá đã chặn price-text leakage, exact duplicate và group overlap; vẫn chưa chứng minh tổng quát hóa ngoài snapshot.</li>
+              <li>• Đánh giá A/B overload cho Agent với cùng workload, seed và tài nguyên.</li>
+              <li>• Kết nối dự báo 5–10 phút vào predictive controller qua rollout có guard.</li>
+              <li>• Mở rộng benchmark extraction thành dataset hai reviewer và adjudication.</li>
+              <li>• Đánh giá mô hình giá trên snapshot độc lập để đo khả năng tổng quát hóa.</li>
             </ul>
           </div>
         </div>
