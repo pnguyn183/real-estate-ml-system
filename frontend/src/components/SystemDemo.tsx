@@ -6,13 +6,10 @@ import {
   CheckCircle2,
   CircleAlert,
   CloudCog,
-  Database,
   Gauge,
   LogIn,
   PauseCircle,
-  Radio,
   RotateCcw,
-  ServerCog,
   ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
@@ -22,24 +19,17 @@ import {
   ruleControllerEvidence,
   telemetryEvidence,
 } from '../data/projectEvidence';
+import InteractivePipeline from './InteractivePipeline';
 
 interface SystemDemoProps {
   onOpenWorkspace: () => void;
 }
 
-const flow = [
-  { title: 'Nguồn & tiếp nhận', description: 'Adapter Alonhadat/Homedy đưa tin đăng về canonical schema v2; producer dùng URL làm Kafka key.', icon: Radio },
-  { title: 'Cụm Kafka 3 broker', description: 'Các topic raw, stress và extraction có ba partition, replication factor 3 để đệm tải và giữ thứ tự theo URL.', icon: CloudCog },
-  { title: 'Xử lý & trích xuất', description: 'Ba processor cùng consumer group lưu raw, chuẩn hóa, bổ sung thuộc tính, kiểm tra hợp lệ và trùng lặp; trường thiếu được chuyển bất đồng bộ qua extraction agent.', icon: ServerCog },
-  { title: 'Lưu trữ, mô hình & API', description: 'MongoDB tách dữ liệu vận hành và tải thử; trainer riêng tạo model, FastAPI phục vụ dự đoán cho giao diện React.', icon: Database },
-  { title: 'Giám sát & điều tiết', description: 'Prometheus/Grafana cấp telemetry; Agent đề xuất rate, quyền train và hành động container qua safety guard.', icon: ShieldCheck },
-];
-
 const signals = [
   { name: 'Lưu lượng', value: 'bản ghi/giây', description: 'Nhu cầu gửi vào và lượng hệ thống thực sự nhận.', icon: Activity },
   { name: 'Độ trễ đuôi', value: 'p95', description: '95% tác vụ hoàn thành không chậm hơn giá trị này.', icon: Gauge },
   { name: 'Lỗi', value: 'tỷ lệ lỗi', description: 'Bao nhiêu tác vụ thất bại, retry hoặc bị từ chối.', icon: CircleAlert },
-  { name: 'Bão hòa', value: 'lag + CPU/RAM', description: 'Hàng đợi và tài nguyên cho biết hệ thống đang “đầy” tới đâu.', icon: TriangleAlert },
+  { name: 'Bão hòa', value: 'độ tồn đọng + CPU/RAM', description: 'Hàng đợi và tài nguyên cho biết hệ thống đang “đầy” tới đâu.', icon: TriangleAlert },
 ];
 
 export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
@@ -56,10 +46,10 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               Biến luồng tin đăng thành dữ liệu có thể xử lý, quan sát và điều tiết.
             </h2>
             <p className="mt-5 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
-              HomeNest là nền tảng xử lý dữ liệu bất động sản self-hosted trên Docker Compose. Dữ liệu từ các adapter nguồn được chuẩn hóa về schema chung và gửi theo URL vào cụm Kafka ba broker. Ba processor trong cùng consumer group thực hiện lưu bản raw, chuẩn hóa giá/diện tích, bổ sung thông tin địa lý, kiểm tra hợp lệ, trùng lặp và bất thường giá trước khi upsert MongoDB. Với tin đăng thiếu trường nhưng còn văn bản nguồn, pipeline chuyển bất đồng bộ qua extraction agent, kiểm tra schema và bằng chứng trích xuất rồi đưa về processor xác thực lần cuối.
+              HomeNest là nền tảng xử lý dữ liệu bất động sản được tự triển khai bằng Docker Compose. Dữ liệu từ các bộ đọc nguồn được đưa về một cấu trúc chung và gửi theo URL vào cụm Kafka ba broker. Ba Processor trong cùng nhóm lần lượt lưu bản gốc, chuẩn hóa giá/diện tích, bổ sung thông tin địa lý, kiểm tra hợp lệ, trùng lặp và bất thường giá trước khi ghi mới hoặc cập nhật MongoDB. Nếu tin đăng thiếu trường nhưng còn văn bản nguồn, hệ thống gửi yêu cầu bất đồng bộ tới Agent trích xuất, kiểm tra cấu trúc và bằng chứng rồi đưa kết quả về Processor xác thực lần cuối.
             </p>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400 sm:text-base">
-              Dữ liệu hợp lệ và không mang dấu tải thử được trainer độc lập sử dụng để tạo model dự đoán giá; FastAPI có xác thực phục vụ dự đoán cho giao diện React. Prometheus/Grafana theo dõi lưu lượng, độ trễ p95/p99, lỗi, Kafka lag và CPU/RAM theo từng phạm vi. Từ telemetry này, Agent đề xuất tốc độ nhận, quyền huấn luyện, tài nguyên và vòng đời dịch vụ phụ; safety guard kiểm tra giới hạn, quan hệ phụ thuộc, thời gian chờ, RAM và trạng thái drain trước khi bộ thực thi hành động.
+              Dữ liệu hợp lệ, không mang cờ kiểm thử được dịch vụ huấn luyện riêng sử dụng để tạo mô hình dự đoán giá; FastAPI có xác thực phục vụ dự đoán cho giao diện React. Prometheus và Grafana thu, hiển thị chỉ số từ bộ lấy dữ liệu nguồn, ba Processor, dịch vụ huấn luyện, Agent trích xuất và Stress Agent. Riêng số liệu điều tiết được đọc trực tiếp từ vị trí đọc/ghi Kafka, chỉ số Processor và tài nguyên Docker/VM/máy chủ để tính lưu lượng, p95, lỗi, độ tồn đọng cùng CPU/RAM theo đúng phạm vi. Agent dùng số liệu này để đề xuất tốc độ nhận, quyền huấn luyện, tài nguyên và vòng đời dịch vụ phụ; bộ kiểm tra an toàn xác minh giới hạn, quan hệ phụ thuộc, thời gian chờ, RAM và trạng thái xử lý hàng đợi trước khi thi hành.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#system-flow" className="rounded bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">
@@ -82,34 +72,18 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               </span>
             </div>
             <div className="mt-6 space-y-4">
-              <StatusRow label="Telemetry liên tục" status="Đã vận hành 2 giờ" tone="success" />
+              <StatusRow label="Thu thập số liệu liên tục" status="Đã vận hành 2 giờ" tone="success" />
               <StatusRow label="Điều phối vòng đời container" status="Đã xác nhận dừng · bật" tone="success" />
-              <StatusRow label="Vòng điều khiển Agent" status="Đã vận hành với safety guard" tone="success" />
-              <StatusRow label="Dự báo tải" status="Đã đánh giá offline · lộ trình predictive control" tone="neutral" />
+              <StatusRow label="Vòng điều tiết của Agent" status="Đã vận hành qua bộ kiểm tra an toàn" tone="success" />
+              <StatusRow label="Dự báo tải" status="Đã đánh giá ngoại tuyến · chuẩn bị tích hợp điều khiển" tone="neutral" />
             </div>
           </div>
         </div>
       </section>
 
-      <section id="system-flow" className="mx-auto max-w-7xl px-4 py-16">
+      <section id="system-flow" className="mx-auto max-w-[1500px] px-4 py-16">
         <SectionTitle eyebrow="Từ đầu vào đến kết quả" title="Dữ liệu đi qua hệ thống như thế nào?" />
-        <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {flow.map(({ title, description, icon: Icon }, index) => (
-            <div key={title} className="relative rounded-xl border border-white/10 bg-white/[0.04] p-5">
-              <div className="flex items-start justify-between">
-                <span className="grid h-10 w-10 place-items-center rounded-lg bg-cyan-400/10 text-cyan-300"><Icon className="h-5 w-5" /></span>
-                <span className="text-xs font-semibold text-slate-500">0{index + 1}</span>
-              </div>
-              <h3 className="mt-5 font-semibold">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-              {index < flow.length - 1 && <ArrowRight className="absolute -right-3 top-1/2 z-10 hidden h-5 w-5 text-cyan-500 xl:block" />}
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 space-y-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-4 text-sm leading-6 text-slate-300">
-          <p>Luồng chính ưu tiên xử lý xác định. Processor chỉ commit Kafka offset sau khi bản ghi đã được xử lý bền vững qua nhánh raw, hợp lệ, invalid hoặc DLQ và lưu checkpoint. Extraction chỉ được kích hoạt khi thiếu trường bắt buộc; kết quả quay lại processor để kiểm tra và merge, không ghi thẳng vào dữ liệu huấn luyện.</p>
-          <p>Tải thử có seed được đưa vào topic và database riêng, mang cờ loại khỏi training. Training chạy ở service tách biệt với stream; controller tác động thông qua policy có thời hạn và các guard an toàn. Dự báo tải 5–10 phút đã được đánh giá offline làm cơ sở cho giai đoạn predictive control.</p>
-        </div>
+        <InteractivePipeline />
       </section>
 
       <section className="border-y border-white/10 bg-white/[0.025]">
@@ -125,26 +99,26 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               </article>
             ))}
           </div>
-          <p className="mt-5 text-sm text-slate-400">Các chỉ số CPU/RAM được gắn phạm vi đo — host, VM hoặc container — để controller diễn giải và hành động chính xác.</p>
+          <p className="mt-5 text-sm text-slate-400">Các chỉ số CPU/RAM được gắn phạm vi đo — máy chủ, VM hoặc container — để bộ điều khiển diễn giải và hành động chính xác.</p>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-16">
-        <SectionTitle eyebrow="Một vòng điều khiển đã chạy thật" title="Agent đã quan sát và hành động ra sao?" />
+        <SectionTitle eyebrow="Một chu trình đã được kiểm chứng" title="Agent đã quan sát và hành động ra sao?" />
         <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-400">
-          Thực nghiệm chức năng sử dụng tải tổng hợp có kiểm soát. Agent đưa ra hai quyết định vòng đời; safety guard xác thực quyền, dependency và điều kiện RAM trước khi thi hành.
+          Thực nghiệm chức năng sử dụng tải kiểm thử có kiểm soát. Agent đưa ra hai quyết định vòng đời riêng biệt; bộ kiểm tra an toàn xác thực quyền, quan hệ phụ thuộc và điều kiện RAM trước khi thi hành.
         </p>
         <div className="mt-10 grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-stretch">
-          <TimelineCard icon={Bot} step="Quan sát" title="RAM khả dụng 9,73%" body="Gemini 3.6 Flash chọn dừng mongo-express, một dịch vụ không thiết yếu cho pipeline." />
+          <TimelineCard icon={Bot} step="Quan sát" title="RAM khả dụng 9,73%" body="Gemini 3.6 Flash chọn dừng mongo-express, một dịch vụ không thiết yếu cho luồng xử lý." />
           <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
           <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
-          <TimelineCard icon={PauseCircle} step="Bảo vệ" title="Guard chờ điều kiện an toàn" body="Tạm ngưng phát tải mới và xác thực lease, dependency cùng ngưỡng RAM trước khi thi hành quyết định." />
+          <TimelineCard icon={PauseCircle} step="Bảo vệ" title="Chờ điều kiện an toàn" body="Tạm ngưng phát tải mới và xác thực thời hạn quyết định, quan hệ phụ thuộc cùng ngưỡng RAM trước khi thi hành." />
           <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
           <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
-          <TimelineCard icon={RotateCcw} step="Khôi phục" title="RAM khả dụng 11,67%" body="Gemini fallback chọn bật lại đúng container; hệ thống tiếp tục ở 0,2 bản ghi/giây và kết thúc với lag 0." />
+          <TimelineCard icon={RotateCcw} step="Khôi phục" title="RAM khả dụng 11,67%" body="Mô hình Gemini dự phòng chọn bật lại đúng container; hệ thống tiếp tục ở 0,2 bản ghi/giây và kết thúc với độ tồn đọng bằng 0." />
         </div>
         <div className="mt-6 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-5 text-sm leading-6 text-cyan-100">
-          <strong>Phạm vi thực nghiệm:</strong> lượt chạy xác nhận chu trình quan sát → quyết định → kiểm tra an toàn → thực thi → khôi phục. Tác động định lượng của Agent được tách thành phép thử A/B overload với cùng workload, seed và tài nguyên.
+          <strong>Phạm vi thực nghiệm:</strong> lượt chạy xác nhận chu trình quan sát → quyết định → kiểm tra an toàn → thực thi → khôi phục. Phép thử đối chứng A/B khi quá tải sử dụng cùng kịch bản tải, seed và tài nguyên.
         </div>
         <EvidenceSource path={lifecycleEvidence.source} />
       </section>
@@ -152,7 +126,7 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
       <section className="border-y border-white/10 bg-white/[0.025]">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-2">
           <div>
-            <SectionTitle eyebrow="Quan sát liên tục" title="Telemetry đã thu được gì?" />
+            <SectionTitle eyebrow="Quan sát liên tục" title="Hệ thống đã thu được những số liệu nào?" />
             <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
               {telemetryEvidence.map((item) => (
                 <div key={item.label} className="rounded-xl border border-white/10 bg-slate-950/60 p-4">
@@ -175,7 +149,7 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
               ))}
             </div>
             <p className="mt-4 text-sm leading-6 text-slate-400">
-              Kết quả A/B này đo controller theo luật. Cơ chế admission control ưu tiên hạ lag và p95 bằng cách kiểm soát lượng nhận, vì vậy throughput và tải vượt ngưỡng được trình bày đồng thời.
+              Kết quả A/B này đo bộ điều khiển theo luật. Cơ chế giới hạn tiếp nhận ưu tiên hạ độ tồn đọng và p95 bằng cách kiểm soát lượng nhận, vì vậy thông lượng và phần tải vượt ngưỡng được trình bày đồng thời.
             </p>
             <EvidenceSource path={evidenceFiles.controller} />
           </div>
@@ -188,19 +162,19 @@ export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-6">
             <h3 className="flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-5 w-5" /> Năng lực đã xác nhận</h3>
             <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-              <li>• Luồng Kafka → processor → MongoDB hoạt động và có telemetry.</li>
-              <li>• Controller theo luật có thể giảm tải và drain hàng đợi.</li>
-              <li>• Agent đã dừng/bật lại container trong một thử nghiệm chức năng có guard.</li>
-              <li>• Dự báo 5 và 10 phút vượt persistence trên một phiên tải tổng hợp hai giờ.</li>
+              <li>• Luồng Kafka → Processor → MongoDB hoạt động và có số liệu giám sát.</li>
+              <li>• Bộ điều khiển theo luật có thể giảm tải và xử lý hết hàng đợi.</li>
+              <li>• Agent đã dừng/bật lại container trong một thử nghiệm có bộ kiểm tra an toàn.</li>
+              <li>• Dự báo 5 và 10 phút vượt mốc giữ nguyên giá trị gần nhất trên một phiên tải kiểm thử hai giờ.</li>
             </ul>
           </div>
           <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-6">
             <h3 className="flex items-center gap-2 font-semibold text-cyan-200"><CloudCog className="h-5 w-5" /> Lộ trình nâng cấp</h3>
             <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-              <li>• Đánh giá A/B overload cho Agent với cùng workload, seed và tài nguyên.</li>
-              <li>• Kết nối dự báo 5–10 phút vào predictive controller qua rollout có guard.</li>
-              <li>• Mở rộng benchmark extraction thành dataset hai reviewer và adjudication.</li>
-              <li>• Đánh giá mô hình giá trên snapshot độc lập để đo khả năng tổng quát hóa.</li>
+              <li>• Đánh giá đối chứng A/B khi quá tải cho Agent với cùng kịch bản tải, seed và tài nguyên.</li>
+              <li>• Kết nối dự báo 5–10 phút vào bộ điều khiển theo từng giai đoạn có kiểm tra an toàn.</li>
+              <li>• Mở rộng bộ đánh giá trích xuất thành tập dữ liệu có hai người gán nhãn và bước phân xử.</li>
+              <li>• Đánh giá mô hình giá trên bộ dữ liệu độc lập để đo khả năng tổng quát hóa.</li>
             </ul>
           </div>
         </div>

@@ -8,9 +8,13 @@ build time.
 
 ## User-facing behavior
 
-- Before authentication, show a public Vietnamese system demo covering data
-  flow, Four Golden Signals, the recorded LLM lifecycle trial and explicit
-  evidence limitations. Values are dated snapshots, not simulated live metrics.
+- Before authentication, show a public Vietnamese system demo covering the
+  complete 30-component architecture, eight representative animated data/control paths,
+  Four Golden Signals and the recorded LLM lifecycle trial. Dashboard monitoring
+  through Prometheus/Grafana is shown separately from the direct Kafka,
+  Processor and Docker/VM/host snapshot used by the controller. Each node
+  exposes its input, processing, output, sample envelope and direct connections.
+  Values are dated snapshots, not simulated live metrics.
 - Register and sign in with bearer-token authentication. The first account is
   promoted to `admin` by the backend.
 - Submit a single property prediction and view the returned estimate,
@@ -43,11 +47,14 @@ npm run type-check
 npm run lint
 npm run build
 npm run preview
+npm run test:e2e
 ```
 
 The Compose image uses `npm ci` and `npm run build`, then serves `dist/` with
-Nginx. ESLint checks TypeScript and React hooks. There are no browser automation
-tests in this checkout; a passing build/lint is not evidence of browser behavior.
+Nginx. ESLint checks TypeScript and React hooks. The browser E2E scenario checks
+the public architecture explorer, animation, extraction/forecast node details
+and protected-workspace navigation. It intentionally does not require the API
+to be running.
 
 ## Source layout
 
@@ -57,6 +64,7 @@ src/
 ├── components/
 │   ├── AuthPanel.tsx
 │   ├── Header.tsx
+│   ├── InteractivePipeline.tsx
 │   ├── ModelInfo.tsx
 │   ├── PredictionForm.tsx
 │   ├── ResultsDisplay.tsx
@@ -108,4 +116,4 @@ the feature fields.
   and then `npm run type-check`/`npm run build`. Do not remove the lockfile as
   part of normal troubleshooting.
 
-**Last reviewed:** 2026-11-18
+**Last reviewed:** 2026-12-01

@@ -18,11 +18,9 @@ flowchart LR
         subgraph Inputs["1. INPUT."]
             direction TB
             Sources["Alonhadat / Homedy<br/>live crawl is opt-in"]
-            Guland["Guland adapter<br/>offline / permission review"]
             Adapters["Source adapters<br/>canonical schema v2"]
             Stress["Stress Agent<br/>seeded synthetic workload"]
             Sources --> Adapters
-            Guland -. parser and fixtures .-> Adapters
         end
 
         subgraph Kafka["2. KAFKA."]
@@ -129,4 +127,4 @@ flowchart LR
     class AIRequest,AIResult,AIDLQ,Extraction,ExtractionLLM extraction
     class ControlAgent,ControlLLM,Guard,Actuator,LifecycleTargets,RuleBaseline control
     class Signals,Prometheus,Grafana observe
-    class Guland,Forecast research
+    class Forecast research
