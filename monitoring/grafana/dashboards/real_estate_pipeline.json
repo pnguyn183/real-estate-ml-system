@@ -241,7 +241,7 @@
         }
       ],
       "title": "Price Model Training Samples",
-      "description": "Sample count from the trainer's latest successful property-price training run.",
+      "description": "Training sample count from the published property-price model, restored from the model artifact on trainer startup.",
       "type": "stat"
     },
     {
@@ -285,7 +285,7 @@
         }
       ],
       "title": "Price Model R2 (higher is better)",
-      "description": "Property-price holdout R2, not percent accuracy or evidence of traffic control effectiveness. Values may be negative. Only successful trainer runs are shown.",
+      "description": "Holdout R2 of the published property-price model. Values may be negative.",
       "type": "stat"
     },
     {
@@ -329,6 +329,7 @@
         }
       ],
       "title": "Trainer Freshness",
+      "description": "Elapsed time since the latest successful model training. Restarting the trainer retains the published model's original training timestamp.",
       "type": "stat"
     },
     {

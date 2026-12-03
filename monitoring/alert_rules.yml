@@ -39,7 +39,7 @@ groups:
           description: "Trainer reported {{ $value }} failed run(s) in the last hour"
 
       - alert: ModelTrainingStale
-        expr: time() - trainer_last_success_timestamp_seconds > 43200
+        expr: time() - (trainer_last_success_timestamp_seconds{job="trainer"} > 0) > 43200
         for: 15m
         labels:
           severity: warning

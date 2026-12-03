@@ -8,6 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import joblib
 import pytest
 
 from agents.runtime_policy import (RateGate, RuntimePolicy, TrainingDeferred,
@@ -421,6 +422,32 @@ def test_auto_trainer_defers_before_mongo(controlled, monkeypatch):
     monkeypatch.setattr(auto_train.RuntimePolicy, "from_env", lambda: policy)
     monkeypatch.setattr(auto_train, "MongoClient", lambda *a, **k: pytest.fail("must not fetch data"))
     assert auto_train.run_trainer() is None
+
+
+def test_auto_trainer_restores_published_model_metrics_at_startup(tmp_path, monkeypatch):
+    from scripts import auto_train
+
+    model_path = tmp_path / "price_model.joblib"
+    metrics = {"sample_count": 5293, "mae_vnd": 20, "rmse_vnd": 30, "r2": -0.1}
+    joblib.dump({"model": object(), "metadata": {
+        "metrics": metrics, "updated_at": "2024-01-01T00:00:00+00:00",
+    }}, model_path)
+    restored = []
+    success = MagicMock()
+    monkeypatch.setattr(auto_train, "MODEL_PATH", str(model_path))
+    monkeypatch.setattr(auto_train, "update_metrics_from_result", restored.append)
+    monkeypatch.setattr(auto_train, "trainer_last_success_timestamp", success)
+
+    def start_metrics(_):
+        assert [result.metrics for result in restored] == [metrics]
+        success.set.assert_called_once_with(1704067200)
+
+    def stop_scheduler(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(auto_train, "start_prometheus_server", start_metrics)
+    monkeypatch.setattr(auto_train, "wait_for_container_drain", stop_scheduler)
+    auto_train.main()
 
 
 @pytest.mark.parametrize("enabled,revoked", [(False, False), (True, True), (True, False)])

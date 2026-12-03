@@ -2,7 +2,10 @@
 .gitignore
 .env
 .venv
+.venv-ml
 venv
+.ui-review/
+listing_integrity.sqlite3*
 __pycache__/
 *.py[cod]
 .pytest_cache/

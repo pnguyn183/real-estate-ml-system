@@ -1548,7 +1548,7 @@
       "id": 23,
       "type": "stat",
       "title": "Time since successful training",
-      "description": "No data is shown until trainer_last_success_timestamp_seconds is positive. A healthy metrics endpoint or old model artifact is not evidence of a new training run.",
+      "description": "Age of the latest successful training. Trainer startup can restore the original timestamp from the published model, so a restart does not reset freshness.",
       "datasource": {
         "type": "prometheus",
         "uid": "Prometheus"

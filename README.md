@@ -12,9 +12,10 @@ does not provide host-level high availability.
 
 The [LLM feedback agent](docs/LLM_FEEDBACK_CONTROL.md) selects ingress rate,
 training permission and bounded CPU/RAM changes from measured telemetry. Optional
-container control lets it stop and restart allowed auxiliary services. Live
-validation has confirmed LLM-selected stops of Grafana and mongo-express;
-automatic restart and stability under active load remain unverified.
+container control lets it stop and restart allowed auxiliary services. One
+[live recovery trial](docs/evidence/container-lifecycle-recovery-20261114.json)
+verified an LLM-selected stop and restart of the same mongo-express container,
+followed by three healthy observation windows under light load.
 
 See the [Project Report](docs/PROJECT_REPORT.md) for capabilities, measured results
 and limitations, the [documentation index](docs/README.md) for architecture and
@@ -71,10 +72,10 @@ Batdongsan is no longer selectable by the crawler.
 
 ```text
 modeling/       FastAPI, auth, model training/inference and Dockerfiles
-agents/         External-API extraction worker, result handler, stress generator and safety
+agents/         AI extraction, stress generation, LLM feedback control and safety
 processing/     Kafka consumer, normalization, enrichment and anomaly review
 scraper/        Three source adapters, bounded HTTP, canonical Kafka producer
-scripts/        scheduled scraper/trainer and health helper
+scripts/        Stack startup, scheduled scraper/trainer and health checks
 frontend/       React/TypeScript/Vite source and Nginx image
 monitoring/     Prometheus config, alert rules and Grafana provisioning
 utils/tests/    Python unit tests
@@ -84,24 +85,68 @@ docs/evidence/  Dated validation results and supporting measurements
 
 ## Quick start
 
+### Full stack on Windows
+
+Run these commands from the repository root on the `dev` branch with Docker
+Desktop set to Linux containers. Install the host Python dependencies and
+create `.env` on first setup.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+python -m pip install -r requirements.txt
+```
+
+Add a valid `GEMINI_API_KEY` to the ignored `.env` for the Gemini configuration
+in `.env.example`, or supply the provider, URL, model and key through the
+`LLM_*` settings. See [Feedback Control configuration](docs/LLM_FEEDBACK_CONTROL.md)
+for separate controller credentials and an optional fallback provider.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_full.ps1
+```
+
+[The launcher](scripts/start_full.ps1) starts Compose with
+[a 1 GiB MongoDB WiredTiger cache](docker-compose.full.yml) by default, waits
+for service readiness, and starts LLM Feedback Control on the host in
+`--apply` mode. It enables the crawler, AI extraction and processor routing
+for real listings, and runs one synthetic load test per launch with at most
+60 records over 60 seconds. The controller applies ingress limits to
+`real_estate_raw` and grants permission for new training runs. The launcher
+supplies the enablement flags to both processes, so you can keep their
+defaults in `.env`.
+
+Keep the PowerShell window open for Feedback Control. The trainer can defer a
+run while the controller has withheld permission or lacks a valid decision.
+Airflow is available through the separate `orchestration` profile for
+[DAG-based scheduling](airflow/README.md). The full launcher uses the
+scraper and trainer services for scheduling.
+
+To stop the stack, press **Ctrl+C** in the launcher window, then run:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.full.yml stop
+```
+
+### Standard Compose startup
+
 ```bash
 docker compose config --quiet
-docker compose build --no-cache
 docker compose up -d
 docker compose ps
 ```
 
-The 19-service Compose configuration includes one completed `kafka-init` job.
+The default Compose configuration includes the one-shot `kafka-init` job.
 It provisions seven application topics with three partitions, replication
-factor three and minimum ISR two. The three Processors share
+factor three and minimum ISR two, then exits with code `0`. The three processors share
 `real_estate_training_pipeline` and subscribe to raw, stress-raw and AI-result
 topics. The AI worker uses `real_estate_ai_extraction` for AI requests.
 
-Live crawling, both agents and AI routing are disabled by default: no `.env`, model selection
-or LLM API key is needed for ordinary startup. See
-[deployment configuration](DEPLOYMENT.md#optional-agent-configuration) for
-deliberate, bounded enablement. Agent health/metrics ports 8006/8007 are
-Compose-network-only, not published host endpoints.
+Live crawling, AI extraction and routing, and synthetic load generation are
+opt-in. Compose can start the AI and stress containers in idle mode with their
+flags off. With `CONTROL_ENABLED=false`, the trainer runs on its own schedule.
+See [deployment configuration](DEPLOYMENT.md#optional-agent-configuration) for
+the environment settings. Agent health and metrics on ports 8006 and 8007 are
+available inside the Compose network.
 
 Open:
 
@@ -247,10 +292,11 @@ raw/database paths may go to `dlq_raw`. The clean Kafka topic
 `real_estate_features` is an audit/extension feed with no in-repository consumer.
 
 The trainer uses non-synthetic candidates from `real_estate_db.training_features`
-and a train/test split with
-an sklearn preprocessing pipeline and Ridge, HistGradientBoosting and SGD voting
-regressors over a log-transformed target. It writes versioned joblib/metadata and
-the stable model copy under `artifacts/models/`.
+and splits them into training, validation and test sets by property group. The
+scikit-learn pipeline combines Ridge, HistGradientBoosting and SGD regressors in
+a voting ensemble over a log-transformed target. It records MAE, RMSE, R² and
+median absolute percentage error, writes a versioned model and atomically
+replaces `artifacts/models/price_model.joblib`.
 
 ## Collect traffic history when your laptop is available
 
@@ -286,14 +332,21 @@ See [session controls, quality checks and multi-session export](docs/TRAFFIC_SES
 ## Development checks
 
 ```bash
-python -m compileall -q .
-pytest -q
-cd frontend && npm.cmd run build
+python -m pip install -r requirements-dev.txt -r research/requirements.txt
+python -m pytest -q -ra
+python -m compileall -q agents modeling processing scraper scripts research
+docker compose config --quiet
 ```
 
-The frontend package has `dev`, `build`, `preview`, `lint` and `type-check`
-scripts, but no test script or ESLint config. Use `npm.cmd` on PowerShell when
-the `npm.ps1` execution policy is restricted.
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
+
+On PowerShell, use `npm.cmd` if the execution policy restricts `npm.ps1`.
+See the [frontend README](frontend/README.md) for the browser tests.
 
 ## Documentation index
 

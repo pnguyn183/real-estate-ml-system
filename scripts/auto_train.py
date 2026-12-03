@@ -2,6 +2,7 @@
 import os
 import time
 import logging
+import math
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from modeling.price_model import RealEstatePriceModel
+from modeling.price_model import RealEstatePriceModel, TrainResult
 from processing.price_anomaly import add_anomaly_training_filter
 from agents.safety import real_data_query
 from agents.runtime_policy import RuntimePolicy, TrainingDeferred, mark_training_fitting, training_lease
@@ -38,6 +39,30 @@ MONGO_FEATURE_COLLECTION = os.environ.get("MONGO_FEATURE_COLLECTION", "training_
 MIN_RECORDS = int(os.environ.get("MIN_RECORDS_FOR_TRAINING", 500))
 MODEL_PATH = os.environ.get("MODEL_PATH", "artifacts/models/price_model.joblib")
 METRICS_PATH = os.environ.get("METRICS_PATH", "artifacts/price_model_metrics.json")
+
+
+def restore_published_model_metrics():
+    """Expose the current artifact's metrics and original training time after restart."""
+    try:
+        metadata = RealEstatePriceModel.load(MODEL_PATH).metadata
+        metrics = metadata["metrics"]
+        completed_at = datetime.fromisoformat(metadata["updated_at"])
+        timestamp = completed_at.timestamp()
+        sample_count = metrics["sample_count"]
+        if (completed_at.tzinfo is None or not 0 < timestamp <= time.time()
+                or not all(math.isfinite(metrics[key]) for key in ("sample_count", "mae_vnd", "rmse_vnd", "r2"))
+                or sample_count <= 0):
+            raise ValueError("Invalid published model metrics")
+    except FileNotFoundError:
+        return
+    except Exception as exc:
+        logger.warning("Could not restore metrics from the published model: %s", type(exc).__name__)
+        return
+
+    update_metrics_from_result(TrainResult(model_path=MODEL_PATH, sample_count=int(sample_count), metrics=metrics))
+    trainer_last_success_timestamp.set(timestamp)
+    logger.info("Restored published model metrics: samples=%s trained_at=%s", int(sample_count), completed_at.isoformat())
+
 
 def training_query():
     return real_data_query(add_anomaly_training_filter({
@@ -101,6 +126,7 @@ def run_trainer():
 
 def main():
     prometheus_port = int(os.environ.get("PROMETHEUS_METRICS_PORT", 8001))
+    restore_published_model_metrics()
     start_prometheus_server(prometheus_port)
     logger.info(
         "Auto-trainer started, interval=%ss, retry_interval=%ss, min_records=%s",
