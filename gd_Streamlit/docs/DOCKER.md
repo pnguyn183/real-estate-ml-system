@@ -38,9 +38,9 @@ docker compose exec api python create_account.py --role Manager --email manager@
 Mỗi mật khẩu ngẫu nhiên được in một lần trong terminal. Lưu an toàn và chia sẻ riêng
 cho người nhận; đăng ký trên giao diện chỉ tạo role User.
 
-- Website: http://localhost:8501
-- Swagger API: http://localhost:8000/docs
-- Healthcheck: http://localhost:8000/health
+- Website: http://localhost:8502
+- Swagger API: http://localhost:8012/docs
+- Healthcheck: http://localhost:8012/health
 
 ```powershell
 docker compose logs -f

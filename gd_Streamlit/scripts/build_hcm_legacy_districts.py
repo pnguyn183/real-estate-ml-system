@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SOURCE = ROOT / 'assets/data/sources/nq_1685_2025_tphcm_dieu_1.txt'
 TARGET = ROOT / 'assets/data/legacy_districts_hcm_2025.json'
-EXPORT = ROOT.parent / 'real-estate-ml-system/model-export/real-estate-price-model-20261120_092027'
+EXPORT = ROOT.parent / 'model-export/real-estate-price-model-20261120_092027'
 
 HCM, BD, VT = 'TP Hồ Chí Minh', 'Bình Dương', 'Bà Rịa - Vũng Tàu'
 PROVINCE_SLUGS = {HCM: 'ho-chi-minh', BD: 'binh-duong', VT: 'ba-ria-vung-tau'}

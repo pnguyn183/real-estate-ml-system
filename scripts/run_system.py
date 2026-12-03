@@ -1,16 +1,26 @@
-"""Run HomeNest with the pipeline replenished from he, from any directory."""
+"""Run the HomeNest (Streamlit) frontend on the shared backend in docker-compose.yml.
+
+Only the homenest-* services are started or removed here; the backend and the React
+frontend (port 3000) keep being managed by docker-compose.yml / scripts/start_full.ps1.
+"""
 from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import secrets
+import shutil
 import subprocess
 import sys
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'gd_Streamlit'))
 from run_local import env_entries
+
+HOMENEST_SERVICES = ('homenest-ml', 'homenest-api', 'homenest-web')
+# Same files as scripts/start_full.ps1, plus the HomeNest overlay.
+COMPOSE_FILES = ('docker-compose.yml', 'docker-compose.full.yml', 'docker-compose.homenest.yml')
 
 
 def initialize_environment():
@@ -43,6 +53,36 @@ def initialize_environment():
     print('Configured .env; secret values are not displayed.')
 
 
+def prepare_export(target=None):
+    """Unpack the backend's export archive for HomeNest and verify the pinned checksums.
+
+    The archive model-export/<name>.zip is byte-exact; the checked-out directory beside it
+    has git-normalized line endings and cannot match the pins. Nothing in model-export/ is
+    modified; the copy goes to gd_Streamlit/runtime/ (ignored by git).
+    """
+    from homenest.valuation.ml.export_runtime import EXPORT_NAME, extracted_export_dir, verify_export
+    target = Path(target or extracted_export_dir())
+    try:
+        return verify_export(target)
+    except RuntimeError:
+        pass
+    staging = target.with_name(f'.{target.name}.partial')
+    shutil.rmtree(staging, ignore_errors=True)
+    with zipfile.ZipFile(ROOT / 'model-export' / f'{EXPORT_NAME}.zip') as archive:
+        for member in archive.infolist():
+            parts = PurePosixPath(member.filename).parts
+            if (member.is_dir() or len(parts) < 2 or parts[0] != EXPORT_NAME
+                    or '..' in parts or '__pycache__' in parts):
+                continue
+            destination = staging.joinpath(*parts[1:])
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(archive.read(member))
+    metadata = verify_export(staging)
+    shutil.rmtree(target, ignore_errors=True)
+    staging.rename(target)
+    return metadata
+
+
 def compose_command():
     command = ['docker', 'compose']
     # Keep the user's optional mail/OIDC settings; the integration env overrides
@@ -50,21 +90,30 @@ def compose_command():
     for path in (ROOT / 'gd_Streamlit' / '.env', ROOT / '.env'):
         if path.is_file():
             command += ['--env-file', str(path)]
-    return command + ['--project-name', 'real-estate-pipeline', '--file', str(ROOT / 'compose.yaml')]
+    # No --project-name: Compose derives the same project as docker-compose.yml, so
+    # HomeNest joins the running backend network and MongoDB instead of a copy.
+    for name in COMPOSE_FILES:
+        if (ROOT / name).is_file():
+            command += ['--file', str(ROOT / name)]
+    return command
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('init-env', 'check', 'up', 'status', 'down', 'logs'))
+    parser.add_argument('action', choices=('init-env', 'export', 'check', 'up', 'status', 'down', 'logs'))
     args = parser.parse_args(argv)
     if args.action == 'init-env':
         initialize_environment()
         return 0
-    if args.action in {'check', 'up'}:
-        from homenest.valuation.ml.export_runtime import verify_export
-        verify_export()
-    actions = {'check': ['config', '--quiet'], 'up': ['up', '-d', '--build'],
-               'status': ['ps'], 'down': ['down'], 'logs': ['logs', '--tail', '80']}
+    if args.action in {'export', 'check', 'up'}:
+        version = prepare_export()['version']
+        print(f'Verified model export {version} for HomeNest.')
+        if args.action == 'export':
+            return 0
+    # up/down/logs are limited to HomeNest; `up` may only start its MongoDB dependency.
+    actions = {'check': ['config', '--quiet'], 'up': ['up', '-d', '--build', *HOMENEST_SERVICES],
+               'status': ['ps'], 'down': ['rm', '--stop', '--force', *HOMENEST_SERVICES],
+               'logs': ['logs', '--tail', '80', *HOMENEST_SERVICES]}
     return subprocess.run(compose_command() + actions[args.action], cwd=ROOT,
                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0).returncode
 

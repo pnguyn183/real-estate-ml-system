@@ -18,7 +18,7 @@ services:
       HOMENEST_GMAIL_APP_PASSWORD: ${HOMENEST_GMAIL_APP_PASSWORD:-}
       HOMENEST_FEEDBACK_ADMIN_EMAIL: ${HOMENEST_FEEDBACK_ADMIN_EMAIL:-}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8012:8000"
     volumes:
       - homenest-data:/app/data
     restart: unless-stopped
@@ -44,7 +44,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8501:8501"
+      - "8502:8501"
     volumes:
       - homenest-data:/app/data
       - ./.streamlit:/app/.streamlit:ro

@@ -1,0 +1,108 @@
+# HomeNest (Streamlit) overlay for the shared backend defined in docker-compose.yml.
+# It only adds homenest-* services; no backend or React frontend service is redefined.
+# Use it after docker-compose.yml (same project, network and MongoDB), e.g.:
+#   docker compose -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.homenest.yml up -d --build
+#   python scripts/run_system.py up      # HomeNest services only
+# `python scripts/run_system.py check` first unpacks model-export/<name>.zip (byte-exact, pinned
+# checksums) into gd_Streamlit/runtime/model-export/, which the services below mount read-only.
+# React demo (frontend): http://localhost:3000   HomeNest (Streamlit): http://localhost:8502
+
+x-homenest-environment: &homenest-environment
+  AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Configure the HomeNest signing key}
+  ML_PREDICTION_API_URL: http://homenest-ml:8010
+  HOMENEST_ML_SERVICE_TOKEN: ${HOMENEST_ML_SERVICE_TOKEN:?Configure the ML service key}
+  MONGO_URI: mongodb://mongodb:27017/
+  MONGO_DB: real_estate_db
+  MONGO_FEATURE_COLLECTION: training_features
+  HOMENEST_MARKET_SYNC_MINUTES: ${HOMENEST_MARKET_SYNC_MINUTES:-30}
+  HOMENEST_MODEL_EXPORT_DIR: /opt/export
+
+services:
+  homenest-ml:
+    build:
+      context: ./gd_Streamlit
+      dockerfile: Dockerfile.ml
+    environment:
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?Configure the independent ML signing key}
+      HOMENEST_ML_SERVICE_TOKEN: ${HOMENEST_ML_SERVICE_TOKEN:?Configure the ML service key}
+      HOMENEST_MODEL_EXPORT_DIR: /opt/export
+      MODEL_PATH: /opt/export/model/price_model.joblib
+    volumes:
+      - ./gd_Streamlit/runtime/model-export/real-estate-price-model-20261120_092027:/opt/export:ro
+      - homenest-ml-auth:/app/artifacts/auth
+    ports:
+      - "127.0.0.1:${HOMENEST_ML_PORT:-8011}:8010"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/ready', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  homenest-api:
+    build: ./gd_Streamlit
+    command: [python, -m, uvicorn, "api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *homenest-environment
+      HOMENEST_GMAIL_ENABLED: ${HOMENEST_GMAIL_ENABLED:-false}
+      HOMENEST_GMAIL_SENDER: ${HOMENEST_GMAIL_SENDER:-}
+      HOMENEST_GMAIL_APP_PASSWORD: ${HOMENEST_GMAIL_APP_PASSWORD:-}
+      HOMENEST_FEEDBACK_ADMIN_EMAIL: ${HOMENEST_FEEDBACK_ADMIN_EMAIL:-}
+      AUTH_OIDC_ISSUER: ${AUTH_OIDC_ISSUER:-}
+      AUTH_OIDC_METADATA_URL: ${AUTH_OIDC_METADATA_URL:-}
+      AUTH_OIDC_CLIENT_ID: ${AUTH_OIDC_CLIENT_ID:-}
+      AUTH_ADMIN_EMAILS: ${AUTH_ADMIN_EMAILS:-}
+      AUTH_MANAGER_EMAILS: ${AUTH_MANAGER_EMAILS:-}
+      AUTH_ADMIN_GROUPS: ${AUTH_ADMIN_GROUPS:-homenest-admin}
+      AUTH_MANAGER_GROUPS: ${AUTH_MANAGER_GROUPS:-homenest-manager}
+    volumes:
+      - homenest_data:/app/data
+      - ./gd_Streamlit/runtime/model-export/real-estate-price-model-20261120_092027:/opt/export:ro
+    ports:
+      # Host port 8000 belongs to the backend API used by the React frontend.
+      - "127.0.0.1:${HOMENEST_API_PORT:-8012}:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      homenest-ml:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  homenest-web:
+    build: ./gd_Streamlit
+    environment:
+      <<: *homenest-environment
+      VALUATION_API_URL: http://homenest-api:8000
+      HOMENEST_GRAPH_URL: ${HOMENEST_GRAPH_DOCKER_URL:-http://host.docker.internal:7474}
+      HOMENEST_GRAPH_USER: ${HOMENEST_GRAPH_USER:-neo4j}
+      HOMENEST_GRAPH_PASSWORD: ${HOMENEST_GRAPH_PASSWORD:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - homenest_data:/app/data
+      - ./gd_Streamlit/runtime/model-export/real-estate-price-model-20261120_092027:/opt/export:ro
+      - ./gd_Streamlit/.streamlit:/app/.streamlit:ro
+    ports:
+      - "${HOMENEST_WEB_PORT:-8502}:8501"
+    depends_on:
+      homenest-api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  homenest-ml-auth:
+  homenest_data:
+    name: ${HOMENEST_DATA_VOLUME:-gd_streamlit_homenest-data}

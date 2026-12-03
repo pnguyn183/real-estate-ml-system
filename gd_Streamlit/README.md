@@ -110,7 +110,7 @@ python -m venv .venv
 
 | Thành phần | Địa chỉ mặc định |
 |---|---|
-| HomeNest Streamlit | <http://127.0.0.1:8501> |
+| HomeNest Streamlit | <http://127.0.0.1:8502> |
 | Swagger HomeNest API | <http://127.0.0.1:8000/docs> |
 | Health HomeNest API | <http://127.0.0.1:8000/health> |
 
@@ -226,7 +226,7 @@ Xem [Publication Review](docs/PUBLICATION_PRICE_AGENT.md), [kiểm duyệt hợp
 
 ## 6. Pipeline dữ liệu và model
 
-Pipeline nằm ở thư mục riêng `../real-estate-pipeline` (xem README ở đó). Web nhận hai thứ từ phía này:
+Pipeline (backend dùng chung với giao diện React) nằm ở thư mục gốc repo `..` (xem `../HUONG_DAN_CHAY_HE_THONG.md`). Web nhận hai thứ từ phía này:
 
 1. **Tin thị trường**: khi `MONGO_URI` có trong `.env`, API HomeNest tự nạp tin hợp lệ từ
    `real_estate_db.training_features` mỗi 30 phút (`homenest/data/market_import.py`). Mỗi tin ghi
@@ -238,9 +238,10 @@ Pipeline nằm ở thư mục riêng `../real-estate-pipeline` (xem README ở �
    .\.venv\Scripts\python.exe scripts\run_export_ml.py --port 8011
    ```
 
-   Script kiểm tra checksum của `../real-estate-price-model-20261120_092027` và dùng
-   `modeling/api.py` trong thư mục pipeline. `ML_PREDICTION_API_URL=http://127.0.0.1:8011` trong `.env`
-   (cổng 8010 thuộc container `real_estate_api` của pipeline).
+   Script kiểm tra checksum của `runtime/model-export/real-estate-price-model-20261120_092027`
+   (giải nén từ `../model-export/real-estate-price-model-20261120_092027.zip` bằng
+   `python ../scripts/run_system.py export`) và dùng `ml_service/modeling/api.py` của HomeNest.
+   `ML_PREDICTION_API_URL=http://127.0.0.1:8011` trong `.env` (cổng 8000 thuộc API backend `real_estate_api`).
 
 ## 7. Trạng thái Docker của HomeNest
 

@@ -1,126 +1,152 @@
-# Hướng dẫn chạy toàn bộ hệ thống HomeNest + real-estate-ml-system
+# Hướng dẫn chạy hệ thống: backend + React demo (3000) + HomeNest Streamlit (8502)
 
-Toàn bộ hệ thống (pipeline dữ liệu, mô hình, agent, giám sát và website HomeNest) chạy bằng
-Docker Compose từ thư mục `final`. Mọi lệnh dưới đây chạy trong PowerShell.
+Nhánh `Merge` gồm ba phần, cùng chạy trên **một** backend:
+
+| Phần | Thư mục | Cách chạy | Cổng |
+|---|---|---|---|
+| Backend (pipeline, Kafka, MongoDB, API mô hình, agent, giám sát) | thư mục gốc (`docker-compose.yml`, `docker-compose.full.yml`) | như nhánh `dev` | API `8000` |
+| Giao diện React demo | `frontend/` (service `frontend`) | như nhánh `dev` | `3000` |
+| Website HomeNest (Streamlit) | `gd_Streamlit/` + overlay `docker-compose.homenest.yml` | `scripts/run_system.py` | `8502` |
+
+Overlay `docker-compose.homenest.yml` chỉ **thêm** ba service `homenest-ml`, `homenest-api`,
+`homenest-web` vào cùng Compose project với `docker-compose.yml`; không định nghĩa lại service
+backend hay React nào. HomeNest dùng chung MongoDB `real_estate_db.training_features` do pipeline
+ghi (tự nhập tin thị trường mỗi 30 phút) và dùng model export
+`model-export/real-estate-price-model-20261120_092027` của backend.
+
+Mọi lệnh dưới đây chạy trong PowerShell, tại thư mục gốc của repo.
 
 ## 1. Chuẩn bị (làm một lần)
 
-1. Mở **Docker Desktop** và chờ đến khi báo *Engine running*.
-2. Tắt các tiến trình cũ có thể chiếm cổng: `run_local.py`, `run_export_ml.py`, uvicorn/streamlit
-   đang chạy tay (cổng 8000, 8501, 8011). Không chạy song song bản chạy tay và bản Docker vì
-   hai bản dùng hai bộ dữ liệu khác nhau.
-3. Di chuyển vào thư mục gốc:
+1. Mở **Docker Desktop** và chờ *Engine running*.
+2. Tạo môi trường Python cho HomeNest (nếu chưa có):
+
+   ```powershell
+   python -m venv gd_Streamlit\.venv
+   .\gd_Streamlit\.venv\Scripts\python.exe -m pip install -r gd_Streamlit\requirements-dev.txt
+   ```
+
+3. Kiểm tra/tạo khóa bí mật trong `.env` ở thư mục gốc (chỉ thêm khóa còn thiếu, không in ra màn hình):
+
+   ```powershell
+   .\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py init-env
+   ```
+
+4. Chuẩn bị model export cho HomeNest và kiểm tra cấu hình Compose:
+
+   ```powershell
+   .\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py check
+   ```
+
+   HomeNest khóa checksum từng file của export. Git chuẩn hóa ký tự xuống dòng trong
+   `model-export/real-estate-price-model-20261120_092027/`, nên bản checkout không khớp checksum.
+   Lệnh `check` (hoặc `export`) giải nén bản gốc đúng từng byte từ
+   `model-export/real-estate-price-model-20261120_092027.zip` vào `gd_Streamlit/runtime/model-export/`
+   (git bỏ qua thư mục này), rồi xác minh checksum. Không file nào trong `model-export/` bị sửa.
+
+## 2. Khởi động
+
+**Backend + React demo** — giữ nguyên cách chạy của nhánh `dev`:
 
 ```powershell
-cd C:\Users\ADMIN\Downloads\final
+.\scripts\start_full.ps1
+# hoặc: docker compose -f docker-compose.yml -f docker-compose.full.yml up -d
 ```
 
-4. Tạo/kiểm tra file `.env` (sinh khóa bí mật nếu còn thiếu, không in khóa ra màn hình):
-
-```powershell
-.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py init-env
-```
-
-5. Kiểm tra checksum gói mô hình và cấu hình Compose:
-
-```powershell
-.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py check
-```
-
-## 2. Khởi động toàn bộ hệ thống
+**HomeNest Streamlit** — thêm vào backend đang chạy:
 
 ```powershell
 .\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py up
 ```
 
-Lệnh này build image và bật khoảng 22 container: Zookeeper, 3 Kafka broker, MongoDB,
-scraper, 3 processor, trainer, predictor, API mô hình, Airflow, Prometheus, Grafana,
-React frontend, dịch vụ ML của HomeNest, API và web HomeNest. Lần đầu mất vài phút.
+`up` chỉ build và chạy `homenest-ml`, `homenest-api`, `homenest-web` (và bật `mongodb` nếu nó
+chưa chạy); các container backend và React khác không bị tạo lại.
 
-Xem trạng thái (chờ đến khi các dịch vụ báo `healthy`):
+**Hoặc bật tất cả bằng một lệnh** (sau khi đã chạy `check`):
 
 ```powershell
-.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py status
+docker compose -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.homenest.yml up -d --build
 ```
 
-Xem 80 dòng log gần nhất khi có lỗi:
+Xem trạng thái và log:
 
 ```powershell
-.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py logs
+.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py status   # mọi container của project
+.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py logs     # 80 dòng log của HomeNest
 ```
 
 ## 3. Địa chỉ truy cập
 
 | Thành phần | Địa chỉ |
 |---|---|
-| Website HomeNest (Streamlit) | http://localhost:8501 |
-| API HomeNest (Swagger) | http://localhost:8000/docs |
-| Dịch vụ mô hình phục vụ HomeNest | http://localhost:8011/ready |
-| API mô hình của pipeline | http://localhost:8010/docs |
-| Giao diện React | http://localhost:3000 |
-| Grafana (user `admin`, mật khẩu `GRAFANA_ADMIN_PASSWORD` trong `gd_Streamlit\.env`) | http://localhost:3001 |
+| Giao diện React demo | http://localhost:3000 |
+| API backend (Swagger) | http://localhost:8000/docs |
+| Website HomeNest (Streamlit) | http://localhost:8502 |
+| API HomeNest (Swagger) | http://localhost:8012/docs |
+| Dịch vụ ML của HomeNest | http://localhost:8011/ready |
+| Grafana (`admin` / `admin`) | http://localhost:3001 |
 | Prometheus | http://localhost:9090 |
-| Airflow | http://localhost:8080 |
 | Mongo Express | http://localhost:8081 |
-| Metrics processor / trainer / predictor | :8003–8005 / :8001 / :8002 |
+| Airflow (chỉ khi bật `--profile orchestration`) | http://localhost:8080 |
+| Metrics trainer / predictor / processor | :8001 / :8002 / :8003–8005 |
 
-Mật khẩu Airflow do chế độ `standalone` tự sinh, xem bằng:
+Đổi cổng HomeNest bằng `HOMENEST_WEB_PORT`, `HOMENEST_API_PORT`, `HOMENEST_ML_PORT` trong `.env`
+ở thư mục gốc. Cổng `8000` và `3000` thuộc backend và React demo.
 
-```powershell
-docker exec real_estate_airflow cat /opt/airflow/state/standalone_admin_password.txt
-```
-
-## 4. Luồng chạy sau khi khởi động
+## 4. Luồng dữ liệu
 
 ```text
-Nguồn tin (alonhadat, homedy) → scraper → Kafka (3 broker) → 3 processor → MongoDB
-   MongoDB → trainer → artifact mô hình mới (real-estate-ml-system/artifacts)
-   MongoDB → HomeNest tự nhập tin thị trường mỗi 30 phút
-Gói mô hình đã khóa checksum → homenest-ml (8011) → API HomeNest (8000) → web (8501)
+Nguồn tin → scraper → Kafka (3 broker) → 3 processor → MongoDB (real_estate_db)
+   MongoDB → trainer → artifact mô hình mới (artifacts/) → API backend (8000) → React demo (3000)
+   MongoDB.training_features → API HomeNest tự nhập tin thị trường mỗi 30 phút
+Model export (zip gốc, đã khóa checksum) → homenest-ml (8011) → API HomeNest (8012) → Streamlit (8502)
 Prometheus/Grafana ← metrics của scraper, processor, trainer, agent
 ```
 
-Các công tắc trong `final\.env` (sửa rồi chạy lại lệnh `up`):
-
-| Biến | Hiện tại | Ý nghĩa |
-|---|---|---|
-| `CRAWL_ENABLED` | `true` | Cho phép scraper thu thập tin thật |
-| `SCRAPE_LIMIT`, `SCRAPE_MAX_PAGES` | `100`, `5` | Giới hạn mỗi lượt thu thập |
-| `AI_ENABLED`, `AI_FALLBACK_ENABLED` | `false` | Trích xuất bằng LLM (tốn phí API) |
-| `STRESS_ENABLED`, `AI_STRESS_ENABLED` | `false` | Tạo tải giả lập để thử nghiệm |
-| `CONTROL_ENABLED` | `false` | Agent điều tiết tải |
-
-Lưu ý: trainer cần tối thiểu 3.000 bản ghi mới huấn luyện, nên API 8010 và predictor có thể
-chưa có mô hình. Website HomeNest vẫn định giá bình thường vì dùng gói mô hình đã xuất (8011).
-
-## 5. Dừng hệ thống
+## 5. Chạy HomeNest không cần Docker (tùy chọn)
 
 ```powershell
-.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py down
+.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py export   # một lần
+cd gd_Streamlit
+.\.venv\Scripts\python.exe run_local.py
 ```
 
-Lệnh `down` chỉ xóa container, **giữ nguyên dữ liệu** trong volume
-`real-estate-pipeline_mongo_data` và `gd_streamlit_homenest-data`.
-Không dùng `docker compose down -v` vì sẽ xóa dữ liệu.
+`run_local.py` mở Streamlit ở cổng `8502` (tự chọn cổng trống kế tiếp nếu bận). API HomeNest
+ưu tiên cổng `8000`; khi API backend đang giữ cổng này, launcher tự chọn cổng trống khác và in
+địa chỉ ra terminal. Để dùng chung MongoDB của backend, đặt `MONGO_URI=mongodb://127.0.0.1:27017/`
+trong `gd_Streamlit\.env`. Định giá ML khi chạy local:
+`.\.venv\Scripts\python.exe scripts\run_export_ml.py --port 8011` và
+`ML_PREDICTION_API_URL=http://127.0.0.1:8011`.
 
-## 6. Chạy kiểm thử (tùy chọn)
+## 6. Dừng hệ thống
 
 ```powershell
-cd C:\Users\ADMIN\Downloads\final\gd_Streamlit
-.\.venv\Scripts\python.exe -m pytest -q --basetemp "$env:TEMP\hn_pytest"
+.\gd_Streamlit\.venv\Scripts\python.exe scripts\run_system.py down        # chỉ HomeNest
+docker compose -f docker-compose.yml -f docker-compose.full.yml down        # backend + React
 ```
+
+`down` không xóa volume: dữ liệu pipeline ở volume MongoDB của project, dữ liệu HomeNest ở volume
+`gd_streamlit_homenest-data` (đổi bằng `HOMENEST_DATA_VOLUME`). Không dùng `down -v`.
+
+## 7. Kiểm thử
 
 ```powershell
-cd C:\Users\ADMIN\Downloads\final\real-estate-ml-system
-..\gd_Streamlit\.venv\Scripts\python.exe -m pytest -q --basetemp "$env:TEMP\pl_pytest"
+python -m pytest -q                                    # bộ test backend như CI của dev
+python -m pytest -q tests\test_system_integration.py   # HomeNest dùng chung backend
+cd gd_Streamlit; .\.venv\Scripts\python.exe -m pytest -q --basetemp "$env:TEMP\hn_pytest"
 ```
 
-## 7. Lỗi thường gặp
+`conftest.py` ở thư mục gốc loại `gd_Streamlit/` và test tích hợp khỏi lượt `pytest` của backend,
+vì chúng cần thư viện riêng của HomeNest.
+
+## 8. Lỗi thường gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|
 | `failed to connect to the docker API` | Docker Desktop chưa bật; mở và chờ *Engine running* |
-| Cổng 8000/8501/8011 đang được sử dụng | Tắt `run_local.py` / `run_export_ml.py` hoặc container cũ `gd_streamlit-api-1` |
+| `Export SHA-256 mismatch` hoặc `homenest-ml` không `healthy` | Chạy `scripts\run_system.py export` (hoặc `check`) rồi `up` lại |
+| `required variable AUTH_JWT_SECRET is missing` | Chạy `scripts\run_system.py init-env` |
+| Cổng 8502/8012/8011 đang bận | Tắt `run_local.py`/`run_export_ml.py` đang chạy, hoặc đổi cổng trong `.env` |
+| Đăng nhập Google báo sai `redirect_uri` | Dùng `http://localhost:8502/oauth2callback` trong `gd_Streamlit\.streamlit\secrets.toml` và trên Google Console |
 | React (3000) báo `502` khi gọi `/api/` | `docker restart real_estate_frontend` |
-| Máy chậm, thiếu RAM | Docker dùng khoảng 6 GB; tăng RAM cho Docker Desktop hoặc tắt bớt ứng dụng |
-| Đầy ổ đĩa | `docker builder prune` để xóa cache build (không ảnh hưởng dữ liệu) |
+| Máy chậm, thiếu RAM | Docker cần khoảng 6 GB; tăng RAM cho Docker Desktop hoặc tắt bớt ứng dụng |

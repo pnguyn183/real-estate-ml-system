@@ -240,7 +240,8 @@ def runner_guard(root):
 
 def frontend_arguments(arguments):
     arguments = list(arguments)
-    port = os.environ.get('STREAMLIT_SERVER_PORT', '8501')
+    # 8502 keeps HomeNest beside the React demo (3000) and the backend API (8000).
+    port = os.environ.get('STREAMLIT_SERVER_PORT', '8502')
     explicit = False
     for index, argument in enumerate(arguments):
         if argument == '--server.port':

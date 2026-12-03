@@ -30,8 +30,21 @@ TRUSTED_FILES = {
 }
 
 
+def extracted_export_dir():
+    """Byte-exact export unpacked from the backend archive by scripts/run_system.py.
+
+    Git normalizes line endings in ../model-export/<name>/, so only the archive next to it
+    reproduces the pinned bytes; the checked-out directory remains the fallback.
+    """
+    return PROJECT_ROOT / 'runtime' / 'model-export' / EXPORT_NAME
+
+
 def export_root():
-    return Path(os.environ.get('HOMENEST_MODEL_EXPORT_DIR', PROJECT_ROOT.parent / 'real-estate-ml-system' / 'model-export' / EXPORT_NAME)).resolve()
+    configured = os.environ.get('HOMENEST_MODEL_EXPORT_DIR')
+    if configured:
+        return Path(configured).resolve()
+    extracted = extracted_export_dir()
+    return (extracted if extracted.is_dir() else PROJECT_ROOT.parent / 'model-export' / EXPORT_NAME).resolve()
 
 
 def configured_model_path():

@@ -64,8 +64,8 @@ class FrontendReadinessTests(unittest.TestCase):
     def test_frontend_has_a_fixed_default_port_instead_of_silent_fallback(self):
         with patch.dict(run_local.os.environ, {}, clear=True):
             arguments, port = run_local.frontend_arguments([])
-        self.assertEqual(port, 8501)
-        self.assertEqual(arguments, ['--server.port', '8501'])
+        self.assertEqual(port, 8502)
+        self.assertEqual(arguments, ['--server.port', '8502'])
 
     def test_explicit_port_forms_are_preserved(self):
         for original in (['--server.port', '8507'], ['--server.port=8507']):
