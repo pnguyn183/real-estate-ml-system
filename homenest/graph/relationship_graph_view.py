@@ -27,6 +27,7 @@ STATUS_NAMES = {'declared':'Tự khai','recorded':'Có định danh người đ�
 def _open_integrity(navigate, source, listing_id):
     st.session_state.integrity_source = 'sample' if source == 'demo' else source
     st.session_state.integrity_query = str(listing_id)
+    st.session_state.integrity_view = 'all'
     st.session_state.integrity_page = 1
     navigate('integrity')
 

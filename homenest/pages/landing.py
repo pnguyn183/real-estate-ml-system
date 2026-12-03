@@ -31,6 +31,10 @@ def line_icon(name, color="#1f3a68"):
         "check": '<path d="m5 12 4 4L19 6"/>',
         "arrow": '<path d="M4 12h16m-6-6 6 6-6 6"/>',
         "shield": '<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6Z"/><path d="m8 12 3 3 5-6"/>',
+        "home-search": '<path d="M3 10.5 12 3l9 7.5M5 9v11h6"/><circle cx="16.5" cy="16.5" r="3.5"/><path d="m19 19 2.5 2.5"/>',
+        "key": '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-5-1 2 2"/>',
+        "briefcase": '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18M11 13v2h2v-2"/>',
+        "admin": '<path d="m12 2 8 3.5V11c0 5-8 10-8 10s-8-5-8-10V5.5Z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a4 4 0 0 1 7 0"/>',
     }
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
             'stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" '
@@ -186,10 +190,10 @@ def render_landing(properties, on_login):
                 '<div class="hn-lp-section-title"><span class="hn-lp-eyebrow">Dành cho ai</span>'
                 '<h2>Mỗi người một nhu cầu, cùng một nơi</h2></div>'
                 '<div class="hn-lp-audience-grid">'
-                '<article><span>🏠</span><h3>Người mua & thuê nhà</h3><p>Biết mức giá hợp lý trước khi đi xem nhà và trả giá.</p></article>'
-                '<article><span>🔑</span><h3>Chủ nhà</h3><p>Định giá trước khi rao, đăng tin miễn phí và theo dõi lượt quan tâm.</p></article>'
-                '<article><span>📈</span><h3>Môi giới & nhà đầu tư</h3><p>So sánh nhanh nhiều căn, xem mặt bằng giá theo khu vực.</p></article>'
-                '<article><span>🛡️</span><h3>Quản trị viên</h3><p>Duyệt tin, xử lý tin trùng và theo dõi số liệu trên một bảng điều khiển.</p></article>'
+                f'<article><span class="hn-lp-audience-icon">{line_icon("home-search")}</span><h3>Người mua & thuê nhà</h3><p>Biết mức giá hợp lý trước khi đi xem nhà và trả giá.</p></article>'
+                f'<article><span class="hn-lp-audience-icon">{line_icon("key")}</span><h3>Chủ nhà</h3><p>Định giá trước khi rao, đăng tin miễn phí và theo dõi lượt quan tâm.</p></article>'
+                f'<article><span class="hn-lp-audience-icon">{line_icon("briefcase")}</span><h3>Môi giới & nhà đầu tư</h3><p>So sánh nhanh nhiều căn, xem mặt bằng giá theo khu vực.</p></article>'
+                f'<article><span class="hn-lp-audience-icon">{line_icon("admin")}</span><h3>Quản trị viên</h3><p>Duyệt tin, xử lý tin trùng và theo dõi số liệu trên một bảng điều khiển.</p></article>'
                 '</div></section>')
 
         with st.container(key="hn-lp-faq"):

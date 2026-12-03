@@ -320,7 +320,7 @@ def national_price_recheck(listing_id: int, request: PriceReviewRecheckRequest,
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
     return {'listing_id': listing_id, 'status': queued['publication_review_job']['status'],
-            'message': 'Đã chuyển tin vào hàng chờ Agent rà soát lại; chưa công khai.'}
+            'message': 'Đã chuyển tin vào hàng chờ rà soát lại; chưa công khai.'}
 
 
 @router.post('/api/v1/valuations/batch')

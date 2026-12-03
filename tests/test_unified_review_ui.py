@@ -57,6 +57,10 @@ class UnifiedReviewUITests(unittest.TestCase):
     def run_app(self):
         self.app.run()
         self.assertEqual(list(self.app.exception), [])
+        # The group comparison opens in a dialog from the first Chi tiết button.
+        if 'integrity_open_0' in {button.key for button in self.app.button}:
+            self.app.button(key='integrity_open_0').click().run()
+            self.assertEqual(list(self.app.exception), [])
 
     def visible(self):
         return '\n'.join(str(item.value) for kind in ('caption', 'markdown', 'text', 'info', 'warning', 'error', 'subheader')
@@ -64,7 +68,7 @@ class UnifiedReviewUITests(unittest.TestCase):
 
     def test_pair_evidence_and_single_group_decision_share_one_dossier(self):
         self.run_app()
-        self.assertEqual(self.app.title[0].value, 'Kiểm duyệt tin đăng')
+        self.assertEqual(self.app.title[0].value, 'Tin trùng cần xem')
         self.assertEqual([tab.label for tab in self.app.tabs],
                          ['Hai tin & bằng chứng', 'Giá & nguồn so sánh', 'Mâu thuẫn của nhóm', 'Chất lượng & đề xuất'])
         self.assertIn('Hai bài đăng đang đối chiếu', self.visible())
@@ -208,7 +212,7 @@ class SampleScenarioPanelTests(unittest.TestCase):
     def test_negative_scenario_shows_original_records_and_no_decision_form(self):
         self.app.selectbox(key='integrity_sample_scenario').set_value('S06').run()
         self.assertEqual(list(self.app.exception), [])
-        self.assertIn('Kết quả Agent hiện tại: không có nhóm trùng', self.visible())
+        self.assertIn('Kết quả của hệ thống hiện tại: không có nhóm trùng', self.visible())
         self.assertIn('Căn A0801 An Hòa T1', self.visible())
         self.assertIn('Căn A0802 An Hòa T1', self.visible())
         self.assertIn('Tin gốc trong tình huống · chỉ đọc', self.visible())

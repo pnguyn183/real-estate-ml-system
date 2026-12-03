@@ -242,9 +242,11 @@ def _open_review(navigate, group_id=None, source='catalog'):
     # Every entry point opens the same queue and writes the same decision store.
     st.session_state.update(integrity_source=source, integrity_query='', integrity_status='all',
                             integrity_confidence='all', integrity_conflict='all',
-                            integrity_sort='priority', integrity_page=1)
+                            integrity_sort='priority', integrity_page=1, integrity_origin='all',
+                            integrity_view='all' if group_id else 'open')
     if group_id:
         st.session_state.integrity_selected_group = group_id
+        st.session_state.integrity_detail_open = True
     else:
         st.session_state.pop('integrity_selected_group', None)
     navigate('integrity')
@@ -354,11 +356,11 @@ def _render_land_validity_alerts(navigate):
         day = alert['expires_at'].astimezone(LOCAL_TIME).strftime('%d/%m/%Y')
         if alert['lapsed']:
             st.error(f"Bảng giá đất {alert['document_number']} đã quá hạn kiểm tra hiệu lực pháp lý (hạn {day}). "
-                     'Agent rà soát đang KHÔNG dùng bảng này. Hãy đối chiếu văn bản còn hiệu lực rồi ghi nhận lại.',
+                     'Hệ thống rà soát đang KHÔNG dùng bảng này. Hãy đối chiếu văn bản còn hiệu lực rồi ghi nhận lại.',
                      icon=':material/gavel:')
         else:
             st.warning(f"Bảng giá đất {alert['document_number']} cần kiểm tra lại hiệu lực pháp lý trước {day} "
-                       f"(còn {max(1, int(alert['days_left']))} ngày). Sau hạn này Agent rà soát sẽ ngừng dùng bảng.",
+                       f"(còn {max(1, int(alert['days_left']))} ngày). Sau hạn này hệ thống rà soát sẽ ngừng dùng bảng.",
                        icon=':material/gavel:')
     if alerts:
         st.button('Mở trang kiểm tra hiệu lực bảng giá đất', key='admin_land_validity_open', icon=':material/open_in_new:',

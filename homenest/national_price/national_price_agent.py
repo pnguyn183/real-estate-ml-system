@@ -265,9 +265,9 @@ def build_national_assessment(record, report, snapshot, *, now=None):
             action, headline = 'verify_before_decision', 'Cần kiểm tra tập nguồn bị giới hạn'
     steps = list(dict.fromkeys([str(item) for item in report.get('verification_needed', []) if isinstance(item, str)]))
     if action == 'request_changes':
-        steps.insert(0, 'Yêu cầu sửa giá/thông tin hoặc cập nhật nguồn đối chiếu đúng; sau đó chạy lại Agent.')
+        steps.insert(0, 'Yêu cầu sửa giá/thông tin hoặc cập nhật nguồn đối chiếu đúng; sau đó kiểm tra lại.')
     if missing:
-        steps.insert(0, 'Bổ sung bằng chứng vị trí ở mục Xác minh dữ kiện ngay dưới hồ sơ; chạy lại Agent sau khi lưu.')
+        steps.insert(0, 'Bổ sung bằng chứng vị trí ở mục Xác minh dữ kiện ngay dưới hồ sơ; kiểm tra lại sau khi lưu.')
     if unsupported:
         steps.append('Đối chiếu thêm nguồn giá có cùng điều kiện đã xác minh về tiếp cận, rủi ro, tiện ích hoặc đặc điểm căn hộ.')
     if not government and not government_match:

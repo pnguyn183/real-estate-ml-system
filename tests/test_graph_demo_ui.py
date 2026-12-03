@@ -77,7 +77,7 @@ render_graph_sandbox()
         self.assertFalse(any(button.key == 'graph_demo_evaluate' for button in self.app.button))
         self.assertEqual(self.app.session_state.view, 'integrity')
         self.assertNotIn('nav_duplicates', {button.key for button in self.app.button})
-        scanned_metrics = [metric.value for metric in self.app.metric if metric.label == 'Tin đã phân tích']
+        scanned_metrics = [metric.value for metric in self.app.metric if metric.label == 'Tin đã kiểm tra']
         self.assertEqual(scanned_metrics, [str(len(self.fixture.records))])
         self.assertEqual(storage.DATA_FILE.read_bytes(), original_catalog)
         self.assertEqual(review_service.decision_history(), original_history)

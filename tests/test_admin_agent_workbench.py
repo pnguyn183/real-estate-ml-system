@@ -50,10 +50,10 @@ class AgentShortcutTests(unittest.TestCase):
         self.assertEqual(app.session_state.view, 'integrity')
         self.assertEqual(app.selectbox(key='integrity_source').value, 'catalog')
         self.assertEqual(app.text_input(key='integrity_query').value, '')
-        self.assertEqual(app.selectbox(key='integrity_status').value, 'all')
+        self.assertEqual(app.session_state.integrity_view, 'all')
         self.assertNotIn('nav_duplicates', {button.key for button in app.button})
         self.assertFalse(any(item.key == 'review_graph_demo_mode' for item in app.toggle))
-        self.assertEqual(app.selectbox(key='integrity_selected_group').value, group_id)
+        self.assertEqual(app.session_state.integrity_selected_group, group_id)
         self.assertEqual(app.query_params.get('view'), ['integrity'])
 
 

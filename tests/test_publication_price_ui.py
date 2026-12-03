@@ -130,9 +130,31 @@ class PublicationAdminUITests(unittest.TestCase):
                 self.identity = value
         self.app = AppTest.from_string(ADMIN, default_timeout=10)
 
-    def run_app(self):
+    def run_app(self, open_detail=True):
         self.app.run()
         self.assertEqual(list(self.app.exception), [])
+        # The queue opens as a list; the review form appears after Chi tiết.
+        openers = [button for button in self.app.button
+                   if button.key and button.key.startswith('publication_open_')]
+        if open_detail and openers:
+            openers[0].click().run()
+            self.assertEqual(list(self.app.exception), [])
+
+    def test_queue_lists_pending_listings_and_opens_form_only_from_detail(self):
+        self.pending()
+        first = deepcopy(self.app.session_state.records[0])
+        self.app.session_state.records = [first, {**first, 'id': 11, 'title': 'Tin khác'}]
+        self.run_app(open_detail=False)
+        keys = {button.key for button in self.app.button}
+        self.assertTrue({f'publication_open_{first["id"]}', 'publication_open_11'} <= keys)
+        self.assertNotIn('publication_approve', keys)
+        self.assertFalse(any(item.key == 'publication_decision_reason' for item in self.app.text_area))
+        self.app.button(key='publication_open_11').click().run()
+        self.assertEqual(list(self.app.exception), [])
+        self.assertEqual(self.app.selectbox(key='publication_pending_id').value, 11)
+        self.assertTrue(any(item.key == 'publication_decision_reason' for item in self.app.text_area))
+        self.app.button(key='publication_back_to_list').click().run()
+        self.assertNotIn('publication_approve', {button.key for button in self.app.button})
 
     def pending(self):
         report = review_publication_price(subject(), [], now=NOW)

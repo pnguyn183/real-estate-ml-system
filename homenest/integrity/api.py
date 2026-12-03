@@ -74,11 +74,12 @@ def create_integrity_router(current_principal, require_roles, actor_id):
                confidence: Annotated[str, Query(max_length=40)] = 'all',
                conflict: Annotated[str, Query(max_length=80)] = 'all',
                query: Annotated[str, Query(max_length=200)] = '',
-               sort: Annotated[str, Query(max_length=40)] = 'priority'):
+               sort: Annotated[str, Query(max_length=40)] = 'priority',
+               origin: Annotated[Literal['all', 'member', 'market', 'mixed'], Query()] = 'all'):
         authorize(principal)
         from homenest.integrity.service import list_integrity_groups
         return call(list_integrity_groups, source=source, page=page, page_size=page_size, status=status,
-                    confidence=confidence, conflict=conflict, sort=sort, query=query)
+                    confidence=confidence, conflict=conflict, sort=sort, query=query, origin=origin)
 
     @router.get('/references')
     def references(principal=Depends(current_principal),

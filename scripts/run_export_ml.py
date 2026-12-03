@@ -6,8 +6,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # The model-serving API (modeling/api.py, modeling/auth.py) lives in the sibling
-# real-estate-pipeline project; HOMENEST_PIPELINE_DIR overrides the location.
-PIPELINE = Path(os.environ.get('HOMENEST_PIPELINE_DIR') or ROOT.parent / 'real-estate-pipeline')
+# real-estate-ml-system project; HOMENEST_PIPELINE_DIR overrides the location.
+PIPELINE = Path(os.environ.get('HOMENEST_PIPELINE_DIR') or ROOT.parent / 'real-estate-ml-system')
 if (PIPELINE / 'modeling' / 'api.py').is_file():
     sys.path.insert(1, str(PIPELINE))
 

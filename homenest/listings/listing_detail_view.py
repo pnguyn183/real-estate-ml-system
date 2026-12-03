@@ -16,6 +16,39 @@ from homenest.ui.navigation import navigate
 from homenest.ui.theme import icon
 
 
+def poster_price_notice(prop):
+    """The agent's price remarks for the poster's own pending listing, or None.
+
+    Shown only while the review still matches the listing's current price and facts.
+    """
+    from homenest.publication.price_review import listing_price_fingerprint
+    report = prop.get('pricing_review') if isinstance(prop.get('pricing_review'), dict) else {}
+    if not report or report.get('record_fingerprint') != listing_price_fingerprint(prop):
+        return None
+    check = report.get('market_check') if isinstance(report.get('market_check'), dict) else {}
+    flags = [str(flag) for flag in (check.get('flags') or [])][:6]
+    if report.get('price_flag') != 'unusual' and check.get('status') != 'unusual':
+        return None
+    return flags or ['Giá chào khác thường so với dữ liệu đối chiếu.']
+
+
+def render_poster_price_notice(prop):
+    if prop.get('user_id') != st.session_state.get('username'):
+        return
+    flags = poster_price_notice(prop)
+    if not flags:
+        return
+    with st.container(border=True, key='poster_price_notice'):
+        with st.container(horizontal=True, vertical_alignment='center'):
+            st.markdown('**Nhận xét về giá**')
+            st.badge('Cần kiểm tra lại', color='orange')
+        st.markdown('Hệ thống rà soát thấy giá của tin này khác thường so với dữ liệu đối chiếu:')
+        st.markdown('\n'.join('- ' + literal_text(flag) for flag in flags))
+        st.caption('Nếu giá nhập nhầm (thừa hoặc thiếu số 0, sai đơn vị, sai diện tích), hãy chỉnh sửa và gửi lại. '
+                   'Nếu giá đúng, bạn không cần làm gì thêm; quản trị viên sẽ xem xét và có thể liên hệ để xác nhận.')
+        st.button('Chỉnh sửa tin', key='poster_price_edit', on_click=navigate, args=('editor', prop.get('id')))
+
+
 def can_manage(prop):
     return st.session_state.role == "Admin" or prop.get("user_id") == st.session_state.username
 
@@ -86,10 +119,10 @@ def render_detail(properties):
     if prop.get('publication_status') == 'pending_price_review':
         job = prop.get('publication_review_job') or {}
         progress = {
-            'queued': 'Agent đã nhận tin và đang chờ rà soát.',
-            'reviewing': 'Agent đang rà soát thông tin bất động sản và nguồn giá tham chiếu.',
-            'completed': 'Agent đã gửi nhận xét cho admin. Tin đang chờ quyết định phê duyệt.',
-            'failed': 'Agent chưa hoàn tất rà soát tự động. Tin đã được giữ lại để admin kiểm tra.',
+            'queued': 'Hệ thống đã nhận tin và đang chờ rà soát.',
+            'reviewing': 'Hệ thống đang rà soát thông tin bất động sản và nguồn giá tham chiếu.',
+            'completed': 'Hệ thống đã gửi nhận xét cho admin. Tin đang chờ quyết định phê duyệt.',
+            'failed': 'Hệ thống chưa hoàn tất rà soát tự động. Tin đã được giữ lại để admin kiểm tra.',
         }.get(job.get('status'), 'Tin đang chờ admin kiểm tra và phê duyệt.')
         st.warning('Tin chưa công khai. ' + progress, icon=icon('pending_actions'))
         st.caption('Bạn có thể rời trang này. Chỉ người đăng và admin xem được tin cho đến khi được phê duyệt.')
@@ -98,12 +131,17 @@ def render_detail(properties):
         if gate.get('status') == 'blocked':
             st.error(str(gate.get('reason') or 'Giá chưa phù hợp với dữ liệu đối chiếu. Hãy chỉnh sửa để gửi rà soát lại.'),
                      icon=icon('price_change'))
+        else:
+            render_poster_price_notice(prop)
         if (prop.get('duplicate_review') or {}).get('status') == 'needs_admin_review':
             st.info('Tin có dấu hiệu trùng với lịch sử đăng của bạn và đã được chuyển admin xử lý.',
                     icon=icon('content_copy'))
     elif prop.get('publication_status') == 'changes_requested':
-        st.warning('Admin yêu cầu chỉnh sửa tin trước khi đăng. Xem nhận xét bên dưới và gửi lại sau khi cập nhật.',
-                   icon=icon('edit_note'))
+        if (prop.get('admin_price_decision') or {}).get('automatic'):
+            st.warning('HomeNest đã tự động trả lại tin để bạn kiểm tra giá. Xem nhận xét bên dưới và gửi lại sau khi cập nhật.')
+        else:
+            st.warning('Admin yêu cầu chỉnh sửa tin trước khi đăng. Xem nhận xét bên dưới và gửi lại sau khi cập nhật.',
+                       icon=icon('edit_note'))
     elif prop.get('publication_status') == 'price_rejected':
         st.error('Tin đã bị từ chối sau rà soát và chưa được công khai. Bạn có thể chỉnh sửa để gửi rà soát lại.')
     left, right = st.columns([2, 1])
@@ -165,7 +203,7 @@ def render_detail(properties):
                       on_click=request_delete, args=(prop["id"],))
     manual = prop.get('admin_price_decision')
     if can_manage(prop) and isinstance(manual, dict) and st.session_state.role != 'Admin':
-        st.caption('Nhận xét của admin')
+        st.caption('Nhận xét tự động của HomeNest' if manual.get('automatic') else 'Nhận xét của admin')
         st.text(str(manual.get('reason') or 'Chưa có nhận xét.'))
     if st.session_state.role == 'Admin' and prop.get('pricing_review'):
         with st.expander('Kết quả rà soát đơn giá của tin', expanded=prop.get('publication_status') != 'published'):

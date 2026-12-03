@@ -44,7 +44,7 @@ CONFLICTS = {'all': 'Mọi loại mâu thuẫn', 'price': 'Giá / đơn giá', '
              'location': 'Địa chỉ / tọa độ', 'property': 'Thuộc tính bất động sản',
              'publisher': 'Nguồn đăng / liên hệ', 'image': 'Ảnh / mô tả',
              'temporal': 'Thông tin thay đổi theo thời gian'}
-SOURCES = {'catalog': 'Tin trong HomeNest', 'pipeline': 'Module dữ liệu MongoDB',
+SOURCES = {'catalog': 'Toàn hệ thống HomeNest (khuyên dùng)', 'pipeline': 'Dữ liệu thô trong MongoDB',
            'combined': 'HomeNest + module dữ liệu', 'sample': 'Bộ tình huống kiểm thử'}
 SORTS = {'priority': 'Cần chú ý trước', 'newest': 'Mới phát hiện', 'confidence': 'Mức tương tự', 'members': 'Nhiều tin nhất'}
 
@@ -116,7 +116,7 @@ def _overview(report):
             aliases = {'pending_group_count': 'groups_pending', 'resolved_group_count': 'groups_resolved'}
             st.metric(label, _count(summary.get(field, summary.get(aliases.get(field)))), border=True)
     if report.get('stale'):
-        st.warning('Nguồn đã thay đổi. Quyết định sẽ mở lại khi Agent cập nhật xong bằng chứng mới.',
+        st.warning('Nguồn đã thay đổi. Quyết định sẽ mở lại khi hệ thống cập nhật xong bằng chứng mới.',
                    icon=':material/update:')
     if report.get('generated_at'):
         st.caption('Lần phân tích: ' + display_time(report['generated_at']) + ' · Tin gốc và nguồn được giữ nguyên.')
@@ -164,13 +164,13 @@ def _summary_signature(report, source):
 def _render_job_status(job):
     status = job.get('status')
     st.session_state._integrity_job_status = status
-    labels = {'queued': 'Đang chờ xử lý', 'running': 'Agent đang phân tích',
-              'reviewing': 'Agent đang phân tích', 'completed': 'Đã cập nhật kết quả', 'failed': 'Cần chạy lại'}
+    labels = {'queued': 'Đang chờ xử lý', 'running': 'Hệ thống đang phân tích',
+              'reviewing': 'Hệ thống đang phân tích', 'completed': 'Đã cập nhật kết quả', 'failed': 'Cần chạy lại'}
     st.badge(labels.get(status, 'Đang kiểm tra trạng thái'),
              color='green' if status == 'completed' else 'red' if status == 'failed' else 'blue',
              icon=':material/task_alt:' if status == 'completed' else ':material/schedule:')
     if status == 'failed':
-        st.error(_text(job.get('error') or 'Agent chưa hoàn tất lượt phân tích. Hãy chọn Quét lại ngay.'))
+        st.error(_text(job.get('error') or 'Hệ thống chưa hoàn tất lượt phân tích. Hãy chọn Quét lại ngay.'))
     elif status in {'queued', 'running', 'reviewing'}:
         st.caption('Tiến độ và kết quả tự cập nhật. Bạn có thể tiếp tục kiểm tra các hồ sơ hiện có.')
 
@@ -209,7 +209,7 @@ def _watch_integrity(source):
         if job:
             _render_job_status(job)
         else:
-            st.caption('Đang theo dõi danh mục. Hồ sơ mới và tiến độ Agent tự cập nhật.')
+            st.caption('Đang theo dõi danh mục. Hồ sơ mới và tiến độ hệ thống tự cập nhật.')
     except PermissionError:
         st.rerun()
     except (ValuationAPIError, RuntimeError):
@@ -218,11 +218,12 @@ def _watch_integrity(source):
 
 def _scan_controls(token, summary):
     with st.container(border=True, key='integrity_scan_panel'):
-        st.subheader('Agent rà soát tự động', anchor=False)
+        st.subheader('Rà soát tự động', anchor=False)
         st.caption('Danh mục thật luôn được theo dõi tự động. Bộ kiểm thử được phân tích trong nguồn riêng.'
                    if st.session_state.get(PREFIX + 'source') == 'sample' else
                    'Danh mục được theo dõi tự động. Chọn nguồn bổ sung khi cần đối chiếu dữ liệu thu thập.')
-        source = st.selectbox('Nguồn cần phân tích', list(SOURCES), format_func=SOURCES.get, key=PREFIX + 'source')
+        source = st.selectbox('Nguồn cần phân tích', list(SOURCES), format_func=SOURCES.get, key=PREFIX + 'source',
+                              help='"Tin trong HomeNest" đã gồm cả tin thành viên đăng và tin thu thập từ web.')
         with st.container(horizontal=True):
             scan = st.button('Quét lại ngay', icon=':material/manage_search:', key=PREFIX + 'scan')
             refresh = st.button('Cập nhật kết quả', icon=':material/refresh:', key=PREFIX + 'refresh')
@@ -236,11 +237,10 @@ def _scan_controls(token, summary):
                     st.session_state._integrity_job_status = result.get('status', 'queued')
                     st.session_state._integrity_job_source = source
                 st.session_state._integrity_notice = ('Đang dùng kết quả/lượt quét hiện có.' if result.get('reused') else
-                    'Agent đã nhận yêu cầu. Bạn có thể tiếp tục sử dụng ứng dụng trong khi phân tích.')
+                    'Hệ thống đã nhận yêu cầu. Bạn có thể tiếp tục sử dụng ứng dụng trong khi phân tích.')
                 st.rerun()
             except (ValuationAPIError, RuntimeError, PermissionError) as error:
                 st.error(str(error))
-        _watch_integrity(source)
     if source == 'sample':
         render_sample_scenarios(summary)
     else:
@@ -288,7 +288,7 @@ def _reference_controls(source):
         upload = st.file_uploader('Tệp dữ liệu nguồn giá', type=['csv', 'json'], key='integrity_reference_upload',
                                   help='Tối đa 2 MB; mỗi mẫu cần giá, diện tích, vị trí, ngày và URL nguồn rõ ràng.')
         with st.container(horizontal=True):
-            apply = st.button('Lưu nguồn & chạy lại Agent', key='integrity_reference_apply',
+            apply = st.button('Lưu nguồn & kiểm tra lại', key='integrity_reference_apply',
                               icon=':material/published_with_changes:', disabled=upload is None)
             clear = st.button('Bỏ nguồn bổ sung', key='integrity_reference_clear',
                               icon=':material/clear_all:', disabled=_count(metadata.get('count')) == 0)
@@ -309,7 +309,7 @@ def _reference_controls(source):
                     st.session_state._integrity_job_id = job['job_id']
                     st.session_state._integrity_job_source = source
                 st.session_state.pop('_integrity_export', None)
-                st.session_state._integrity_notice = 'Đã cập nhật nguồn giá. Agent đang lập bằng chứng mới cho cùng hàng đợi.'
+                st.session_state._integrity_notice = 'Đã cập nhật nguồn giá. Hệ thống đang lập bằng chứng mới cho cùng hàng đợi.'
                 st.rerun()
             except (ValuationAPIError, RuntimeError, PermissionError, ValueError, UnicodeError) as error:
                 st.warning(str(error))
@@ -355,7 +355,7 @@ def _queue(response):
         if total and _count(response.get('page', 1)) > 1:
             st.session_state.integrity_page = 1
             st.rerun()
-        st.info('Chưa có nhóm phù hợp. Kết quả tự cập nhật khi Agent hoàn tất; đổi bộ lọc để xem các hồ sơ khác.',
+        st.info('Chưa có nhóm phù hợp. Kết quả tự cập nhật khi hệ thống hoàn tất; đổi bộ lọc để xem các hồ sơ khác.',
                 icon=':material/fact_check:')
         st.button('Xóa bộ lọc', key='integrity_reset_filters', icon=':material/filter_alt_off:',
                   on_click=_reset_integrity_filters)
@@ -383,7 +383,7 @@ def _queue(response):
         st.rerun()
     identifiers = [group.get('group_id') for group in groups if isinstance(group.get('group_id'), str)]
     if not identifiers:
-        st.error('Báo cáo nhóm chưa đúng cấu trúc. Hãy chạy lại Agent.')
+        st.error('Báo cáo nhóm chưa đúng cấu trúc. Hãy kiểm tra lại.')
         return None
     if st.session_state.get('integrity_selected_group') not in identifiers:
         st.session_state.integrity_selected_group = identifiers[0]
@@ -454,7 +454,7 @@ def _quality(group):
     recommendation = _mapping(group.get('recommendation'))
     canonical = recommendation.get('canonical_key')
     with st.container(border=True, key='integrity_recommendation'):
-        st.subheader('Đề xuất của Agent', anchor=False)
+        st.subheader('Đề xuất của hệ thống', anchor=False)
         if canonical:
             st.success('Tin đại diện tạm thời được đề xuất: ' + _text(canonical), icon=':material/bookmark:')
         else:
@@ -539,7 +539,7 @@ def _decision(group, token, stale, source):
         try:
             token = _admin_token()
             if stale:
-                raise ValueError('Nguồn đã thay đổi. Hãy chạy lại Agent trước khi ghi quyết định.')
+                raise ValueError('Nguồn đã thay đổi. Hãy kiểm tra lại trước khi ghi quyết định.')
             if not confirmed or not isinstance(note, str) or not 10 <= len(note.strip()) <= 2000:
                 raise ValueError('Cần xác nhận đã kiểm tra và nhập lý do từ 10 đến 2.000 ký tự.')
             if needs_canonical and canonical not in members:
@@ -552,6 +552,7 @@ def _decision(group, token, stale, source):
             payload['idempotency_key'] = _idempotency({'group_id': group_id, **payload})
             integrity_review(group_id, payload, token, source=source)
             st.session_state._integrity_notice = 'Đã ghi quyết định và audit log. Các bản ghi gốc được giữ nguyên.'
+            st.session_state.integrity_detail_open = False
             st.rerun()
         except (ValueError, ValuationAPIError, RuntimeError, PermissionError) as error:
             st.error(str(error))
@@ -588,9 +589,392 @@ def _decision(group, token, stale, source):
                     payload['idempotency_key'] = _idempotency({'action_id': last_action, **payload})
                     integrity_revert(last_action, payload, token, source=source)
                     st.session_state._integrity_notice = 'Đã hoàn tác trạng thái bằng audit mới. Bạn có thể kiểm tra và ghi quyết định khác.'
+                    st.session_state.integrity_detail_open = False
                     st.rerun()
                 except (ValueError, ValuationAPIError, RuntimeError, PermissionError) as error:
                     st.error(str(error))
+
+
+# ---------------------------------------------------------------------------
+# Simple workspace: one queue for the whole system, plain words, three choices.
+# The detailed evidence and every technical control stay available below,
+# folded away, so nothing an expert needs was removed.
+# ---------------------------------------------------------------------------
+
+VIEWS = {'open': 'Cần xem', 'all': 'Tất cả'}
+ORIGINS = {'all': 'Mọi loại tin', 'member': 'Có tin thành viên đăng', 'market': 'Chỉ tin thu thập từ web'}
+SIMPLE_STATUS = {'pending': 'Cần xem', 'verification_requested': 'Đang chờ xác minh', 'manual_review': 'Cần xem kỹ',
+                 'resolved': 'Đã xử lý', 'excluded': 'Đã xử lý', 'not_duplicate': 'Đã xử lý · khác căn'}
+CHOICES = {'same': 'Cùng một căn nhà', 'different': 'Không phải cùng một căn', 'unsure': 'Chưa chắc, cần xác minh thêm'}
+SIMPLE_PAGE_SIZE = 8
+MEMBER_SOURCES = {'', 'catalog', 'homenest', 'member', 'user'}
+
+
+def _origin(member):
+    source = member.get('source')
+    return 'member' if not isinstance(source, str) or source.strip().lower() in MEMBER_SOURCES else 'market'
+
+
+def _origin_label(member):
+    if _origin(member) == 'member':
+        return 'Tin thành viên đăng'
+    source = _text(member.get('source'), 40).lower()
+    name = 'Alonhadat' if 'alonhadat' in source else 'Homedy' if 'homedy' in source else 'web'
+    return 'Tin thu thập từ ' + name
+
+
+def _range(values, formatter):
+    values = sorted(value for value in values if _number(value) is not None and value > 0)
+    if not values:
+        return None
+    low, high = formatter(values[0]), formatter(values[-1])
+    return low if low == high else low + ' – ' + high
+
+
+def _area(value):
+    return f'{value:,.0f}'.replace(',', '.') + ' m²'
+
+
+def _reset_page():
+    st.session_state.integrity_page = 1
+
+
+def _queue_total(token, source, status):
+    response = integrity_groups({'source': source, 'status': status, 'origin': 'all', 'query': '',
+                                 'confidence': 'all', 'conflict': 'all', 'sort': 'priority',
+                                 'page_size': 1, 'page': 1}, token)
+    return _count(_mapping(response).get('total'))
+
+
+def _simple_overview(summary, source, token):
+    data = _mapping(summary.get('summary'))
+    try:
+        # Counted from the live review state, so a saved decision moves the
+        # numbers at once instead of waiting for the next background scan.
+        pending = _queue_total(token, source, 'open')
+        resolved = max(0, _queue_total(token, source, 'all') - pending)
+    except (ValuationAPIError, RuntimeError):
+        pending = _count(data.get('pending_group_count', data.get('groups_pending')))
+        resolved = _count(data.get('resolved_group_count', data.get('groups_resolved')))
+    with st.container(horizontal=True, key='integrity_simple_kpis'):
+        st.metric('Nhóm cần xem', pending, border=True)
+        st.metric('Nhóm đã xử lý', resolved, border=True)
+        st.metric('Tin đã kiểm tra', _count(data.get('analyzed_count')), border=True)
+    if summary.get('stale'):
+        st.info('Danh sách tin vừa thay đổi, hệ thống đang kiểm tra lại. Bạn đợi giây lát rồi lưu kết luận.',
+                icon=':material/update:')
+    _watch_integrity(source)
+
+
+def _simple_filters():
+    st.session_state.setdefault('integrity_view', 'open')
+    st.session_state.setdefault('integrity_origin', 'all')
+    with st.container(horizontal=True, vertical_alignment='bottom', key='integrity_simple_filters'):
+        view = st.segmented_control('Hiển thị', list(VIEWS), format_func=VIEWS.get, key='integrity_view',
+                                    on_change=_reset_page)
+        origin = st.segmented_control('Loại tin', list(ORIGINS), format_func=ORIGINS.get, key='integrity_origin',
+                                      on_change=_reset_page)
+        query = st.text_input('Tìm tin', placeholder='Nhập tên đường, phường hoặc tiêu đề', max_chars=200,
+                              key='integrity_query', on_change=_reset_page)
+    return {'status': view or 'open', 'origin': origin or 'all', 'query': (query or '').strip()}
+
+
+def _open_group(identifier):
+    st.session_state.integrity_selected_group = identifier
+    st.session_state.integrity_detail_open = True
+
+
+def _close_group():
+    st.session_state.integrity_detail_open = False
+
+
+def _go_page(page):
+    st.session_state.integrity_page = page
+
+
+def _simple_queue(response):
+    groups = [_mapping(item) for item in _list(response.get('items'))]
+    total = _count(response.get('total'))
+    if not groups:
+        if total and _count(response.get('page', 1)) > 1:
+            st.session_state.integrity_page = 1
+            st.rerun()
+        nothing_left = st.session_state.get('integrity_view', 'open') == 'open' and not st.session_state.get('integrity_query')
+        st.success('Không còn nhóm tin trùng nào cần xem.' if nothing_left else 'Chưa có nhóm phù hợp.',
+                   icon=':material/task_alt:')
+        return None
+    identifiers = [group.get('group_id') for group in groups if isinstance(group.get('group_id'), str)]
+    if not identifiers:
+        st.error('Danh sách nhóm chưa đúng cấu trúc. Hãy tải lại trang.')
+        return None
+    if st.session_state.get('integrity_selected_group') not in identifiers:
+        st.session_state.integrity_selected_group = identifiers[0]
+    selected = st.session_state.integrity_selected_group
+    st.caption(f'{total} nhóm. Chọn Chi tiết để so sánh các tin trong nhóm và ra kết luận.')
+    for index, group in enumerate(groups):
+        identifier = group.get('group_id')
+        if not isinstance(identifier, str):
+            continue
+        members = [_mapping(item) for item in _list(group.get('members'))]
+        first = members[0] if members else {}
+        state = _mapping(group.get('review_state')).get('status', 'pending')
+        has_member = any(_origin(member) == 'member' for member in members)
+        facts = [part for part in (
+            _text(first.get('type'), 40),
+            _range([member.get('price') for member in members], lambda value: money(value, compact=True)),
+            _range([member.get('area') for member in members], _area)) if part]
+        with st.container(border=True, horizontal=True, vertical_alignment='center', key=f'integrity_card_{index}'):
+            with st.container(gap='small'):
+                st.markdown(f'**{len(members)} tin giống nhau**' + (' · ' + ' · '.join(facts) if facts else ''))
+                st.text(_text(first.get('address') or first.get('location') or first.get('title'), 140) or 'Chưa có địa chỉ')
+                st.caption(SIMPLE_STATUS.get(state, 'Cần xem') + ' · '
+                           + ('Có tin thành viên đăng' if has_member else 'Chỉ tin thu thập từ web'))
+            st.button('Chi tiết', key=f'integrity_open_{index}', icon=':material/open_in_new:', width=130,
+                      on_click=_open_group, args=(identifier,))
+    pages = max(1, math.ceil(total / SIMPLE_PAGE_SIZE))
+    if pages > 1:
+        page = min(max(1, _count(response.get('page', 1))), pages)
+        with st.container(horizontal=True, vertical_alignment='center', key='integrity_pager'):
+            st.button('Trang trước', key='integrity_prev', icon=':material/chevron_left:', disabled=page <= 1,
+                      on_click=_go_page, args=(page - 1,))
+            st.caption(f'Trang {page}/{pages}')
+            st.button('Trang sau', key='integrity_next', icon=':material/chevron_right:', disabled=page >= pages,
+                      on_click=_go_page, args=(page + 1,))
+    return selected
+
+
+def _member_names(group):
+    """Short, stable names ('Tin 1', 'Tin 2') instead of long technical keys."""
+    members = [item for item in _list(group.get('members')) if isinstance(item, Mapping) and isinstance(item.get('key'), str)]
+    return {member['key']: f'Tin {position}' for position, member in enumerate(members, 1)}
+
+
+def _distinct(members, field, formatter=str):
+    values = []
+    for member in members:
+        value = member.get(field)
+        if value in (None, '') or (field in {'price', 'area'} and (_number(value) is None or value <= 0)):
+            continue
+        text = formatter(value)
+        if text not in values:
+            values.append(text)
+    return ', '.join(values[:4])
+
+
+def _plain_differences(group):
+    """Turn rule codes into one short sentence per kind of difference."""
+    members = [_mapping(item) for item in _list(group.get('members'))]
+    lines = []
+    for conflict in (_mapping(item) for item in _list(group.get('conflicts'))):
+        field = conflict.get('field')
+        if field == 'price':
+            line = 'Giá khác nhau: ' + _distinct(members, 'price', lambda value: money(value, compact=True))
+        elif field in {'area', 'area_basis', 'unit_price'}:
+            line = 'Diện tích khác nhau: ' + _distinct(members, 'area', _area) if field != 'unit_price' else None
+        elif field == 'type':
+            line = 'Loại nhà khác nhau: ' + _distinct(members, 'type', lambda value: _text(value, 40))
+        elif field == 'rental_period':
+            line = 'Một tin để bán, tin khác cho thuê (hoặc khác kỳ thuê)'
+        elif field in {'bedrooms', 'bathrooms', 'floors', 'floor_count', 'bedroom_count', 'bathroom_count'}:
+            line = 'Số phòng hoặc số tầng ghi khác nhau'
+        elif field == 'publisher_key':
+            line = 'Do nhiều người khác nhau đăng'
+        elif field == 'contact':
+            line = 'Số điện thoại liên hệ khác nhau'
+        elif field in {'address', 'location'}:
+            line = 'Địa chỉ ghi không khớp hoàn toàn'
+        elif field == 'images':
+            line = 'Ảnh của các tin khác nhau'
+        else:
+            line = _text(conflict.get('message') or conflict.get('code'), 200)
+        if line and not line.endswith(': ') and line not in lines:
+            lines.append(line)
+    return lines
+
+
+def _simple_compare(group):
+    members = [_mapping(item) for item in _list(group.get('members'))]
+    names = _member_names(group)
+    suggested = _mapping(group.get('recommendation')).get('canonical_key')
+    differences = _plain_differences(group)
+    st.subheader(f'So sánh {len(members)} tin', anchor=False)
+    if differences:
+        with st.container(border=True, key='integrity_differences'):
+            st.markdown('**Điểm khác nhau**')
+            for line in differences[:5]:
+                st.text('• ' + line)
+    else:
+        st.success('Các thông tin chính giống nhau.', icon=':material/check_circle:')
+    for offset in range(0, len(members), 2):
+        columns = st.columns(2)
+        for column, member in zip(columns, members[offset:offset + 2]):
+            with column, st.container(border=True):
+                with st.container(horizontal=True, gap='small'):
+                    st.badge(names.get(member.get('key'), 'Tin'), color='gray')
+                    st.badge(_origin_label(member), color='blue' if _origin(member) == 'member' else 'violet')
+                    if member.get('key') == suggested:
+                        st.badge('Gợi ý giữ', color='green', icon=':material/star:')
+                st.text(_text(member.get('title'), 200) or 'Chưa có tiêu đề')
+                area = _number(member.get('area'))
+                st.markdown('**' + _amount(member.get('price')) + '**' + (' · ' + _area(area) if area else ''))
+                st.caption(literal_text(_text(member.get('address') or member.get('location'), 300) or 'Chưa có địa chỉ'))
+                if url := _safe_url(member.get('url')):
+                    st.link_button('Mở tin gốc', url, icon=':material/open_in_new:')
+
+
+def _simple_decision(group, stale, source):
+    state = _mapping(group.get('review_state'))
+    group_id, fingerprint = group.get('group_id'), group.get('fingerprint')
+    version = _count(state.get('review_version'))
+    context = (source, group_id, fingerprint, version)
+    if st.session_state.get('_integrity_simple_context') != context:
+        st.session_state._integrity_simple_context = context
+        for key in ('integrity_choice', 'integrity_keep', 'integrity_simple_note'):
+            st.session_state.pop(key, None)
+    names = _member_names(group)
+    members = {member['key']: member for member in _list(group.get('members'))
+               if isinstance(member, Mapping) and member.get('key') in names}
+    suggested = _mapping(group.get('recommendation')).get('canonical_key')
+    critical = [item for item in _list(group.get('conflicts'))
+                if isinstance(item, Mapping) and item.get('training_critical') is True]
+    with st.container(border=True, key='integrity_simple_decision'):
+        st.subheader('Kết luận của bạn', anchor=False)
+        status = state.get('status', 'pending')
+        if status != 'pending':
+            kept = names.get(state.get('canonical_key'))
+            st.caption('Kết luận hiện tại: ' + SIMPLE_STATUS.get(status, 'Đã xử lý') + (' · giữ ' + kept if kept else ''))
+        choice = st.radio('Các tin này là', list(CHOICES), format_func=CHOICES.get, index=None,
+                          key='integrity_choice')
+        keep = None
+        if choice == 'same':
+            options = list(members)
+            if st.session_state.get('integrity_keep') not in options:
+                st.session_state.integrity_keep = suggested if suggested in options else (options[0] if options else None)
+            keep = st.radio('Giữ lại tin nào?', options, key='integrity_keep',
+                            format_func=lambda key: names[key] + ' · ' + _amount(members[key].get('price')) + ' · '
+                            + _text(members[key].get('title'), 60) + (' (gợi ý)' if key == suggested else ''))
+            st.caption('Các tin còn lại được đánh dấu là tin trùng. Không tin nào bị xóa.')
+            if critical:
+                st.caption('Vì các tin còn khác nhau ở điểm quan trọng, nhóm này tạm chưa dùng để huấn luyện mô hình giá.')
+        elif choice == 'unsure':
+            st.caption('Nhóm được chuyển sang "Đang chờ xác minh" để kiểm tra lại sau.')
+        extra = st.text_input('Ghi chú thêm (không bắt buộc)', max_chars=500, key='integrity_simple_note')
+        save = st.button('Lưu kết luận', type='primary', icon=':material/check:', key='integrity_simple_save',
+                         disabled=bool(stale) or choice is None)
+    if save:
+        try:
+            token = _admin_token()
+            if stale:
+                raise ValueError('Danh sách tin vừa thay đổi. Đợi hệ thống cập nhật rồi lưu lại.')
+            if choice == 'same':
+                if keep not in members:
+                    raise ValueError('Chọn tin muốn giữ lại.')
+                # Linking also clears the duplicates for training; with an open
+                # critical difference the kept listing is recorded without that claim.
+                action = 'KEEP_CANONICAL' if critical else 'LINK_AS_DUPLICATE'
+                note = f'Admin xác nhận các tin là cùng một căn nhà; giữ {names[keep]} ({keep}).'
+            elif choice == 'different':
+                action, note = 'MARK_AS_NOT_DUPLICATE', 'Admin xác nhận các tin là những căn nhà khác nhau.'
+            else:
+                action, note = 'REQUEST_VERIFICATION', 'Admin chưa chắc chắn; cần xác minh thêm thông tin của nhóm.'
+            if isinstance(extra, str) and extra.strip():
+                note += ' Ghi chú: ' + extra.strip()
+            payload = {'action': action, 'note': note[:2000], 'expected_fingerprint': fingerprint,
+                       'expected_review_version': version,
+                       'canonical_key': keep if action in {'KEEP_CANONICAL', 'LINK_AS_DUPLICATE'} else None,
+                       'resolved_conflict_codes': []}
+            payload['idempotency_key'] = _idempotency({'group_id': group_id, **payload})
+            result = _mapping(integrity_review(group_id, payload, token, source=source))
+            saved_state = _mapping(result.get('review_state'))
+            st.session_state._integrity_last_decision = {
+                'group_id': group_id, 'source': source, 'label': CHOICES[choice],
+                'action_id': result.get('action_id') or saved_state.get('last_action_id'),
+                'version': _count(result.get('review_version', saved_state.get('review_version', version + 1)))}
+            st.session_state.integrity_detail_open = False
+            st.rerun()
+        except (ValueError, ValuationAPIError, RuntimeError, PermissionError) as error:
+            st.error(str(error))
+    last_action = state.get('last_action_id')
+    recent = _mapping(st.session_state.get('_integrity_last_decision'))
+    if (last_action and state.get('status', 'pending') != 'pending' and recent.get('group_id') != group_id
+            and st.button('Hoàn tác kết luận này', icon=':material/undo:', key='integrity_undo_current',
+                                 disabled=bool(stale))):
+        try:
+            token = _admin_token()
+            payload = {'note': 'Admin hoàn tác kết luận gần nhất để xem lại nhóm tin.', 'expected_review_version': version}
+            payload['idempotency_key'] = _idempotency({'action_id': last_action, **payload})
+            integrity_revert(last_action, payload, token, source=source)
+            st.session_state._integrity_notice = 'Đã hoàn tác. Nhóm tin trở lại trạng thái trước đó.'
+            st.session_state.integrity_detail_open = False
+            st.rerun()
+        except (ValueError, ValuationAPIError, RuntimeError, PermissionError) as error:
+            st.error(str(error))
+
+
+def _last_decision_banner(source):
+    """The decided group usually leaves the 'Cần xem' list, so its undo lives here."""
+    recent = _mapping(st.session_state.get('_integrity_last_decision'))
+    if not recent or recent.get('source') != source:
+        return
+    with st.container(border=True, horizontal=True, vertical_alignment='center', key='integrity_last_decision'):
+        st.markdown(':green[:material/check_circle:] Đã lưu kết luận: **' + _text(recent.get('label'), 80) + '**.')
+        undo = st.button('Hoàn tác', icon=':material/undo:', key='integrity_undo',
+                         disabled=not recent.get('action_id'))
+        st.button('Đóng', key='integrity_last_close',
+                  on_click=lambda: st.session_state.pop('_integrity_last_decision', None))
+    if undo:
+        try:
+            token = _admin_token()
+            payload = {'note': 'Admin hoàn tác kết luận gần nhất để xem lại nhóm tin.',
+                       'expected_review_version': _count(recent.get('version'))}
+            payload['idempotency_key'] = _idempotency({'action_id': recent['action_id'], **payload})
+            integrity_revert(recent['action_id'], payload, token, source=source)
+            st.session_state.pop('_integrity_last_decision', None)
+            st.session_state.integrity_selected_group = recent.get('group_id')
+            st.session_state.integrity_view = 'all'
+            st.session_state._integrity_notice = 'Đã hoàn tác. Nhóm tin trở lại trạng thái trước đó.'
+            st.rerun()
+        except (ValueError, ValuationAPIError, RuntimeError, PermissionError) as error:
+            st.error(str(error))
+
+
+def _technical_detail(group, open_detail, token, stale, source):
+    with st.expander('Xem bằng chứng chi tiết', icon=':material/troubleshoot:', key='integrity_detail_panel'):
+        pair = select_group_pair(group)
+        if pair is not None:
+            labels = ['Hai tin & bằng chứng', 'Giá & nguồn so sánh', 'Mâu thuẫn của nhóm', 'Chất lượng & đề xuất']
+            renderers = [lambda: render_pair_evidence(pair, open_detail=open_detail), lambda: render_pair_market(pair),
+                         lambda: _comparison(group), lambda: _quality(group)]
+        else:
+            labels = ['So sánh & mâu thuẫn', 'Chất lượng & đề xuất']
+            renderers = [lambda: _comparison(group), lambda: _quality(group)]
+        if st.session_state.get('integrity_detail_tabs') not in labels:
+            st.session_state.integrity_detail_tabs = labels[0]
+        tabs = st.tabs(labels, on_change='rerun', key='integrity_detail_tabs')
+        for tab, renderer in zip(tabs, renderers):
+            if tab.open:
+                with tab:
+                    renderer()
+        render_legacy_history(group)
+    with st.expander('Quyết định nâng cao và lịch sử', icon=':material/history:', key='integrity_advanced_panel'):
+        st.caption('Dành cho trường hợp đặc biệt: loại khỏi dữ liệu huấn luyện, xác nhận từng mâu thuẫn, ghi lý do chi tiết.')
+        _decision(group, token, stale, source)
+
+
+@st.dialog('So sánh tin trùng', width='large', on_dismiss=_close_group)
+def _group_dialog(group_id, open_detail, token, stale, source):
+    """Comparison and decision for one group, shown in a pop-up over the group list."""
+    st.button('Đóng, quay lại danh sách', key='integrity_close_detail', icon=':material/close:',
+              on_click=_close_group)
+    try:
+        group = integrity_group(group_id, token, source=source)
+    except (ValuationAPIError, RuntimeError) as error:
+        st.error(str(error))
+        return
+    stale = bool(stale or group.get('stale'))
+    _simple_compare(group)
+    _simple_decision(group, stale, source)
+    _technical_detail(group, open_detail, token, stale, source)
 
 
 def render_listing_integrity(*, open_detail=None):
@@ -601,89 +985,53 @@ def render_listing_integrity(*, open_detail=None):
         st.error(str(error))
         return
     _load_style()
-    admin_heading('Kiểm duyệt tin đăng',
-                  'Một hàng đợi cho nhóm tin, đối chiếu từng cặp, nguồn giá và một kết luận thống nhất của admin.',
-                  'AI & KIỂM DUYỆT')
-    if st.session_state.get(PREFIX + 'source') == 'sample':
-        st.button('Quay về danh mục thật', key='integrity_open_catalog', icon=':material/inventory_2:',
-                  on_click=set_review_source, args=('catalog',))
-    else:
-        st.button('Mở bộ dữ liệu kiểm thử', key='integrity_open_samples', icon=':material/science:',
-                  on_click=set_review_source, args=('sample',))
+    admin_heading('Tin trùng cần xem',
+                  'Hệ thống tự tìm các tin có thể là cùng một căn nhà. Bạn chỉ cần so sánh và chọn kết luận.',
+                  'KIỂM DUYỆT')
     if notice := st.session_state.pop('_integrity_notice', None):
         st.success(_text(notice))
-    watcher_registered = False
+    # The source picker sits in the folded tools at the bottom of the page. A
+    # save reruns the page before that widget is drawn, which would otherwise
+    # drop its value and silently switch the admin back to the default source.
+    if PREFIX + 'source' not in st.session_state and st.session_state.get('_integrity_source_kept') in SOURCES:
+        st.session_state[PREFIX + 'source'] = st.session_state._integrity_source_kept
+    source = st.session_state.get(PREFIX + 'source', 'catalog')
+    if source not in SOURCES:
+        source = 'catalog'
+    st.session_state._integrity_source_kept = source
+    _last_decision_banner(source)
+    if source == 'sample':
+        st.info('Đang xem bộ dữ liệu kiểm thử. Kết luận ở đây không ảnh hưởng tin thật.', icon=':material/science:')
+        st.button('Quay về danh sách thật', key='integrity_open_catalog', icon=':material/inventory_2:',
+                  on_click=set_review_source, args=('catalog',))
+    summary, group, stale, watched = {}, None, False, False
     try:
-        source = st.session_state.get(PREFIX + 'source', 'catalog')
-        if source not in SOURCES:
-            source = 'catalog'
         summary = integrity_summary(token, source=source)
         st.session_state._integrity_watch_signature = _summary_signature(summary, source)
         _ensure_scan(token, summary, source)
-        _overview(summary)
-        _scan_controls(token, summary)
-        watcher_registered = True
-        st.subheader('Hàng đợi đối chiếu', anchor=False)
-        source = st.session_state.get(PREFIX + 'source', 'catalog')
-        response = integrity_groups(_filters(source), token)
-        selected = _queue(response)
-        if selected is None:
-            return
-        group = integrity_group(selected, token, source=source)
+        _simple_overview(summary, source, token)
+        watched = True
+        filters = _simple_filters()
+        if st.session_state.get('_integrity_filter_source') != source:
+            st.session_state._integrity_filter_source = source
+            st.session_state.integrity_page = 1
+        page = st.session_state.get('integrity_page', 1)
+        page = page if type(page) is int and page >= 1 else 1
+        response = integrity_groups({'source': source, **filters, 'confidence': 'all', 'conflict': 'all',
+                                     'sort': 'priority', 'page_size': SIMPLE_PAGE_SIZE, 'page': page}, token)
+        selected = _simple_queue(response)
+        if selected is not None and st.session_state.get('integrity_detail_open'):
+            group = selected
+            stale = bool(summary.get('stale') or response.get('stale'))
     except (ValuationAPIError, RuntimeError) as error:
         st.error(str(error))
-        if not watcher_registered:
+        if not watched:
             st.session_state._integrity_watch_signature = (source, 'unavailable')
             _watch_integrity(source)
-        return
-    with st.container(border=True, key='integrity_group_heading'):
-        st.subheader('Hồ sơ ' + _text(group.get('group_id')), anchor=False)
-        confidence = _mapping(group.get('duplicate_confidence'))
-        state = _mapping(group.get('review_state'))
-        st.badge(CONFIDENCE.get(confidence.get('level'), 'Chưa đủ căn cứ'), color='orange', icon=':material/compare_arrows:')
-        st.caption(STATUSES.get(state.get('status', 'pending'), 'Chờ quyết định') + ' · Phát hiện ' + display_time(group.get('detected_at')))
-        if source == 'sample':
-            st.badge('Kết luận chỉ áp dụng trong bộ kiểm thử', color='orange', icon=':material/science:')
-            related = [item for item in group.get('sample_scenarios', []) if isinstance(item, Mapping)]
-            if related:
-                st.caption('Tình huống liên quan: ' + ' · '.join(
-                    literal_text(f'{item.get("id", "")} — {item.get("title", "")}') for item in related))
-        recommendation = _mapping(group.get('recommendation'))
-        if recommendation.get('canonical_key'):
-            st.caption('Tin đại diện Agent đề xuất: ' + _text(recommendation['canonical_key'])
-                       + ' · kiểm tra bằng chứng trước khi ghi quyết định.')
-    pair = select_group_pair(group)
-    if pair is not None:
-        labels = ['Hai tin & bằng chứng', 'Giá & nguồn so sánh', 'Mâu thuẫn của nhóm', 'Chất lượng & đề xuất']
-        if st.session_state.get('integrity_detail_tabs') not in labels:
-            st.session_state.integrity_detail_tabs = labels[0]
-        tabs = st.tabs(labels, on_change='rerun', key='integrity_detail_tabs')
-        if tabs[0].open:
-            with tabs[0]:
-                render_pair_evidence(pair, open_detail=open_detail)
-        if tabs[1].open:
-            with tabs[1]:
-                render_pair_market(pair)
-        if tabs[2].open:
-            with tabs[2]:
-                _comparison(group)
-        if tabs[3].open:
-            with tabs[3]:
-                _quality(group)
-    else:
-        labels = ['So sánh & mâu thuẫn', 'Chất lượng & đề xuất']
-        if st.session_state.get('integrity_detail_tabs') not in labels:
-            st.session_state.integrity_detail_tabs = labels[0]
-        tabs = st.tabs(labels, on_change='rerun', key='integrity_detail_tabs')
-        if tabs[0].open:
-            with tabs[0]:
-                _comparison(group)
-        if tabs[1].open:
-            with tabs[1]:
-                _quality(group)
-    render_legacy_history(group)
-    with st.container(border=True, key='integrity_decision_panel'):
-        st.subheader('Quyết định của admin', anchor=False)
-        st.caption('Một kết luận cho toàn nhóm, dùng chung khi xem từng cặp tin. Lý do, phạm vi xử lý và người quyết định được lưu vào cùng lịch sử.')
-        _decision(group, token, bool(summary.get('stale') or response.get('stale') or group.get('stale')),
-                  source)
+    if group is not None:
+        _group_dialog(group, open_detail, token, stale, source)
+    with st.expander('Công cụ nâng cao', icon=':material/tune:', key='integrity_tools_panel'):
+        if source != 'sample':
+            st.button('Mở bộ dữ liệu kiểm thử', key='integrity_open_samples', icon=':material/science:',
+                      on_click=set_review_source, args=('sample',))
+        _scan_controls(token, summary)

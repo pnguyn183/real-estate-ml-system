@@ -436,6 +436,47 @@ def _select_pending(identifier):
     st.session_state.publication_pending_id = identifier
 
 
+def _open_pending(identifier):
+    st.session_state.publication_pending_id = identifier
+    st.session_state.publication_detail_open = True
+
+
+def _close_pending():
+    st.session_state.publication_detail_open = False
+
+
+def _render_pending_list(pending):
+    """Queue overview: one row per listing; the review form opens only from Chi tiết."""
+    st.caption(f'{len(pending)} tin chờ duyệt. Chọn Chi tiết để xem đầy đủ thông tin và ra quyết định.')
+    status_labels = {'queued': ('Đang chờ kiểm tra', 'blue'), 'reviewing': ('Đang kiểm tra', 'blue'),
+                     'completed': ('Đã kiểm tra xong', 'green'), 'failed': ('Cần xem thủ công', 'orange')}
+    for record in pending:
+        identifier = record['id']
+        with st.container(border=True, key=f'hn-publication-row-{identifier}'):
+            info, action = st.columns([5, 1], vertical_alignment='center')
+            with info:
+                st.markdown('**' + literal_text(str(record.get('title') or 'Tin chưa có tiêu đề')) + '**')
+                area = record.get('area', record.get('area_m2'))
+                area_label = (f'{area:g} m²' if type(area) in (int, float) and math.isfinite(area) and area > 0
+                              else 'Chưa rõ diện tích')
+                location = str(record.get('location') or ', '.join(
+                    str(record.get(field) or '') for field in ('ward', 'province') if record.get(field)))
+                st.caption(' · '.join(part for part in (
+                    f'#{identifier}', _money(record.get('price', record.get('price_vnd'))), area_label,
+                    literal_text(location) if location else '',
+                    'Gửi duyệt ' + display_listing_time(record, 'submitted')) if part))
+                with st.container(horizontal=True, gap='small'):
+                    label, color = status_labels[_job_status(record)]
+                    st.badge(label, color=color)
+                    if _unusual_price(record):
+                        st.badge('Giá bất thường', color='red')
+                    if needs_duplicate_review(record):
+                        st.badge('Nghi đăng lại', color='orange')
+            with action:
+                st.button('Chi tiết', key=f'publication_open_{identifier}', icon=':material/open_in_new:',
+                          width='stretch', on_click=_open_pending, args=(identifier,))
+
+
 def _render_publication_mode(store, policy):
     """Let the administrator choose: every listing waits, or clear listings go live automatically."""
     from homenest.publication.reference_store import PUBLICATION_MODES
@@ -446,9 +487,13 @@ def _render_publication_mode(store, policy):
             mode = st.radio('Khi thành viên gửi tin', list(PUBLICATION_MODES), format_func=PUBLICATION_MODES.get,
                             index=list(PUBLICATION_MODES).index(current), key='publication_mode_choice',
                             label_visibility='collapsed')
-            st.caption('Ở chế độ tự đăng, tin chỉ được hiển thị ngay khi Agent không thấy vấn đề: dữ liệu hợp lệ, giá không '
+            st.caption('Ở chế độ tự đăng, tin chỉ được hiển thị ngay khi hệ thống không thấy vấn đề: dữ liệu hợp lệ, giá không '
                        'khác thường so với thị trường và bảng giá đất Nhà nước, không nghi đăng lại. Tin có dấu hiệu bất '
                        'thường vẫn chờ bạn duyệt. Bạn có thể sửa hoặc xóa tin đã tự đăng ở trang Tin đăng.')
+            st.caption('Ở chế độ hệ thống tự quyết, hệ thống chỉ tự đăng khi có dữ liệu đối chiếu (tin cùng khu vực hoặc bảng giá '
+                       'đất) và giá hợp lý; chỉ tự trả lại tin khi giá lệch gấp 10 lần trung vị phường/xã, hoặc khi cả tin '
+                       'cùng khu vực lẫn bảng giá đất đều cho thấy lệch từ 4 lần. Tin nghi đăng lại hoặc chưa đủ căn cứ '
+                       'vẫn chờ bạn duyệt.')
             if st.form_submit_button('Lưu chế độ', key='publication_mode_save', disabled=False):
                 if mode != current:
                     try:
@@ -494,7 +539,7 @@ def render_publication_admin(records, on_decision):
     from homenest.national_price.national_price_view import render_national_coverage
     render_national_coverage(references, policy, government=snapshot.get('government_land'))
     with st.expander('Ngưỡng chênh lệch và nguồn tham chiếu', icon=':material/tune:', expanded=True):
-        st.caption('Ngưỡng dùng để Agent phát hiện điểm cần kiểm tra, không phải giá trần do pháp luật quy định. '
+        st.caption('Ngưỡng dùng để hệ thống phát hiện điểm cần kiểm tra, không phải giá trần do pháp luật quy định. '
                    'Mọi bài đăng đều chờ quyết định phê duyệt của admin.')
         with st.form('publication_policy_form'):
             tolerance = st.number_input('Chênh lệch tối đa được chấp nhận (%)', min_value=0.0, max_value=100.0,
@@ -616,6 +661,16 @@ def _render_publication_queue(records, on_decision, snapshot):
     else:
         pending = sort_listings(pending, queue_sort)
     by_id = {record['id']: record for record in pending}
+    _render_pending_list(pending)
+    if st.session_state.get('publication_detail_open'):
+        _review_dialog(by_id, on_decision)
+
+
+@st.dialog('Duyệt tin', width='large', on_dismiss=_close_pending)
+def _review_dialog(by_id, on_decision):
+    """The full review form, shown in a pop-up window over the queue."""
+    st.button('Đóng, quay lại danh sách', key='publication_back_to_list',
+              icon=':material/close:', on_click=_close_pending)
     if st.session_state.get('publication_pending_id') not in by_id:
         st.session_state.publication_pending_id = next(iter(by_id))
     selected = st.selectbox('Tin đang xem', list(by_id), key='publication_pending_id',
@@ -676,7 +731,7 @@ def _render_publication_queue(records, on_decision, snapshot):
     st.subheader('Quyết định', anchor=False)
     held = _mapping(record.get('auto_publication'))
     if held.get('status') == 'held' and held.get('reasons'):
-        st.info('Chế độ tự đăng đang bật nhưng tin này cần bạn duyệt vì: ' + ' '.join(map(str, held['reasons'])),
+        st.info('Hệ thống chưa tự quyết được tin này, cần bạn duyệt vì: ' + ' '.join(map(str, held['reasons'])),
                 icon=':material/pause_circle:')
     check = _mapping(report.get('market_check'))
     comparisons = []
@@ -750,6 +805,7 @@ def _render_publication_queue(records, on_decision, snapshot):
             on_decision(selected, decision='approve' if approve else 'reject' if reject else 'request_changes',
                         reason=reason.strip(), expected_fingerprint=fingerprint, **extra)
             st.session_state._publication_admin_notice = 'Đã ghi nhận quyết định duyệt tin.'
+            st.session_state.publication_detail_open = False
             st.rerun()
         except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
             _mutation_error(error)

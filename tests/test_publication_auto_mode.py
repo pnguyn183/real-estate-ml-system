@@ -71,3 +71,55 @@ class AutoPublicationTests(unittest.TestCase):
     def test_unknown_mode_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'Chế độ đăng tin'):
             self.store.save_policy({'publication_mode': 'always'}, actor='admin@example.test')
+
+
+class AgentDecidesTests(AutoPublicationTests):
+    """'auto_decide': the agent publishes or sends back by itself only when the evidence is clear."""
+
+    def decide(self, *, unit_ratio=None, land_ratio=None, scope='phường/xã', flags=('Đơn giá lệch.',)):
+        self.store.save_policy({'publication_mode': 'auto_decide'}, actor='admin@example.test')
+        storage.save_properties([service.queue_publication(simple_listing())])
+        real = service._run_analysis
+
+        def analysis(record, *args, **kwargs):
+            report = real(record, *args, **kwargs)
+            unit = record['price'] / record['area']
+            check = {'status': 'ok', 'flags': [], 'unit_price_vnd_m2': unit}
+            if unit_ratio is not None:
+                check['catalog'] = {'unit_price_vnd_m2': unit / unit_ratio, 'sample_count': 8, 'scope': scope}
+                if unit_ratio >= 1.4 or unit_ratio <= 0.6:
+                    check.update(status='unusual', flags=list(flags))
+            report['market_check'] = check
+            report['price_flag'] = 'unusual' if check['status'] == 'unusual' else None
+            report['government_evidence'] = ({'status': 'matched', 'low_vnd_m2': unit / land_ratio, 'high_vnd_m2': unit / land_ratio,
+                                              'comparison': {'lowest_position_vnd_m2': unit / land_ratio * 0.32}}
+                                             if land_ratio else {'status': 'no_data'})
+            return report
+        with patch.object(service, '_run_analysis', side_effect=analysis):
+            self.assertEqual(service.process_pending_publications(limit=1), 1)
+        return storage.load_properties()[0]
+
+    def test_publishes_when_price_matches_local_listings(self):
+        reviewed = self.decide(unit_ratio=1.1)
+        self.assertEqual(reviewed['publication_status'], 'published')
+
+    def test_waits_without_any_reference(self):
+        reviewed = self.decide()
+        self.assertEqual(reviewed['publication_status'], 'pending_price_review')
+        self.assertIn('Chưa có đủ', ' '.join(reviewed['auto_publication']['reasons']))
+
+    def test_sends_back_a_tenfold_typo(self):
+        reviewed = self.decide(unit_ratio=12, flags=('Đơn giá cao hơn 1100% so với 8 tin cùng loại trong phường/xã.',))
+        self.assertEqual(reviewed['publication_status'], 'changes_requested')
+        self.assertTrue(reviewed['admin_price_decision']['automatic'])
+        self.assertIn('1100%', reviewed['admin_price_decision']['reason'])
+        self.assertFalse(is_public_listing(reviewed))
+
+    def test_sends_back_when_catalogue_and_land_table_agree(self):
+        reviewed = self.decide(unit_ratio=5, land_ratio=6)
+        self.assertEqual(reviewed['publication_status'], 'changes_requested')
+
+    def test_waits_when_only_one_source_disagrees(self):
+        reviewed = self.decide(unit_ratio=5, land_ratio=1.5)
+        self.assertEqual(reviewed['publication_status'], 'pending_price_review')
+        self.assertEqual(reviewed['auto_publication']['status'], 'held')

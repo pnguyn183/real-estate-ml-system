@@ -64,7 +64,7 @@ def render_government_result(result, *, key='government_land_result'):
                 st.caption('Cần bổ sung/đối chiếu: '+', '.join(labels.get(field,field) for field in result['missing_fields']))
         for warning in result.get('warnings',[]):
             st.warning(warning)
-        st.caption('Giá Nhà nước và giá thị trường là hai kết quả riêng; Agent không tự phê duyệt hoặc từ chối công khai tin.')
+        st.caption('Giá Nhà nước và giá thị trường là hai kết quả riêng; giá đất Nhà nước chỉ là một căn cứ tham khảo khi xét giá.')
 
 
 def render_declared_government_fields(defaults,prefix):
@@ -102,30 +102,92 @@ def render_editor_price_check(subject,prefix):
     from homenest.government_land.government_land_api import PriceSubject
     payload={key:value for key,value in subject.items() if key in PriceSubject.model_fields and key!='listing_id'}
     signature=json.dumps(payload,ensure_ascii=True,sort_keys=True,default=str)
-    clicked=st.button('Kiểm tra giá bất động sản',icon=':material/price_check:',key=prefix+'_government_check')
     cache_key=prefix+'_government_checked'
-    if clicked:
+    cached=st.session_state.get(cache_key)
+    # Check automatically once price, area and ward are filled in, and again whenever they change.
+    complete=(type(payload.get('price')) in (int,float) and payload['price']>0 and type(payload.get('area')) in (int,float)
+              and payload['area']>0 and bool(payload.get('province_code')) and bool(payload.get('ward_code')))
+    automatic=complete and not (cached and cached.get('signature')==signature)
+    if not complete:
+        st.caption('Nhập giá, diện tích và chọn phường/xã để HomeNest so sánh giá ngay.')
+    clicked=st.button('Kiểm tra lại giá' if cached else 'Kiểm tra giá bất động sản',key=prefix+'_government_check')
+    if clicked or automatic:
         st.session_state.pop(cache_key,None)
         try:
             identity=current_identity()
             if not identity or identity['role'] not in {'User','Manager'}:
                 raise ValueError('Cần phiên khách hàng hợp lệ để kiểm tra giá.')
             validate_government_context(payload.get('government_context'))
-            with st.spinner('Đang tra cứu nguồn đã nhập và kiểm tra cơ sở so sánh…'):
+            with st.spinner('Đang so sánh giá với thị trường và bảng giá đất…'):
                 report=api_client.post('/api/v1/customer/government-price-check',payload,api_bearer_token())
             st.session_state[cache_key]={'signature':signature,'report':report,'created':monotonic()}
         except (ValueError,RuntimeError) as error:
-            st.error(str(error))
+            # Remember the failure for these inputs so a rerun does not call the API again.
+            st.session_state[cache_key]={'signature':signature,'error':str(error),'created':monotonic()}
     cached=st.session_state.get(cache_key)
-    if cached and cached['signature']==signature and monotonic()-cached['created']<300:
+    if cached and cached['signature']==signature and cached.get('error'):
+        st.warning('Chưa so sánh được giá: '+cached['error'])
+    elif cached and cached['signature']==signature and monotonic()-cached['created']<300:
         report=cached['report']
-        st.caption('Kết quả tại '+report['checked_at']+'; không thay đổi giá hoặc trạng thái tin của bạn.')
-        render_government_result(report['government_price'],key=prefix+'_gov_preview')
-        market=report['market_price']
-        st.metric('Giá thị trường tham khảo /m²',_money(market.get('reference_price_per_m2')))
-        st.caption(f"Nguồn thị trường độc lập: {market.get('sample_count',0)} mẫu. Chưa đủ mẫu thì không có kết quả giá thị trường để hiển thị.")
+        render_price_conclusion(report.get('conclusion'),key=prefix+'_conclusion')
+        with st.expander('Chi tiết đối chiếu'):
+            st.caption('Kết quả tại '+report['checked_at']+'; không thay đổi giá hoặc trạng thái tin của bạn.')
+            render_government_result(report['government_price'],key=prefix+'_gov_preview')
+            market=report['market_price']
+            st.metric('Giá thị trường đã xác minh /m²',_money(market.get('reference_price_per_m2')))
+            st.caption(f"Nguồn thị trường độc lập: {market.get('sample_count',0)} mẫu. Chưa đủ mẫu thì không có kết quả giá thị trường để hiển thị.")
     elif cached:
-        st.caption('Thông tin hoặc thời hạn xem trước đã thay đổi. Bấm Kiểm tra giá bất động sản để lấy kết quả mới.')
+        st.caption('Thông tin đã thay đổi hoặc kết quả đã quá 5 phút. Bấm Kiểm tra lại giá để cập nhật.')
+
+
+CONCLUSION_STATUS={'ok':('Phù hợp mặt bằng','green'),'warning':('Cần kiểm tra lại','orange'),
+                   'unknown':('Chưa đủ dữ liệu','gray')}
+
+
+def _per_m2(value):
+    return _money(value)+'/m²' if type(value) in (int,float) and value>0 else 'Chưa có dữ liệu'
+
+
+def render_price_conclusion(conclusion,*,key='price_conclusion'):
+    """Assessment card: text status label, short verdict, reasons and the reference figures (no icons)."""
+    if not isinstance(conclusion,dict):
+        return
+    label,color=CONCLUSION_STATUS.get(conclusion.get('level'),CONCLUSION_STATUS['unknown'])
+    evidence=conclusion.get('evidence') if isinstance(conclusion.get('evidence'),dict) else {}
+    with st.container(border=True,key=key):
+        with st.container(horizontal=True,vertical_alignment='center'):
+            st.markdown('**Kết luận đánh giá giá**')
+            st.badge(label,color=color)
+        st.markdown(str(conclusion.get('headline') or ''))
+        flags=[str(flag) for flag in conclusion.get('flags') or []]
+        if flags:
+            st.markdown('\n'.join('- '+flag for flag in flags))
+        with st.container(horizontal=True):
+            st.metric('Đơn giá của bạn',_per_m2(evidence.get('asking_unit_vnd_m2')))
+            catalog=evidence.get('catalog') if isinstance(evidence.get('catalog'),dict) else None
+            if catalog:
+                deviation=catalog.get('deviation_pct')
+                st.metric(f"Trung vị {catalog.get('sample_count')} tin trong {catalog.get('scope')}",
+                          _per_m2(catalog.get('unit_price_vnd_m2')),
+                          delta=f'{deviation:+.0f}% so với trung vị' if type(deviation) in (int,float) else None,
+                          delta_color='off',delta_arrow='off')
+            land=evidence.get('government_land') if isinstance(evidence.get('government_land'),dict) else None
+            if land:
+                low,high=land.get('low_vnd_m2'),land.get('high_vnd_m2')
+                value=_per_m2(low) if low==high else _money(low)+' – '+_per_m2(high)
+                st.metric('Giá đất mặt tiền (bảng giá Nhà nước)',value,
+                          help='Theo '+str(land.get('legal_document') or 'văn bản đang hiệu lực')
+                               +'. Đây là giá hành chính; giá nhà có công trình thường cao hơn.')
+            model=evidence.get('model') if isinstance(evidence.get('model'),dict) else None
+            if model:
+                st.metric('Ước tính của mô hình',_per_m2(model.get('unit_price_vnd_m2')),
+                          help='Chỉ để tham khảo, không dùng làm căn cứ duyệt tin.')
+        for point in conclusion.get('points') or []:
+            text=str(point)
+            if not text.startswith(('Đơn giá bạn nhập','So với','Trung vị','Giá đất ở mặt tiền','Mô hình định giá')):
+                st.caption(text)
+        if conclusion.get('note'):
+            st.caption(str(conclusion['note']))
 
 
 def _request(path,payload=None):

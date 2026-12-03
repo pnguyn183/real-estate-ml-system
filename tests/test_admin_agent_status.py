@@ -172,7 +172,7 @@ class AgentOperationsHubTests(unittest.TestCase):
         app.button(key='sidebar_agent_open').click().run()
         fixture.assert_no_exception()
         self.assertEqual(app.session_state.view, 'integrity')
-        self.assertTrue(any('Kiểm duyệt tin đăng' in item.value for item in app.title))
+        self.assertTrue(any('Tin trùng cần xem' in item.value for item in app.title))
 
 
 if __name__ == '__main__':

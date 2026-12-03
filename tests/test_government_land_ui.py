@@ -59,10 +59,15 @@ class GovernmentLandUITests(unittest.TestCase):
         self.assertEqual(preview['government_price']['price_per_m2'],30_000_000)
         self.assertEqual(preview['market_price']['status'],'insufficient_data')
         self.assertTrue(any('không đồng nghĩa' in row.value for row in self.app.caption))
-        # An edit invalidates the preview before any new request is made.
+        self.assertIn('conclusion',preview)
+        self.assertTrue(any(row.value=='**Kết luận đánh giá giá**' for row in self.app.markdown))
+        self.assertTrue(any(row.label=='Đơn giá của bạn' for row in self.app.metric))
+        # Editing the price re-runs the check by itself for the new inputs.
         self.app.selectbox(key=prefix+'_price_unit').set_value('đồng')
         self.app.number_input(key=prefix+'_price').set_value(20_000_000_000).run()
-        self.assertFalse(any(row.label=='Giá đất Nhà nước /m²' for row in self.app.metric))
+        self.clean()
+        rechecked=self.app.session_state[prefix+'_government_checked']['report']
+        self.assertEqual(rechecked['listing_price'],20_000_000_000)
         self.app.button(key='submit_editor').click().run()
         self.clean()
         pending=storage.load_properties()[-1]
@@ -76,6 +81,8 @@ class GovernmentLandUITests(unittest.TestCase):
         self.app.button(key='logout').click().run()
         self.fixture.login('admin')
         self.fixture.navigate('price_review')
+        next(button for button in self.app.button
+             if button.key and button.key.startswith('publication_open_')).click().run()
         self.clean()
         self.assertTrue(any(row.label=='Giá đất Nhà nước /m²' for row in self.app.metric))
         self.assertFalse(is_public_listing(storage.load_properties()[-1]))
@@ -123,6 +130,6 @@ class GovernmentLandUITests(unittest.TestCase):
         with patch('homenest.integrations.api_client.post',side_effect=RuntimeError('Backend không sẵn sàng')):
             self.app.button(key=prefix+'_government_check').click().run()
         self.fixture.assert_no_exception()
-        self.assertTrue(any('không sẵn sàng' in row.value for row in self.app.error))
-        self.assertNotIn(prefix+'_government_checked',self.app.session_state)
+        self.assertTrue(any('không sẵn sàng' in row.value for row in self.app.warning))
+        self.assertNotIn('report',self.app.session_state[prefix+'_government_checked'])
         self.assertEqual(storage.load_properties(),before)

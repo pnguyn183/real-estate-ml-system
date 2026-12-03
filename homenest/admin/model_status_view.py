@@ -20,6 +20,15 @@ def _service_status():
             'version': metadata.get('version'), 'sha256': metadata.get('artifact_sha256')}
 
 
+def _service_port():
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(ml_prediction_client.api_base_url())
+        return parts.port or (443 if parts.scheme == 'https' else 80)
+    except ml_prediction_client.MLPredictionAPIError:
+        return 8010
+
+
 def _vnd(value):
     return '—' if value is None else f'{value:,.0f}'.replace(',', '.') + ' ₫'
 
@@ -33,10 +42,11 @@ def render_model_status(heading):
         st.metric('Huấn luyện lúc', card.get('trained_at') or '—', border=True)
         st.metric('Số tin huấn luyện / kiểm thử',
                   f"{card.get('train_size') or '—'} / {card.get('test_size') or '—'}", border=True)
-        st.metric('Dịch vụ ML (cổng 8010)', 'Đang chạy' if service['online'] else 'Không kết nối', border=True)
+        st.metric(f'Dịch vụ ML (cổng {_service_port()})', 'Đang chạy' if service['online'] else 'Không kết nối', border=True)
     if not service['online']:
         st.warning('Dịch vụ ML chưa phản hồi: ' + service['message'] + ' Trang Định giá sẽ dùng giá trung vị '
-                   'và đối chiếu vi mô cho đến khi dịch vụ chạy lại. Khởi động bằng: python scripts/run_export_ml.py')
+                   'và đối chiếu vi mô cho đến khi dịch vụ chạy lại. Khởi động bằng: python scripts/run_export_ml.py --port '
+                   + str(_service_port()))
     elif service.get('version') and service['version'] != card.get('version'):
         st.error(f"Dịch vụ đang chạy model {service['version']}, khác bản export {card.get('version')}.")
 

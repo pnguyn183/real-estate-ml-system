@@ -36,7 +36,8 @@ DEFAULT_POLICY = {'tolerance_pct': 20.0, 'missing_reference_action': 'hold',
                   # no unusual price and no duplicate suspicion; the rest still wait.
                   'publication_mode': 'manual'}
 PUBLICATION_MODES = {'manual': 'Luôn chờ quản trị viên duyệt',
-                     'auto_when_clear': 'Tự đăng khi tin hợp lệ và không có dấu hiệu bất thường'}
+                     'auto_when_clear': 'Tự đăng khi tin hợp lệ và không có dấu hiệu bất thường',
+                     'auto_decide': 'Hệ thống tự quyết khi đủ căn cứ: tự đăng tin hợp lý, tự trả lại tin sai giá rõ ràng'}
 _TEXT_FIELDS = ('province', 'ward', 'street', 'segment_from', 'segment_to', 'land_use',
                 'property_type', 'access_type', 'source_kind', 'area_basis', 'transaction',
                 'price_period', 'document_number', 'source_clause', 'source_url',

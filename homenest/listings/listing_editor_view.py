@@ -135,8 +135,18 @@ def render_editor(properties):
                                  accept_multiple_files=True, max_upload_size=5,
                                  help="Mỗi ảnh tối đa 5 MB. Ảnh được kiểm tra và gỡ metadata trước khi lưu.",
                                  key=f"{prefix}_images")
+    if st.session_state.role in {'User','Manager'}:
+        # Instant price check: runs by itself once price, area and ward are filled in.
+        from homenest.government_land.government_land_view import render_editor_price_check
+        with st.container(border=True):
+            st.subheader("So sánh giá", anchor=False)
+            render_editor_price_check({'price':price,'area':area,'type':kind,'status':status,
+                'rental_period':rental_period,**address_fields,**declared_context},prefix)
     from homenest.publication.reference_store import publication_mode
-    if publication_mode() == 'auto_when_clear':
+    if publication_mode() == 'auto_decide':
+        st.caption('Sau khi gửi, hệ thống kiểm tra thông tin và giá. Tin có giá hợp lý được hiển thị ngay; tin sai giá rõ ràng '
+                   'được trả lại để bạn sửa; trường hợp chưa chắc chắn chờ quản trị viên duyệt.')
+    elif publication_mode() == 'auto_when_clear':
         st.caption('Sau khi gửi, HomeNest kiểm tra thông tin và giá. Nếu không có dấu hiệu bất thường, tin được hiển thị '
                    'ngay; nếu có, tin chờ quản trị viên duyệt.')
     else:
@@ -148,10 +158,6 @@ def render_editor(properties):
         st.button("Khôi phục nội dung" if prop else "Xóa form", icon=icon("restart_alt"), on_click=reset_editor, key="reset_editor")
         st.button("Về danh sách", icon=icon("arrow_back"), on_click=navigate,
                   args=("listings" if st.session_state.role == "Admin" else "mine",), key="editor_back")
-    if st.session_state.role in {'User','Manager'}:
-        from homenest.government_land.government_land_view import render_editor_price_check
-        render_editor_price_check({'price':price,'area':area,'type':kind,'status':status,
-            'rental_period':rental_period,**address_fields,**declared_context},prefix)
     if not submitted:
         return
     publishing_identity = current_identity()
@@ -262,7 +268,10 @@ def render_editor(properties):
         history_delayed = True
     publication_service.ensure_publication_worker()
     st.session_state.properties = updated
-    st.session_state.flash = 'Đã nhận tin đăng. Agent sẽ rà soát và gửi admin phê duyệt; tin chưa công khai.'
+    st.session_state.flash = ('Đã nhận tin đăng. Hệ thống đang kiểm tra thông tin và giá; tin hợp lý sẽ được hiển thị ngay, '
+                              'các trường hợp khác bạn sẽ thấy nhận xét tại trang tin.'
+                              if publication_mode() == 'auto_decide' else
+                              'Đã nhận tin đăng. Hệ thống sẽ rà soát và gửi admin phê duyệt; tin chưa công khai.')
     if history_delayed:
         st.session_state.flash += ' Lịch sử bài đăng đang chờ hệ thống hoàn tất kiểm tra.'
     st.session_state.return_view = "listings" if st.session_state.role == "Admin" else "mine"

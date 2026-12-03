@@ -625,7 +625,7 @@ def write_review_sample_dataset(directory=None, *, now=None):
         f'Bộ {DATASET_ID}: {len(dataset["records"])} bản ghi, {len(dataset["scenarios"])} kịch bản.\n\n'
         'Đây là dữ liệu hư cấu, được cách ly khỏi danh mục thật và loại khỏi huấn luyện. '
         'Không dùng số tiền như giá thị trường, không gọi số liên hệ, không coi miền example.test là nguồn có thật.\n\n'
-        'Trong admin mở Kiểm duyệt tin đăng, chọn nguồn Bộ tình huống kiểm thử. '
+        'Trong admin mở Tin trùng cần xem > Công cụ nâng cao > Mở bộ dữ liệu kiểm thử. '
         'Đối chiếu từng mã S01–S26 với scenarios.json và expected_vs_observed.json.\n\n'
         'properties.json giữ các cờ synthetic/test_fixture/training_excluded. '
         'Chỉ nguồn kiểm thử riêng mới tạo bản sao phân tích, bản gốc không bị sửa.\n', encoding='utf-8')

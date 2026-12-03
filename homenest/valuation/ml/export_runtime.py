@@ -31,7 +31,7 @@ TRUSTED_FILES = {
 
 
 def export_root():
-    return Path(os.environ.get('HOMENEST_MODEL_EXPORT_DIR', PROJECT_ROOT.parent / EXPORT_NAME)).resolve()
+    return Path(os.environ.get('HOMENEST_MODEL_EXPORT_DIR', PROJECT_ROOT.parent / 'real-estate-ml-system' / 'model-export' / EXPORT_NAME)).resolve()
 
 
 def configured_model_path():

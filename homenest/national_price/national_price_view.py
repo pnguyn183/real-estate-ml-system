@@ -22,7 +22,7 @@ def render_national_coverage(references, policy, *, government=None):
     render_government_admin()
     report = national_coverage(references, policy, government=government)
     with st.expander('Nguồn giá trên toàn quốc · theo dõi mức bao phủ', icon=':material/public:'):
-        st.caption('Agent tra đúng địa chỉ trong kho nguồn đã nhập. Chưa có dữ liệu toàn quốc đầy đủ; '
+        st.caption('Hệ thống tra đúng địa chỉ trong kho nguồn đã nhập. Chưa có dữ liệu toàn quốc đầy đủ; '
                    'một vài dòng giá không đại diện cho cả tỉnh.')
         if report.get('government_snapshot_truncated'):
             st.warning('Bảng thống kê giới hạn 20.000 dòng Nhà nước; tra cứu từng địa chỉ lấy snapshot riêng. Không coi đây là tổng số đầy đủ.')
@@ -80,7 +80,7 @@ def render_national_coverage(references, policy, *, government=None):
                 }, api_bearer_token())
                 st.success(f'{"Đã nhập" if apply else "Gói hợp lệ"}: {result["row_count"]} dòng tại '
                            f'{len(result["province_codes"])} tỉnh/thành. '
-                           + ('Chạy lại Agent cho những tin cần cập nhật đánh giá.' if apply else 'Chưa ghi vào kho nguồn.'))
+                           + ('Kiểm tra lại cho những tin cần cập nhật đánh giá.' if apply else 'Chưa ghi vào kho nguồn.'))
             except (ValueError, PermissionError, ValuationAPIError, UnicodeError) as error:
                 st.error(str(error))
 
@@ -143,7 +143,7 @@ def render_national_dossier(dossier):
                 hide_index=True, width='stretch')
             for limitation in dossier.get('limitations', []):
                 st.caption(str(limitation))
-        st.caption('Agent lập đề xuất; admin quyết định công khai sau khi kiểm tra hồ sơ và lịch sử tin trùng.')
+        st.caption('Hệ thống lập đề xuất; admin quyết định công khai sau khi kiểm tra hồ sơ và lịch sử tin trùng.')
 
 
 def _admin():
@@ -154,7 +154,7 @@ def _admin():
 
 def render_verified_fact_editor(record, fingerprint, *, processing=False):
     """Optional administrator-only evidence entry; the seller form stays simple."""
-    with st.expander('Xác minh dữ kiện và chạy lại Agent', icon=':material/verified:'):
+    with st.expander('Xác minh dữ kiện và kiểm tra lại', icon=':material/verified:'):
         st.caption('Chỉ xác minh điều đã có bằng chứng. Để trống phần chưa biết; '
                    'tọa độ và tên đường không đủ xác nhận hẻm, ngập, tầng hay view.')
         prefix = f'national_fact_{record["id"]}'
@@ -194,7 +194,7 @@ def render_verified_fact_editor(record, fingerprint, *, processing=False):
             observed = datetime.combine(observed_date, observed_time, tzinfo=local_zone).isoformat(timespec='seconds')
             confirmed = st.checkbox('Tôi đã kiểm tra các dữ kiện này theo căn cứ đã ghi', key=prefix + '_confirmed')
             with st.container(horizontal=True):
-                save_recheck = st.form_submit_button('Lưu & chạy lại Agent', type='primary',
+                save_recheck = st.form_submit_button('Lưu & kiểm tra lại', type='primary',
                     disabled=processing or not fields or not fingerprint,
                     icon=':material/sync:', key=prefix + '_save_recheck')
                 save = st.form_submit_button('Lưu bằng chứng xác minh', disabled=processing or not fields,
@@ -216,21 +216,21 @@ def render_verified_fact_editor(record, fingerprint, *, processing=False):
                         post(f'/api/v1/admin/listings/{record["id"]}/price-review/recheck',
                              {'expected_fingerprint': fingerprint}, api_bearer_token())
                     except (ValueError, PermissionError, ValuationAPIError) as error:
-                        st.warning('Đã lưu bằng chứng nhưng chưa chạy lại được Agent. ' + str(error))
+                        st.warning('Đã lưu bằng chứng nhưng chưa chạy lại được hệ thống. ' + str(error))
                     else:
-                        st.session_state._publication_admin_notice = 'Đã lưu bằng chứng và chuyển tin vào hàng chờ Agent rà soát lại.'
+                        st.session_state._publication_admin_notice = 'Đã lưu bằng chứng và chuyển tin vào hàng chờ rà soát lại.'
                         st.rerun()
                 else:
-                    st.success('Đã lưu bằng chứng. Nhấn Chạy lại Agent để nhận đánh giá từ dữ liệu mới.')
+                    st.success('Đã lưu bằng chứng. Nhấn Kiểm tra lại để nhận đánh giá từ dữ liệu mới.')
             except (ValueError, PermissionError, ValuationAPIError) as error:
                 st.error(str(error))
-        if st.button('Chạy lại Agent với nguồn mới', key=prefix + '_recheck',
+        if st.button('Kiểm tra lại với nguồn mới', key=prefix + '_recheck',
                      disabled=processing or not fingerprint, icon=':material/sync:'):
             try:
                 _admin()
                 post(f'/api/v1/admin/listings/{record["id"]}/price-review/recheck',
                      {'expected_fingerprint': fingerprint}, api_bearer_token())
-                st.session_state._publication_admin_notice = 'Đã chuyển tin vào hàng chờ Agent rà soát lại.'
+                st.session_state._publication_admin_notice = 'Đã chuyển tin vào hàng chờ rà soát lại.'
                 st.rerun()
             except (ValueError, PermissionError, ValuationAPIError) as error:
                 st.error(str(error))

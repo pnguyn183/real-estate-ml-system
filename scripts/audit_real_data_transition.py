@@ -199,7 +199,7 @@ def audit(output, backup=False):
     env = configuration()
     result = {'created_at_utc': datetime.now(timezone.utc).isoformat(), 'read_only_sources': True,
               'deleted_records': 0, 'relabelled_records': 0, 'files': [], 'json_stores': {}, 'sqlite': []}
-    roots = [ROOT, ROOT.parent / 'real-estate-price-model-20261120_092027']
+    roots = [ROOT, ROOT.parent / 'real-estate-ml-system' / 'model-export' / 'real-estate-price-model-20261120_092027']
     for root in roots:
         for path in files_under(root):
             relative = path.relative_to(ROOT.parent)

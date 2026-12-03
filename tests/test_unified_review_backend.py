@@ -129,9 +129,9 @@ def test_reference_revision_reopens_decision_and_preserves_capture(isolated):
 
 
 def test_training_bridge_maps_namespaced_group_and_fails_closed_for_new_context(isolated):
-    # The training guard lives in the sibling real-estate-pipeline project.
+    # The training guard lives in the sibling real-estate-ml-system project.
     guard = pytest.importorskip('processing.listing_integrity_guard',
-                                reason='real-estate-pipeline is not on the Python path')
+                                reason='real-estate-ml-system is not on the Python path')
     filter_integrity_training_records = guard.filter_integrity_training_records
     storage.save_properties(records_with_market())
     group = complete()[0]
@@ -305,3 +305,22 @@ def test_reference_capture_generations_never_overwrite_equal_timestamp_snapshot(
     assert identifiers[0] != identifiers[1]
     assert store.snapshot_inputs(identifiers[0])['references'][0]['price'] == 5_000_000_000
     assert store.snapshot_inputs(identifiers[1])['references'][0]['price'] == 6_000_000_000
+
+
+def test_origin_filter_and_member_groups_first(isolated):
+    member = {'source': 'catalog'}
+    market = {'source': 'alonhadat'}
+    assert service.member_origin(member) == 'member' and service.member_origin({}) == 'member'
+    assert service.member_origin(market) == 'market'
+    assert service.group_origin({'members': [member, market]}) == 'mixed'
+    assert service.group_origin({'members': [market, market]}) == 'market'
+    storage.save_properties(records_with_market())
+    groups = complete()
+    assert groups
+    for origin in ('all', 'member', 'market', 'mixed'):
+        listed = service.list_integrity_groups(origin=origin)['items']
+        expected = {'all': {'member', 'market', 'mixed'}, 'member': {'member', 'mixed'}}.get(origin, {origin})
+        assert all(service.group_origin(group) in expected for group in listed)
+    assert service.list_integrity_groups(status='open')['total'] == len(groups)
+    with pytest.raises(ValueError):
+        service.list_integrity_groups(origin='everything')

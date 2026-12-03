@@ -65,6 +65,8 @@ def group(identifier, token, source='catalog'):
     item['review_state']['last_action_id']=st.session_state.get('fixture_last_action')
     if st.session_state.get('fixture_title'):
         item['members'][0]['title']=st.session_state.fixture_title
+    if st.session_state.get('fixture_no_conflict'):
+        item['conflicts']=[]
     return item
 def groups(params, token):
     st.session_state.fixture_query=params
@@ -82,7 +84,8 @@ def review(identifier, payload, token, source='catalog'):
     st.session_state.fixture_saved={'group_id':identifier,'payload':payload,'token':token}
     st.session_state.fixture_version+=1
     st.session_state.fixture_last_action='fixture-action'
-    return {'review_state':{'review_version':st.session_state.fixture_version}}
+    return {'action_id':'fixture-action','review_version':st.session_state.fixture_version,
+            'review_state':{'review_version':st.session_state.fixture_version}}
 def audit(params,token):
     items=[]
     if st.session_state.get('fixture_last_action'):
@@ -124,9 +127,32 @@ class ListingIntegrityUITests(unittest.TestCase):
         self.addCleanup(lambda: [setattr(view, name, value) for name, value in originals.items()])
         self.app = AppTest.from_string(HARNESS, default_timeout=15)
 
-    def run_app(self):
+    def run_app(self, open_detail=True):
         self.app.run()
         self.assertEqual(list(self.app.exception), [])
+        # Groups are listed first; the comparison opens in a dialog from Chi tiết.
+        already_open = ('integrity_detail_open' in self.app.session_state
+                        and self.app.session_state['integrity_detail_open'])
+        if open_detail and not already_open:
+            self.open_first_group()
+
+    def open_first_group(self):
+        openers = [button for button in self.app.button
+                   if button.key and button.key.startswith('integrity_open_') and button.key[15:].isdigit()]
+        if openers:
+            openers[0].click().run()
+            self.assertEqual(list(self.app.exception), [])
+
+    def test_groups_are_listed_and_comparison_opens_only_from_detail(self):
+        self.run_app(open_detail=False)
+        keys = {button.key for button in self.app.button}
+        self.assertIn('integrity_open_0', keys)
+        self.assertNotIn('integrity_simple_save', keys)
+        self.app.button(key='integrity_open_0').click().run()
+        self.assertEqual(list(self.app.exception), [])
+        self.assertIn('integrity_simple_save', {button.key for button in self.app.button})
+        self.app.button(key='integrity_close_detail').click().run()
+        self.assertNotIn('integrity_simple_save', {button.key for button in self.app.button})
 
     def rendered(self):
         return '\n'.join(str(item.value) for kind in ('text', 'caption', 'markdown', 'error', 'warning', 'success', 'info')
@@ -150,34 +176,103 @@ class ListingIntegrityUITests(unittest.TestCase):
 
     def test_overview_comparison_and_empty_queue_are_honest(self):
         self.run_app()
-        self.assertEqual(len(self.app.metric), 6)
-        self.assertEqual(len(self.app.dataframe), 2)
+        self.assertEqual(len(self.app.metric), 3)
         self.assertIn('diện tích 80 và 85', self.rendered())
+        self.assertIn('Tin thành viên đăng', str([badge.label for badge in self.app.get('badge')]) + self.rendered()
+                      if self.app.get('badge') else self.rendered())
         self.assertNotIn('fixture_saved', self.app.session_state)
         self.app.session_state.fixture_empty = True
         self.run_app()
-        self.assertIn('Chưa có nhóm phù hợp', self.rendered())
+        self.assertIn('Không còn nhóm tin trùng nào cần xem', self.rendered())
 
-    def test_filters_reach_server_without_changing_source_data(self):
+    def test_simple_filters_reach_server(self):
         self.run_app()
-        self.app.selectbox(key='integrity_status').set_value('verification_requested')
-        self.app.selectbox(key='integrity_confidence').set_value('medium')
-        self.app.selectbox(key='integrity_conflict').set_value('area')
-        self.app.text_input(key='integrity_query').set_value('TEST ONLY')
-        self.app.button(key='integrity_apply_filters').click().run()
+        self.assertEqual((self.app.session_state.fixture_query['status'], self.app.session_state.fixture_query['origin'],
+                          self.app.session_state.fixture_query['source']), ('open', 'all', 'catalog'))
+        self.app.session_state.integrity_view = 'all'
+        self.app.session_state.integrity_origin = 'member'
+        self.app.text_input(key='integrity_query').set_value('TEST ONLY').run()
         query = self.app.session_state.fixture_query
-        self.assertEqual((query['status'], query['confidence'], query['conflict'], query['query']),
-                         ('verification_requested', 'medium', 'area', 'TEST ONLY'))
+        self.assertEqual((query['status'], query['origin'], query['query'], query['page_size']),
+                         ('all', 'member', 'TEST ONLY', 8))
 
-    def test_empty_queue_offers_one_click_filter_reset(self):
+    def test_empty_search_says_no_match(self):
         self.app.session_state.fixture_empty = True
         self.app.session_state.integrity_query = 'không khớp'
-        self.app.session_state.integrity_status = 'resolved'
         self.run_app()
-        self.app.button(key='integrity_reset_filters').click().run()
+        self.assertIn('Chưa có nhóm phù hợp', self.rendered())
+
+    def simple_save(self, choice):
+        self.run_app()
+        self.assertTrue(self.app.button(key='integrity_simple_save').disabled)
+        self.app.radio(key='integrity_choice').set_value(choice).run()
+        self.app.button(key='integrity_simple_save').click().run()
         self.assertEqual(list(self.app.exception), [])
-        self.assertEqual(self.app.session_state.fixture_query['query'], '')
-        self.assertEqual(self.app.session_state.fixture_query['status'], 'all')
+        return self.app.session_state.fixture_saved['payload']
+
+    def test_same_property_with_open_difference_keeps_listing_without_training_claim(self):
+        payload = self.simple_save('same')
+        self.assertEqual(payload['action'], 'KEEP_CANONICAL')
+        self.assertEqual(payload['canonical_key'], 'catalog:1')
+        self.assertEqual(payload['resolved_conflict_codes'], [])
+        self.assertEqual(payload['expected_fingerprint'], 'b' * 64)
+        self.assertEqual(payload['expected_review_version'], 0)
+        self.assertTrue(payload['idempotency_key'])
+        self.assertGreaterEqual(len(payload['note']), 10)
+
+    def test_same_property_without_difference_links_duplicates(self):
+        self.app.session_state.fixture_no_conflict = True
+        payload = self.simple_save('same')
+        self.assertEqual(payload['action'], 'LINK_AS_DUPLICATE')
+        self.assertEqual(payload['canonical_key'], 'catalog:1')
+
+    def test_different_and_unsure_send_no_canonical(self):
+        for choice, action in (('different', 'MARK_AS_NOT_DUPLICATE'), ('unsure', 'REQUEST_VERIFICATION')):
+            with self.subTest(choice=choice):
+                self.app = AppTest.from_string(HARNESS, default_timeout=15)
+                payload = self.simple_save(choice)
+                self.assertEqual(payload['action'], action)
+                self.assertIsNone(payload['canonical_key'])
+
+    def test_simple_decision_can_be_undone_in_one_click(self):
+        self.simple_save('different')
+        self.app.button(key='integrity_undo').click().run()
+        self.assertEqual(list(self.app.exception), [])
+        result = self.app.session_state.fixture_reverted
+        self.assertEqual(result['action_id'], 'fixture-action')
+        self.assertEqual(result['payload']['expected_review_version'], 1)
+        self.assertIn('Đã hoàn tác', self.rendered())
+        self.assertNotIn('_integrity_last_decision', self.app.session_state)
+
+    def test_saving_keeps_the_chosen_source_and_shows_undo(self):
+        self.run_app()
+        self.app.selectbox(key='integrity_source').set_value('pipeline').run()
+        self.app.radio(key='integrity_choice').set_value('different').run()
+        self.app.button(key='integrity_simple_save').click().run()
+        self.assertEqual(list(self.app.exception), [])
+        self.assertEqual(self.app.session_state.fixture_query['source'], 'pipeline')
+        self.assertIn('Không phải cùng một căn', ' '.join(item.value for item in self.app.markdown))
+        self.assertFalse(self.app.button(key='integrity_undo').disabled)
+
+    def test_simple_save_respects_stale_data_and_role(self):
+        self.app.session_state.fixture_stale = True
+        self.run_app()
+        self.app.radio(key='integrity_choice').set_value('different').run()
+        self.assertTrue(self.app.button(key='integrity_simple_save').disabled)
+        self.app = AppTest.from_string(HARNESS, default_timeout=15)
+        self.run_app()
+        self.app.radio(key='integrity_choice').set_value('different').run()
+        self.app.session_state.fixture_role = 'Manager'
+        self.app.button(key='integrity_simple_save').click().run()
+        self.assertNotIn('fixture_saved', self.app.session_state)
+
+    def test_simple_save_server_conflict_is_reported(self):
+        self.run_app()
+        self.app.radio(key='integrity_choice').set_value('different').run()
+        self.app.session_state.fixture_reject = True
+        self.app.button(key='integrity_simple_save').click().run()
+        self.assertNotIn('fixture_saved', self.app.session_state)
+        self.assertIn('Bằng chứng đã thay đổi', self.rendered())
 
     def test_source_change_resets_page_and_clears_export_from_previous_source(self):
         self.run_app()
@@ -310,6 +405,7 @@ class ListingIntegrityUITests(unittest.TestCase):
     def test_latest_action_can_be_reverted_with_reason_and_revision(self):
         self.valid_decision()
         self.app.button(key='integrity_review_save').click().run()
+        self.open_first_group()  # saving closes the dialog; reopen the group to undo
         self.app.text_area(key='integrity_revert_note').set_value('TEST ONLY: cần sửa quyết định sau khi kiểm tra lại.')
         self.app.checkbox(key='integrity_revert_confirmed').check()
         self.app.button(key='integrity_revert_save').click().run()

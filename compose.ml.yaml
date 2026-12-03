@@ -10,7 +10,7 @@ services:
       HOMENEST_MODEL_EXPORT_DIR: /opt/export
       MODEL_PATH: /opt/export/model/price_model.joblib
     volumes:
-      - ../real-estate-price-model-20261120_092027:/opt/export:ro
+      - ../real-estate-ml-system/model-export/real-estate-price-model-20261120_092027:/opt/export:ro
       - homenest-ml-auth:/app/artifacts/auth
     ports:
       - "127.0.0.1:8010:8010"

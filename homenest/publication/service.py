@@ -78,7 +78,7 @@ def request_publication_recheck(listing_id, *, actor, role, expected_fingerprint
         if not expected_fingerprint or _object(record.get('pricing_review')).get('fingerprint') != expected_fingerprint:
             raise ValueError('Hồ sơ đã thay đổi; hãy tải lại trước khi yêu cầu rà soát.')
         if _object(record.get('publication_review_job')).get('status') in {'queued', 'reviewing'}:
-            raise ValueError('Agent đang xử lý tin này. Hãy chờ kết quả.')
+            raise ValueError('Hệ thống đang xử lý tin này. Hãy chờ kết quả.')
         queued = queue_publication(record)
         queued['publication_review_job']['requested_by'] = actor.strip()
         storage.save_properties([queued if item.get('id') == listing_id else item for item in records])
@@ -160,6 +160,79 @@ def auto_publication_blockers(record):
     return reasons
 
 
+DECISIVE_RATIO = 4.0   # catalogue AND land table both say the price is 4x off: an input error
+TYPO_RATIO = 10.0      # 10x off the median of the same ward alone: almost surely a typo (extra/missing zeros)
+
+
+def auto_decision(record, mode):
+    """What the agent may decide by itself: ('approve'|'request_changes'|None, reasons).
+
+    None means the case is not clear enough and waits for an administrator. 'auto_decide'
+    only acts with evidence: it publishes when a market or land-table reference exists and
+    nothing is unusual, and sends a listing back only when the price is grossly wrong
+    (10x off the ward median, or 4x off by both the catalogue and the land table).
+    Duplicates and stale reviews always wait for a person.
+    """
+    blockers = auto_publication_blockers(record)
+    if mode == 'auto_when_clear':
+        return ('approve', []) if not blockers else (None, blockers)
+    if mode != 'auto_decide':
+        return None, []
+    report = _object(record.get('pricing_review'))
+    if _object(record.get('duplicate_review')).get('status') != 'clear':
+        return None, ['Có dấu hiệu đăng lại hoặc chưa kiểm tra được lịch sử đăng tin.']
+    if report.get('fingerprint') is None or report.get('record_fingerprint') != _fingerprint(record):
+        return None, ['Kết quả rà soát không khớp nội dung tin hiện tại.']
+    gate = _object(report.get('publication_gate'))
+    if not _valid_core(record) or report.get('invalid_core_fields'):
+        return 'request_changes', ['Giá, diện tích hoặc loại tin chưa hợp lệ.']
+    if gate.get('status') == 'blocked':
+        return 'request_changes', [str(gate.get('reason') or 'Giá không hợp lý theo nguồn đối chiếu đã xác minh.')]
+    check = _object(report.get('market_check'))
+    land = _object(report.get('government_evidence'))
+    flags = [str(flag) for flag in (check.get('flags') or [])]
+    unusual = report.get('price_flag') == 'unusual' or check.get('status') == 'unusual'
+    catalog = _object(check.get('catalog'))
+    try:
+        unit = float(record['price']) / float(record['area'])
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None, ['Chưa tính được đơn giá.']
+    ratio = unit / float(catalog['unit_price_vnd_m2']) if catalog.get('unit_price_vnd_m2') else None
+    has_land = land.get('status') == 'matched' and bool(land.get('high_vnd_m2'))
+    if unusual:
+        land_high = has_land and unit > float(land['high_vnd_m2']) * DECISIVE_RATIO
+        floor = _object(land.get('comparison')).get('lowest_position_vnd_m2')
+        land_low = has_land and bool(floor) and unit < float(floor)
+        typo = (ratio is not None and catalog.get('scope') == 'phường/xã'
+                and (ratio >= TYPO_RATIO or ratio <= 1 / TYPO_RATIO))
+        agree = ratio is not None and ((ratio >= DECISIVE_RATIO and land_high)
+                                       or (ratio <= 1 / DECISIVE_RATIO and land_low))
+        if typo or agree:
+            return 'request_changes', flags or ['Giá chào lệch rất xa mặt bằng khu vực.']
+        return None, flags or ['Giá chào khác thường, cần quản trị viên xem xét.']
+    if not catalog and not has_land:
+        return None, ['Chưa có đủ tin cùng khu vực hoặc bảng giá đất để hệ thống tự kết luận.']
+    return 'approve', []
+
+
+def _auto_request_changes(record, reasons):
+    stamp = _stamp()
+    report = _object(record.get('pricing_review'))
+    reason = ('HomeNest tự động trả lại tin để bạn kiểm tra giá: ' + ' '.join(reasons)
+              + ' Nếu giá nhập nhầm, hãy sửa và gửi lại; nếu giá đúng, hãy ghi rõ lý do trong mô tả rồi gửi lại '
+              'để quản trị viên xem.')[:2000]
+    audit = {'decision': 'request_changes', 'actor': 'system:auto-decide', 'reviewed_at': stamp, 'reason': reason,
+             'review_fingerprint': report.get('fingerprint'), 'reference_revision': report.get('reference_revision'),
+             'duplicate_fingerprint': _object(record.get('duplicate_review')).get('fingerprint'),
+             'duplicate_confirmed': False, 'duplicate_resolution': None, 'automatic': True}
+    history = record.get('publication_history') if isinstance(record.get('publication_history'), list) else []
+    result = {**record, 'publication_status': 'changes_requested', 'updated_at': stamp,
+              'admin_price_decision': audit, 'publication_history': [*history[-19:], audit],
+              'auto_publication': {'status': 'changes_requested', 'checked_at': stamp, 'reasons': reasons}}
+    result.pop('published_at', None)
+    return result
+
+
 def _auto_publish(record):
     stamp = _stamp()
     report = _object(record.get('pricing_review'))
@@ -186,9 +259,9 @@ def queue_publication(record):
               'pricing_review': {'decision': 'needs_review', 'fingerprint': queued_fingerprint,
                   'record_fingerprint': fingerprint, 'reference_revision': None,
                   'review_schema_version': REVIEW_SCHEMA_VERSION,
-                  'publication_gate': {'status': 'review', 'reason': 'Agent đang chờ rà soát nguồn giá.'},
+                  'publication_gate': {'status': 'review', 'reason': 'Hệ thống đang chờ rà soát nguồn giá.'},
                   'advisory_only': True, 'recommendation': 'insufficient_data',
-                  'summary': 'Đã nhận tin. Agent đang chờ rà soát dữ kiện và nguồn giá để gửi nhận xét cho admin.',
+                  'summary': 'Đã nhận tin. Hệ thống đang chờ rà soát dữ kiện và nguồn giá để gửi nhận xét cho admin.',
                   'message': 'Tin đang chờ agent rà soát và admin phê duyệt; chưa công khai.',
                   'reasons': [], 'warnings': [], 'checks': [], 'government_candidates': [],
                   'verification_needed': [], 'invalid_core_fields': False},
@@ -209,7 +282,7 @@ def _failed_report(record, *, revision=None, message=None):
             'publication_gate': {'status': 'review' if _valid_core(record) else 'blocked',
                                  'reason': 'Cần admin xác minh dữ liệu trước khi quyết định.'},
             'advisory_only': True, 'recommendation': 'insufficient_data', 'invalid_core_fields': not _valid_core(record),
-            'summary': message or 'Agent chưa hoàn tất rà soát trong thời gian cho phép. Tin vẫn riêng tư để admin kiểm tra thủ công.',
+            'summary': message or 'Hệ thống chưa hoàn tất rà soát trong thời gian cho phép. Tin vẫn riêng tư để admin kiểm tra thủ công.',
             'message': 'Chưa hoàn tất rà soát; admin cần đối chiếu hồ sơ và nguồn giá trước khi quyết định.',
             'reasons': [], 'warnings': [], 'checks': [], 'government_candidates': [],
             'verification_needed': ['Kiểm tra thủ công hồ sơ, vị trí và nguồn giá; kết quả agent chưa đầy đủ.']}
@@ -343,12 +416,14 @@ def process_pending_publications(*, limit=5):
                 updated = {**current, 'pricing_review': report, 'publication_review_job': job,
                            'duplicate_review': duplicate}
                 mode = _object(_object(snapshot).get('policy')).get('publication_mode', 'manual') if snapshot else 'manual'
-                if not failed and mode == 'auto_when_clear':
-                    blockers = auto_publication_blockers(updated)
-                    if not blockers:
+                if not failed and mode in ('auto_when_clear', 'auto_decide'):
+                    verdict, reasons = auto_decision(updated, mode)
+                    if verdict == 'approve':
                         updated = _auto_publish(updated)
+                    elif verdict == 'request_changes':
+                        updated = _auto_request_changes(updated, reasons)
                     else:
-                        updated['auto_publication'] = {'status': 'held', 'checked_at': _stamp(), 'reasons': blockers}
+                        updated['auto_publication'] = {'status': 'held', 'checked_at': _stamp(), 'reasons': reasons}
                 storage._save_json(data_path, [updated if item.get('id') == updated['id'] else item for item in records])
                 completed += 1
     finally:
@@ -405,7 +480,7 @@ def decide_pending_publication(listing_id, *, decision, reason, actor, role, exp
         raise ValueError('Tin không còn trong hàng chờ. Hãy tải lại trước khi duyệt.')
     previous = _object(initial.get('pricing_review'))
     if (_object(initial.get('publication_review_job')).get('status') in {'queued', 'reviewing'}):
-        raise ValueError('Agent đang rà soát tin. Hãy chờ kết quả trước khi phê duyệt.')
+        raise ValueError('Hệ thống đang rà soát tin. Hãy chờ kết quả trước khi phê duyệt.')
     if (not isinstance(expected_fingerprint, str) or not expected_fingerprint
             or previous.get('fingerprint') != expected_fingerprint
             or previous.get('record_fingerprint') != listing_price_fingerprint(initial)):
@@ -434,7 +509,7 @@ def decide_pending_publication(listing_id, *, decision, reason, actor, role, exp
             from homenest.national_price.national_price_agent import micro_evidence_fingerprint
             if (report.get('micro_evidence_fingerprint') is not None and
                     report['micro_evidence_fingerprint'] != micro_evidence_fingerprint(micro_snapshot)):
-                raise ValueError('Bằng chứng vị trí vừa thay đổi. Hãy chạy lại Agent và xem hồ sơ mới trước khi duyệt.')
+                raise ValueError('Bằng chứng vị trí vừa thay đổi. Hãy kiểm tra lại và xem hồ sơ mới trước khi duyệt.')
             if current_snapshot['revision'] != snapshot['revision']:
                 raise ValueError('Nguồn giá vừa thay đổi trong lúc duyệt. Hãy tải lại và rà soát trước khi xác nhận.')
             if report['fingerprint'] != expected_fingerprint or duplicate_changed:

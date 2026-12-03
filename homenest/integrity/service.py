@@ -343,17 +343,39 @@ def integrity_summary(source='catalog'):
     return result
 
 
+OPEN_STATUSES = {'pending', 'verification_requested', 'manual_review'}
+MEMBER_SOURCES = {'', 'catalog', 'homenest', 'member', 'user'}
+
+
+def member_origin(member):
+    """'member' for a listing posted in HomeNest, 'market' for collected web data."""
+    source = member.get('source') if isinstance(member, Mapping) else None
+    return 'member' if not isinstance(source, str) or source.strip().lower() in MEMBER_SOURCES else 'market'
+
+
+def group_origin(group):
+    origins = {member_origin(member) for member in group.get('members', [])}
+    return 'mixed' if len(origins) > 1 else next(iter(origins), 'member')
+
+
 def list_integrity_groups(*, source='catalog', page=1, page_size=20, status='all',
-                          confidence='all', conflict='all', sort='priority', query=''):
+                          confidence='all', conflict='all', sort='priority', query='', origin='all'):
     if (type(page) is not int or page < 1 or type(page_size) is not int or not 1 <= page_size <= 100
-            or status not in STATUSES | {'all'} or confidence not in {'all','high','medium','low','manual'}
+            or origin not in {'all', 'member', 'market', 'mixed'}
+            or status not in STATUSES | {'all', 'open'} or confidence not in {'all','high','medium','low','manual'}
             or sort not in {'priority','newest','confidence','members'} or not isinstance(query, str)
             or len(query) > 200 or not isinstance(conflict, str) or len(conflict) > 100):
         raise ValueError('Bộ lọc hoặc phân trang nhóm tin chưa hợp lệ.')
     snapshot, report = _report(source)
     groups = report.get('groups', [])
-    if status != 'all':
+    if status == 'open':
+        groups = [group for group in groups if group['review_state']['status'] in OPEN_STATUSES]
+    elif status != 'all':
         groups = [group for group in groups if group['review_state']['status'] == status]
+    if origin == 'member':
+        groups = [group for group in groups if group_origin(group) in {'member', 'mixed'}]
+    elif origin != 'all':
+        groups = [group for group in groups if group_origin(group) == origin]
     if confidence != 'all':
         groups = [group for group in groups if group.get('duplicate_confidence', {}).get('level') == confidence]
     if conflict != 'all':
@@ -370,7 +392,10 @@ def list_integrity_groups(*, source='catalog', page=1, page_size=20, status='all
     elif sort == 'confidence':
         groups.sort(key=lambda group: (-group.get('duplicate_confidence', {}).get('score', 0), group['group_id']))
     else:
-        groups.sort(key=lambda group: (-sum(item.get('training_critical') is True for item in group.get('conflicts', [])),
+        # Groups that contain a listing posted in HomeNest come first: only
+        # those can be edited or taken down by the administrator.
+        groups.sort(key=lambda group: (group_origin(group) == 'market',
+                                      -sum(item.get('training_critical') is True for item in group.get('conflicts', [])),
                                       -group.get('duplicate_confidence', {}).get('score', 0), group['group_id']))
     return {'items': public_value(groups[(page-1)*page_size:page*page_size]), 'total': len(groups),
             'page': page, 'page_size': page_size, 'source': source,

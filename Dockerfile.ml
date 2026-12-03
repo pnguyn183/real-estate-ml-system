@@ -4,7 +4,7 @@ WORKDIR /app
 # Build context is the parent `final/` folder (see compose.ml.yaml and ../.dockerignore).
 COPY gd_Streamlit/requirements-ml.txt .
 RUN pip install --no-cache-dir -r requirements-ml.txt
-COPY real-estate-pipeline/modeling/api.py real-estate-pipeline/modeling/auth.py ./modeling/
+COPY real-estate-ml-system/modeling/api.py real-estate-ml-system/modeling/auth.py ./modeling/
 COPY gd_Streamlit/homenest/paths.py ./homenest/
 COPY gd_Streamlit/homenest/valuation/__init__.py ./homenest/valuation/
 COPY gd_Streamlit/homenest/valuation/ml/__init__.py gd_Streamlit/homenest/valuation/ml/export_runtime.py ./homenest/valuation/ml/

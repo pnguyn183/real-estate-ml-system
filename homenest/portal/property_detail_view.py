@@ -8,6 +8,15 @@ from homenest.portal.utils.display import money, price_suffix, text, STATUS_LABE
 from homenest.portal.comparison_view import toggle_comparison
 
 
+def _when(value):
+    from datetime import datetime, timezone, timedelta
+    try:
+        moment = datetime.fromisoformat(str(value)).astimezone(timezone(timedelta(hours=7)))
+        return moment.strftime('%H:%M ngày %d/%m/%Y')
+    except ValueError:
+        return 'chưa rõ thời điểm'
+
+
 def open_valuation(prop, ui):
     st.session_state._cp_value_mode = 'micro' if prop.get('status') == 'Cho thuê' else 'basic'
     st.session_state._cp_value_subject = {key: value for key, value in prop.items()
@@ -33,15 +42,24 @@ def render_detail(records, ui):
     prop = own_listing_payload(raw) if own else listing_payload(raw)
     ui.heading(prop.get('title') or 'Chi tiết bất động sản', prop.get('location') or 'Chưa có địa chỉ', 'home_work')
     if own and not public:
-        st.warning('Tin chưa công khai · ' + STATUS_LABELS.get(prop.get('publication_status'), 'Đang chờ xử lý'))
+        decision = raw.get('admin_price_decision') if isinstance(raw.get('admin_price_decision'), dict) else {}
+        if raw.get('publication_status') == 'changes_requested' and decision.get('automatic'):
+            st.warning('Tin chưa công khai · HomeNest đã tự động trả lại tin để bạn kiểm tra giá.')
+            from homenest.review.review_case_view import literal_text
+            st.markdown(literal_text(text(decision.get('reason'))))
+        else:
+            st.warning('Tin chưa công khai · ' + STATUS_LABELS.get(prop.get('publication_status'), 'Đang chờ xử lý'))
         st.caption('Chỉ bạn và quản trị viên được xem. Chỉnh sửa rồi gửi duyệt lại để cập nhật.')
+        if raw.get('publication_status') == 'pending_price_review':
+            from homenest.listings.listing_detail_view import render_poster_price_notice
+            render_poster_price_notice(raw)
     if own:
         from homenest.publication.price_review import listing_price_fingerprint
         from homenest.government_land.government_land_view import render_government_result
         report = raw.get('pricing_review') or {}
         if report.get('record_fingerprint') == listing_price_fingerprint(raw) and isinstance(report.get('government_price'),dict):
-            st.caption('Snapshot lần rà soát: ' + str(report.get('checked_at') or 'Chưa rõ thời điểm')
-                       + '. Nguồn/hiệu lực có thể đã thay đổi; kết quả này không phải lượt tra cứu mới.')
+            st.caption('Kết quả rà soát lúc ' + _when(report.get('checked_at'))
+                       + '. Nguồn hoặc hiệu lực có thể đã thay đổi sau thời điểm này.')
             render_government_result(report['government_price'],key='government_owner_price_analysis')
     left, right = st.columns([1.7, 1])
     with left:

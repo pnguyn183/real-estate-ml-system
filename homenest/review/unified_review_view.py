@@ -38,8 +38,8 @@ def set_review_source(source):
     """Open a source with its own queue, evidence and decision draft."""
     st.session_state.update(integrity_source=source, integrity_query='', integrity_status='all',
                             integrity_confidence='all', integrity_conflict='all',
-                            integrity_sort='priority', integrity_page=1)
-    for key in ('integrity_selected_group', 'integrity_sample_scenario', '_integrity_export'):
+                            integrity_sort='priority', integrity_page=1, integrity_view='open', integrity_origin='all')
+    for key in ('integrity_selected_group', 'integrity_detail_open', 'integrity_sample_scenario', '_integrity_export'):
         st.session_state.pop(key, None)
 
 
@@ -53,7 +53,8 @@ def _select_sample_scenario():
     search_id = scenario.get('search_listing_id')
     query = str(search_id if search_id is not None else identifiers[0]) if identifiers else ''
     st.session_state.update(integrity_query=query, integrity_status='all', integrity_confidence='all',
-                            integrity_conflict='all', integrity_sort='priority', integrity_page=1)
+                            integrity_conflict='all', integrity_sort='priority', integrity_page=1,
+                            integrity_view='all', integrity_origin='all')
     st.session_state.pop('integrity_selected_group', None)
 
 
@@ -78,10 +79,10 @@ def _sample_record_preview(scenario, records):
     identifiers = {str(identifier) for identifier in scenario.get('listing_ids', [])}
     selected = [record for record in records if isinstance(record, Mapping) and str(record.get('id')) in identifiers]
     if not selected:
-        st.caption('Bản chụp tin của tình huống sẽ xuất hiện sau khi Agent đọc xong bộ mẫu.')
+        st.caption('Bản chụp tin của tình huống sẽ xuất hiện sau khi hệ thống đọc xong bộ mẫu.')
         return
     st.subheader('Tin gốc trong tình huống · chỉ đọc', anchor=False)
-    st.caption('Các tin dưới đây vẫn xem được khi Agent không tạo nhóm trùng. '
+    st.caption('Các tin dưới đây vẫn xem được khi hệ thống không tạo nhóm trùng. '
                'Chỉ hồ sơ nhóm thực sự được phát hiện mới có form lưu kết luận.')
     for offset in range(0, len(selected), 2):
         columns = st.columns(min(2, len(selected) - offset), gap='medium')
@@ -158,7 +159,7 @@ def render_sample_scenarios(report):
                            + display_time(evaluation.get('generated_at'))
                            + '. Kỳ vọng giúp đối chiếu; quyết định của admin vẫn do bạn kiểm tra và ghi riêng.')
                 if not observed.get('observed_group_ids'):
-                    st.info(('Kết quả Agent hiện tại' if current else 'Kết quả lúc tạo mẫu')
+                    st.info(('Kết quả của hệ thống hiện tại' if current else 'Kết quả lúc tạo mẫu')
                             + ': không có nhóm trùng cho tình huống này.', icon=':material/fact_check:')
             if not scenario.get('expected_group') or observed and not observed.get('observed_group_ids'):
                 _sample_record_preview(scenario, report.get('sample_records') or [])

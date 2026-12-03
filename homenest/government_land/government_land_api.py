@@ -166,10 +166,12 @@ def create_government_land_router(current_principal,require_roles):
             subject=dict(record)
         def check():
             from homenest.publication.service import assess_publication
+            from homenest.publication.price_conclusion import price_conclusion
             report=assess_publication(subject)
             return {'government_price':report['government_price'],'market_price':report['market_price'],
                 'checked_at':report['checked_at'],'admin_review_required':True,
-                'listing_price':subject.get('price'),'asking_unit_price':report.get('unit_price_vnd_m2')}
+                'listing_price':subject.get('price'),'asking_unit_price':report.get('unit_price_vnd_m2'),
+                'conclusion':price_conclusion(report)}
         return operation(check)
 
     return router

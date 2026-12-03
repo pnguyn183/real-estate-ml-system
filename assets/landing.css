@@ -210,7 +210,8 @@
 .hn-lp-audience { --lp-band: var(--lp-pale); padding: 80px 0 84px; }
 .hn-lp-audience-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .hn-lp-audience-grid article { background: #fff; border-radius: 20px; padding: 24px; border: 1px solid var(--lp-line); }
-.hn-lp-audience-grid article > span { font-size: 28px; }
+.hn-lp-audience-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #e7eefc; }
+.hn-lp-audience-icon .hn-lp-icon { width: 24px; height: 24px; }
 .hn-lp-audience-grid h3 { font-size: 17.5px !important; margin: 12px 0 6px !important; color: var(--lp-ink) !important; }
 .hn-lp-audience-grid p { font-size: 14.6px; margin: 0; line-height: 1.55; }
 

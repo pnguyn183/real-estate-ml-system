@@ -50,6 +50,8 @@ class PublicationEditorIntegrationTests(unittest.TestCase):
     def decide_as_admin(self, *, approve=True):
         self.login_as('admin')
         self.fixture.navigate('price_review')
+        next(button for button in self.app.button
+             if button.key and button.key.startswith('publication_open_')).click().run()
         self.app.text_area(key='publication_decision_reason').set_value('Đã đối chiếu hồ sơ và kiểm tra vị trí thực tế của căn này.')
         self.app.checkbox(key='publication_decision_confirmed').check().run()
         self.app.button(key='publication_approve' if approve else 'publication_reject').click().run()

@@ -52,6 +52,8 @@ class DuplicateSubmissionIntegrationTests(unittest.TestCase):
         self.app.button(key='logout').click().run()
         self.fixture.login('admin')
         self.fixture.navigate('price_review')
+        next(button for button in self.app.button
+             if button.key and button.key.startswith('publication_open_')).click().run()
         self.app.selectbox(key='publication_pending_id').select(repost['id']).run()
         self.app.text_area(key='publication_decision_reason').set_value('Đã đối chiếu bài gốc và xác nhận có căn cứ hợp lệ cho lần đăng lại.')
         self.app.checkbox(key='publication_decision_confirmed').check().run()

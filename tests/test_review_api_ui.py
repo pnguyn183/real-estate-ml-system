@@ -108,10 +108,12 @@ class ReviewUITests(unittest.TestCase):
         self.fixture.navigate('duplicates')
         self.fixture.assert_no_exception()
         self.assertEqual(self.app.session_state.view, 'integrity')
+        self.app.button(key='integrity_open_0').click().run()
+        self.fixture.assert_no_exception()
         self.assertNotIn('nav_duplicates', {button.key for button in self.app.button})
         self.assertEqual(len(self.app.error), 0)
         self.assertTrue(any(metric.label == 'Chênh tổng giá' and metric.value == '100,0%' for metric in self.app.metric))
-        group_id = self.app.selectbox(key='integrity_selected_group').value
+        group_id = self.app.session_state.integrity_selected_group
         self.app.selectbox(key='integrity_action').select('MARK_AS_NOT_DUPLICATE')
         self.app.text_area(key='integrity_note').set_value('Đã đối chiếu giấy tờ và xác minh đây là hai tài sản riêng.')
         self.app.checkbox(key='integrity_confirmed').check()
@@ -126,10 +128,15 @@ class ReviewUITests(unittest.TestCase):
         self.assertEqual(storage.load_properties(), records)
         records[1]['price'] = 8_000_000_000
         storage.save_properties(records)
+        self.app.session_state.integrity_view = 'all'
         self.app.run()
         self.fixture.assert_no_exception()
-        self.assertTrue(any('Nguồn đã thay đổi' in item.value for item in self.app.warning))
+        self.assertTrue(any('Danh sách tin vừa thay đổi' in item.value for item in self.app.info))
+        self.app.button(key='integrity_open_0').click().run()  # reopen the group after saving closed it
+        self.fixture.assert_no_exception()
         self.assertTrue(self.app.button(key='integrity_review_save').disabled)
+        self.app.radio(key='integrity_choice').set_value('different').run()
+        self.assertTrue(self.app.button(key='integrity_simple_save').disabled)
         self.fixture.scan_integrity()
         self.app.run()
         self.fixture.assert_no_exception()
@@ -143,7 +150,7 @@ class ReviewUITests(unittest.TestCase):
         self.fixture.login_as_role('Admin')
         self.fixture.navigate('duplicates')
         self.fixture.assert_no_exception()
-        self.assertTrue(any('Chưa có nhóm phù hợp' in element.value for element in self.app.info))
+        self.assertTrue(any('Không còn nhóm tin trùng nào cần xem' in element.value for element in self.app.success))
         self.assertFalse(any(button.key == 'integrity_review_save' for button in self.app.button))
 
     def test_user_cannot_enter_admin_review_route(self):
