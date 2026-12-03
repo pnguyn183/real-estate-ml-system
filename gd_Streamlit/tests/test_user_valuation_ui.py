@@ -37,9 +37,9 @@ class UserValuationUITests(unittest.TestCase):
         self.app.button(key='nav_valuation').click().run()
         self.fixture.clean()
         self.assertEqual(self.app.segmented_control(key='cp_valuation_tool').value, 'Định giá và lưu')
-        self.assertEqual(self.app.selectbox(key='cp_value_mode').value, 'ml')
-        # Keep these comparable/micro-feature cases explicit after ML became default.
-        self.app.selectbox(key='cp_value_mode').select('micro').run()
+        # Comparables from real listings are the default; ML is a reference option (03/12/2026).
+        self.assertEqual(self.app.selectbox(key='cp_value_mode').value, 'micro')
+        self.assertEqual(self.app.selectbox(key='cp_value_mode').options[-1], 'Model ML xuất ngày 20/11/2026 (tham khảo)')
 
     def enter_subject(self):
         self.app.selectbox(key='cp_value_type').select('Nhà phố').run()

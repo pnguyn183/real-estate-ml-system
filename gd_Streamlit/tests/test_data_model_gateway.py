@@ -176,3 +176,26 @@ def test_home_api_ml_errors_are_visible_and_admin_only(portal):
     forged = client.post(BASE + '/valuation-previews', headers=headers['alice'],
         json={'mode': 'ml', 'subject': subject(district_mapping_status='verified', district_slug='quan-1')})
     assert forged.status_code == 422
+
+
+def test_other_provinces_use_the_old_unit_whose_code_the_ward_inherited():
+    import json
+    from homenest.paths import PROJECT_ROOT
+    payload = json.loads((PROJECT_ROOT / 'assets/data/legacy_units_by_code_2025.json').read_text(encoding='utf-8'))
+    current = json.loads((PROJECT_ROOT / 'assets/data/vn_administrative_units.json').read_text(encoding='utf-8'))
+    expected = {w['code'] for p in current['provinces'] if p['code'] != '79' for w in p['wards']}
+    assert {row['ward_code'] for row in payload['wards']} == expected
+    assert payload['metadata']['model_sha256'] == MODEL_SHA256
+    by_name = {(row['province_code'], row['ward_name']): row for row in payload['wards']}
+    hoan_kiem = by_name[('01', 'Phường Hoàn Kiếm')]
+    details = {}
+    features = model_features(subject(province_code='01', ward_code=hoan_kiem['ward_code']), details)
+    assert (features['province_slug'], features['district_slug']) == ('ha-noi', 'hoan-kiem')
+    assert details['location']['recognized'] is True
+    # Quy Nhơn is in Gia Lai since 07/2025 but the model learned it under Bình Định.
+    quy_nhon = by_name[('52', 'Phường Quy Nhơn')]
+    features = model_features(subject(province_code='52', ward_code=quy_nhon['ward_code']))
+    assert (features['province_slug'], features['district_slug']) == ('binh-dinh', 'quy-nhon')
+    # A same-named district of another province is not sent (Tân Phú, Đồng Nai ≠ Quận Tân Phú, HCM).
+    assert not any(row['legacy_district_slug'] == 'tan-phu' and row['model_knows_district']
+                   for row in payload['wards'] if row['legacy_province_slug'] != 'ho-chi-minh')

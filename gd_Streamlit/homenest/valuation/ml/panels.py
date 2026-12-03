@@ -118,6 +118,11 @@ def render_method_comparison(outcomes):
                          'Số mẫu': '—' if row['sample_count'] is None else row['sample_count'],
                          'Nguồn dữ liệu': row['source'], 'Ghi chú': status})
         st.dataframe(pd.DataFrame(rows), hide_index=True, width='stretch')
+        deviation = table.get('ml_vs_market')
+        if deviation and deviation['unreliable']:
+            st.warning(f"Giá Model ML bằng khoảng {deviation['ratio'] * 100:.0f}% giá {deviation['market_method'].lower()} "
+                       'từ tin rao thực tế cùng khu vực. Kết quả ML không đáng tin cho trường hợp này; hãy dùng giá đối chiếu.',
+                       icon=':material/warning:')
         if table['spread'] is not None and table['spread'] > 0.25:
             st.caption(f"Các phương pháp chênh nhau {table['spread'] * 100:.0f}%. "
                        'Khi chênh lệch lớn, hãy ưu tiên xem các tin tương tự cụ thể.')

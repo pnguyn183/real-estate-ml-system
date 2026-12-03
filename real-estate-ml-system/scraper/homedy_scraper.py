@@ -40,6 +40,11 @@ PROPERTY_TYPES = {
     "nha biet thu lien ke": "villa_townhouse", "shophouse": "shophouse",
     "van phong": "office", "kho nha xuong": "warehouse",
 }
+# Categories whose location links use a shorter path stem than the category
+# link itself, as seen on the live breadcrumb (03/12/2026):
+#   Căn hộ -> /ban-can-ho-chung-cu, Hà Nội -> /ban-can-ho-ha-noi.
+# Only these explicit pairs are trusted; any other mismatch stays null.
+CATEGORY_LOCATION_STEMS = {"/ban-can-ho-chung-cu": "/ban-can-ho"}
 ATTRIBUTE_FIELDS = {
     "so phong ngu": "bedroom_text", "phong ngu": "bedroom_text",
     "so phong tam": "bathroom_text", "phong tam": "bathroom_text",
@@ -156,6 +161,7 @@ def parse_listing_html(html: str, url: str) -> dict:
     for index, node in enumerate(breadcrumbs):
         if _label(_text(node)) == _label(attrs.get("loai hinh")) and attrs.get("loai hinh"):
             category = urlsplit(urljoin(BASE_URL, node.attrib.get("href", ""))).path
+            category = CATEGORY_LOCATION_STEMS.get(category, category)
             for field, location in zip(("province_slug", "district_slug", "ward_slug"), breadcrumbs[index + 1:]):
                 link = urlsplit(urljoin(BASE_URL, location.attrib.get("href", "")))
                 name = _text(location)

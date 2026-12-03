@@ -410,6 +410,38 @@ def validate_micro_subject(subject, *, allow_server_record=False):
     return result
 
 
+def _usable_unit_price(row, subject, moment):
+    """Unit price of a comparable that is priced, near the subject's size and recent; else None."""
+    price, area = _number(row.get('price'), positive=True), _number(row.get('area'), positive=True)
+    observed = _stamp(row.get('observed_at') or row.get('created_at'))
+    unit = price / area if price is not None and area is not None else None
+    if (unit is None or not math.isfinite(unit) or unit <= 0
+            or not math.isfinite(unit * subject['area'])
+            or not .5 <= area / subject['area'] <= 2 or observed is None
+            or not timedelta(minutes=-5) <= moment - observed <= timedelta(days=MAX_SAMPLE_AGE_DAYS)):
+        return None
+    return unit
+
+
+def _legacy_district_samples(subject, rows, district, moment, seen, verified_enricher):
+    """Comparables in the subject's old district, used when its current ward has too few listings.
+
+    Crawled listings often give only "Phường 11, Quận 11"; the subject's ward is mapped to its old
+    district with the official crosswalk (homenest.valuation.ml.legacy_location)."""
+    from homenest.valuation.ml.legacy_location import district_key_for_listing
+    samples = []
+    for row in rows:
+        if district_key_for_listing(row) != district or _usable_unit_price(row, subject, moment) is None:
+            continue
+        markers = _identity_markers(row)
+        if markers & seen:
+            continue
+        seen |= markers
+        row_values, row_features = _known_features(_server_record(row, verified_enricher), now=moment)
+        samples.append(_safe_sample(row, row_values, row_features))
+    return samples
+
+
 def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, model_predictor=None,
                          demo_dataset_id=None):
     """Estimate from actual server data and expose every fallback explicitly."""
@@ -440,6 +472,9 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
                 'duplicates': 0, 'self_listing': 0, 'type_mismatch': 0, 'transaction_mismatch': 0,
                 'rental_period_mismatch': 0, 'location_mismatch': 0}
     demo_cohorts = {'same_building': [], 'same_project': [], 'same_area': []}
+    from homenest.valuation.ml.legacy_location import district_key_for_ward, district_name
+    subject_district = district_key_for_ward(subject.get('ward_code')) if demo_dataset_id is None else None
+    district_rows = []
     for row in rows[:MAX_CATALOG_ROWS]:
         if not isinstance(row, Mapping) or not is_public_listing(row):
             excluded['non_public'] += 1
@@ -466,14 +501,10 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
                 excluded['rental_period_mismatch'] += 1
             else:
                 excluded['location_mismatch'] += 1
+                if subject_district:
+                    district_rows.append(row)
             continue
-        price, area = _number(row.get('price'), positive=True), _number(row.get('area'), positive=True)
-        observed = _stamp(row.get('observed_at') or row.get('created_at'))
-        unit = price / area if price is not None and area is not None else None
-        if (unit is None or not math.isfinite(unit) or unit <= 0
-                or not math.isfinite(unit * subject['area'])
-                or not .5 <= area / subject['area'] <= 2 or observed is None
-                or not timedelta(minutes=-5) <= moment - observed <= timedelta(days=MAX_SAMPLE_AGE_DAYS)):
+        if _usable_unit_price(row, subject, moment) is None:
             excluded['invalid_or_stale'] += 1
             continue
         markers = _identity_markers(row)
@@ -514,6 +545,12 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
         micro_ready = len(micro_samples) >= MIN_MICRO_SAMPLES
         chosen = micro_samples if micro_ready else samples
         features_used = []
+        if not micro_ready and len(samples) < MIN_MICRO_SAMPLES and district_rows:
+            wider = _legacy_district_samples(subject, district_rows, subject_district, moment,
+                                             set(seen) | subject_markers, verified_enricher)
+            if len(samples) + len(wider) >= MIN_MICRO_SAMPLES:
+                chosen, comparison_level = samples + wider, 'legacy_district'
+                district_label = district_name(subject_district)
     rates = [sample['unit_price_vnd_m2'] for sample in chosen]
     unit_price = _median(rates) if rates else None
     model_subject = {key: value for key, value in subject.items() if not key.startswith('_')}
@@ -563,6 +600,10 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
             explanations.append('Một số mẫu bị loại vì trùng tin hoặc trùng tài sản.')
     elif micro_ready:
         explanations.append(f'Ước tính từ trung vị đơn giá của {len(chosen)} tài sản độc lập, có thuộc tính đối chiếu được xác minh; không áp hệ số giảm giá cố định.')
+    elif comparison_key == 'legacy_district':
+        explanations.append(f'Phường/xã này chưa đủ {MIN_MICRO_SAMPLES} tin cùng loại; dùng trung vị đơn giá của {len(chosen)} tin '
+                            f'cùng loại trong {district_label} cũ ({len(samples)} tin cùng phường/xã). Quận/huyện cũ của phường/xã '
+                            'lấy theo nghị quyết sắp xếp đơn vị hành chính; của tin rao lấy từ địa chỉ trong tin.')
     elif chosen:
         explanations.append('Giữ phương pháp trung vị đơn giá theo khu vực và loại hình; chưa điều chỉnh giá theo thuộc tính vi mô do thiếu mẫu xác minh tương thích.')
     else:
@@ -607,7 +648,8 @@ def value_micro_location(subject, catalog, *, now=None, verified_enricher=None, 
             'comparison_level': comparison_level,
             'comparison_scope': {'same_building': 'Cùng dự án và tòa nhà',
                                  'same_project': 'Cùng dự án, khác hoặc chưa xác định tòa nhà',
-                                 'same_area': 'Cùng khu vực chính xác; không suy đoán dự án/tòa nhà'}.get(comparison_key),
+                                 'same_area': 'Cùng khu vực chính xác; không suy đoán dự án/tòa nhà',
+                                 'legacy_district': 'Cùng quận/huyện cũ (trước 07/2025)'}.get(comparison_key),
             'excluded': excluded,
             'confidence': {'level': 'validated_model' if model_used else 'conditional' if micro_ready else 'low' if chosen else 'unavailable',
                            'reason': ('Kết quả mô phỏng trên dữ liệu synthetic.' if demo_dataset_id is not None and price is not None else

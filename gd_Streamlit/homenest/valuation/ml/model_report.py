@@ -223,7 +223,9 @@ def method_comparison(outcomes):
             else:
                 row.update(status='ok', price=_number(result.get('price')),
                            unit_price=_number(result.get('unit_price_vnd_m2', result.get('unit_price'))))
-                if result.get('status') == 'baseline_fallback':
+                if result.get('comparison_level') == 'legacy_district':
+                    row['note'] = 'Dùng tin cùng quận/huyện cũ vì phường/xã chưa đủ tin.'
+                elif result.get('status') == 'baseline_fallback':
                     row['note'] = 'Chưa đủ mẫu vi mô, đang dùng mức cơ sở.'
             count = result.get('sample_count')
             row['sample_count'] = count if type(count) is int else None
@@ -234,7 +236,24 @@ def method_comparison(outcomes):
         rows.append(row)
     prices = [row['price'] for row in rows if row['price']]
     spread = (max(prices) - min(prices)) / min(prices) if len(prices) > 1 else None
-    return {'rows': rows, 'spread': spread}
+    return {'rows': rows, 'spread': spread, 'ml_vs_market': ml_vs_market(rows)}
+
+
+ML_DEVIATION_LIMIT = 3.0
+
+
+def ml_vs_market(rows):
+    """ML price as a share of the comparable price from listings (micro, else basic), or None.
+
+    Measured on 657 crawled listings the export model, fed only form fields, predicted about a tenth
+    of the asking price, while the district median of comparable listings was within 30% for half."""
+    by_mode = {row['mode']: row for row in rows if row.get('price')}
+    market = by_mode.get('micro') or by_mode.get('basic')
+    if 'ml' not in by_mode or market is None:
+        return None
+    ratio = by_mode['ml']['price'] / market['price']
+    return {'ratio': ratio, 'market_method': market['method'],
+            'unreliable': not 1 / ML_DEVIATION_LIMIT <= ratio <= ML_DEVIATION_LIMIT}
 
 
 def _province_key(record):

@@ -120,11 +120,13 @@ def _inputs():
             help='Dùng tên khu vực đầy đủ khớp tin cũ nếu chưa chọn tỉnh/thành và phường/xã. Không đối chiếu chỉ theo tên đường.')
         title = st.text_input('Tên tài sản · tùy chọn', max_chars=200, key='cp_value_title', persist_state='session')
     with st.expander('Tùy chọn phương pháp và giao dịch'):
-        modes = ['micro', 'basic'] if demo_catalog_enabled() else ['ml', 'micro', 'basic']
+        # Comparables from real listings come first: on crawled listings they were far closer
+        # to asking prices than the exported ML model (see model_report.ml_vs_market).
+        modes = ['micro', 'basic'] if demo_catalog_enabled() else ['micro', 'basic', 'ml']
         if st.session_state.get('cp_value_mode') not in (None, *modes):
             st.session_state.cp_value_mode = modes[0]
         mode = st.selectbox('Phương pháp', modes,
-            format_func={'ml': 'Model ML xuất ngày 20/11/2026', 'micro': 'Đối chiếu vị trí vi mô', 'basic': 'Trung vị tin chào bán cùng khu vực (dữ liệu cũ)'}.get,
+            format_func={'ml': 'Model ML xuất ngày 20/11/2026 (tham khảo)', 'micro': 'Đối chiếu giá tin rao cùng khu vực (khuyên dùng)', 'basic': 'Trung vị tin chào bán cùng khu vực (dữ liệu cũ)'}.get,
             key='cp_value_mode', persist_state='session')
         transaction = st.selectbox('Nhu cầu tài sản', ['Bán', 'Cho thuê'], key='cp_value_transaction', persist_state='session')
         period = st.selectbox('Kỳ thuê', ['month', 'day', 'year'], format_func={'month': 'Tháng', 'day': 'Ngày', 'year': 'Năm'}.get,
@@ -247,9 +249,9 @@ def render_valuation(records, ui):
             if not current_address:
                 st.warning('Tin chưa xác minh địa chỉ hành chính mới. Hãy cập nhật tin trước khi dùng làm tài sản định giá.')
             st.caption('Thông tin lấy từ tin công khai trên server; không dùng chính tin đó làm mẫu giá.')
-            modes = ['micro', 'basic'] if demo_catalog_enabled() else ['ml', 'micro', 'basic']
+            modes = ['micro', 'basic'] if demo_catalog_enabled() else ['micro', 'basic', 'ml']
             mode = st.selectbox('Phương pháp cho tin đã chọn', modes,
-                format_func={'ml': 'Model ML xuất ngày 20/11/2026', 'micro': 'Đối chiếu vị trí vi mô',
+                format_func={'ml': 'Model ML xuất ngày 20/11/2026 (tham khảo)', 'micro': 'Đối chiếu giá tin rao cùng khu vực (khuyên dùng)',
                              'basic': 'Trung vị tin chào bán'}.get, key='cp_value_selected_mode')
             subject = {'listing_id': selected}
         if st.button('Định giá ngay', type='primary', icon=':material/query_stats:', key='cp_value_estimate',

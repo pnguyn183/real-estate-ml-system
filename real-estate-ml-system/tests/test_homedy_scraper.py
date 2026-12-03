@@ -140,6 +140,30 @@ def test_sale_detail_maps_to_existing_raw_schema():
     assert record["scraped_at"]
 
 
+def apartment_html(category_href="/ban-can-ho-chung-cu"):
+    html = listing_html(property_type="Căn hộ")
+    for before, after in (('href="/ban-nha-mat-pho">Nhà mặt phố', f'href="{category_href}">Căn hộ'),
+                          ("/ban-nha-mat-pho-tp-ho-chi-minh", "/ban-can-ho-tp-ho-chi-minh"),
+                          ("/ban-nha-mat-pho-quan-1-tp-ho-chi-minh", "/ban-can-ho-quan-1-tp-ho-chi-minh")):
+        assert before in html
+        html = html.replace(before, after)
+    return html
+
+
+def test_apartment_breadcrumb_uses_the_shorter_location_stem():
+    # Live layout: category /ban-can-ho-chung-cu, locations /ban-can-ho-<place>.
+    record = parse_listing_html(apartment_html(), LISTING_URL)
+    assert record["property_type"] == "apartment"
+    assert record["province_slug"] == "ho-chi-minh"
+    assert record["district_slug"] == "quan-1"
+
+
+def test_unlisted_category_stem_mismatch_still_fails_closed():
+    record = parse_listing_html(apartment_html("/ban-can-ho-cao-cap"), LISTING_URL)
+    assert record["province_slug"] is None
+    assert record["district_slug"] is None
+
+
 def test_unknown_optional_attributes_are_not_invented():
     record = parse_listing_html(listing_html(), LISTING_URL)
     for key in (
