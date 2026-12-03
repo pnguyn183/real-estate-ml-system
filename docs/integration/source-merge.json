@@ -1,0 +1,1262 @@
+{
+  "source": "he/real-estate-ml-system",
+  "destinations": [
+    "real-estate-pipeline",
+    "real-estate-price-model-20261120_092027"
+  ],
+  "policy": "Copy missing files only; existing files are retained. Necessary integration edits are recorded separately.",
+  "copied": [
+    {
+      "source": "he/real-estate-ml-system/.dockerignore",
+      "target": "real-estate-pipeline/.dockerignore",
+      "source_sha256": "bb14bc0b0d7299b9329ad5b92d13bd04d8be886cb90135f32a23ed72356f9d68",
+      "target_sha256": "bb14bc0b0d7299b9329ad5b92d13bd04d8be886cb90135f32a23ed72356f9d68",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/.env.example",
+      "target": "real-estate-pipeline/.env.example",
+      "source_sha256": "a94c9c072c5111001a9ca9e80d45768a9dfe57a6a630024e4d24f07325594b88",
+      "target_sha256": "a94c9c072c5111001a9ca9e80d45768a9dfe57a6a630024e4d24f07325594b88",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/agents/compose_resources.py",
+      "target": "real-estate-pipeline/agents/compose_resources.py",
+      "source_sha256": "ee208fcbe94eb23079db85db023b53f5735330968c6b3811bc651e9453184c47",
+      "target_sha256": "ee208fcbe94eb23079db85db023b53f5735330968c6b3811bc651e9453184c47",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/agents/container_lifecycle.py",
+      "target": "real-estate-pipeline/agents/container_lifecycle.py",
+      "source_sha256": "bedb7d0e11d38ca0e32fb10864e523d643919d78339f52a137747f69b50d7593",
+      "target_sha256": "bedb7d0e11d38ca0e32fb10864e523d643919d78339f52a137747f69b50d7593",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/agents/control_agent.py",
+      "target": "real-estate-pipeline/agents/control_agent.py",
+      "source_sha256": "45e23dc6e2955d43fa64dea408326964ad556164858d5449d0b970644ead0d46",
+      "target_sha256": "45e23dc6e2955d43fa64dea408326964ad556164858d5449d0b970644ead0d46",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/agents/resource_actuator.py",
+      "target": "real-estate-pipeline/agents/resource_actuator.py",
+      "source_sha256": "a28afec14944aa53a1c66b288d66823573d3e8ddcfcc537fd4b6c5fec2cbb67c",
+      "target_sha256": "a28afec14944aa53a1c66b288d66823573d3e8ddcfcc537fd4b6c5fec2cbb67c",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/agents/traffic_control.py",
+      "target": "real-estate-pipeline/agents/traffic_control.py",
+      "source_sha256": "fcfa6bd027b66b30ca1b79dfce4164d354febec6aeb802cca0ed624435e00f4c",
+      "target_sha256": "fcfa6bd027b66b30ca1b79dfce4164d354febec6aeb802cca0ed624435e00f4c",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/BAO_CAO_LUONG_HE_THONG.docx",
+      "target": "real-estate-pipeline/BAO_CAO_LUONG_HE_THONG.docx",
+      "source_sha256": "93c4b51b19e6b9ec14e20ff5a3978dd4755c75d4e6f24ac77159880ff89b2b50",
+      "target_sha256": "93c4b51b19e6b9ec14e20ff5a3978dd4755c75d4e6f24ac77159880ff89b2b50",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/DEPLOYMENT.md",
+      "target": "real-estate-pipeline/DEPLOYMENT.md",
+      "source_sha256": "3da07bf10587396c8ad2585e438fb004c708576acc63f03dff0a1cc775259b3d",
+      "target_sha256": "3da07bf10587396c8ad2585e438fb004c708576acc63f03dff0a1cc775259b3d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/ACCEPTANCE_CRITERIA.md",
+      "target": "real-estate-pipeline/docs/ACCEPTANCE_CRITERIA.md",
+      "source_sha256": "4465a79d92fa608b261313a7a9b51ea10effcedb3cb13cfcf7e58ede15e821ec",
+      "target_sha256": "4465a79d92fa608b261313a7a9b51ea10effcedb3cb13cfcf7e58ede15e821ec",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/ARCHITECTURE.md",
+      "target": "real-estate-pipeline/docs/ARCHITECTURE.md",
+      "source_sha256": "732c23ce287136b905f5a65636dcce4e4c4540ba1ab862165ddcb5540651ed97",
+      "target_sha256": "732c23ce287136b905f5a65636dcce4e4c4540ba1ab862165ddcb5540651ed97",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/assets/project-flow.mmd",
+      "target": "real-estate-pipeline/docs/assets/project-flow.mmd",
+      "source_sha256": "bd3e610cb26bfce5cb2cd21ce4570a71134bbdc38dd340950229972b89c32135",
+      "target_sha256": "bd3e610cb26bfce5cb2cd21ce4570a71134bbdc38dd340950229972b89c32135",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/assets/project-flow.svg",
+      "target": "real-estate-pipeline/docs/assets/project-flow.svg",
+      "source_sha256": "36daf662914439fd7463643f3c0dcf49f8046a9cec96237125ec12ecfe1e1e5f",
+      "target_sha256": "36daf662914439fd7463643f3c0dcf49f8046a9cec96237125ec12ecfe1e1e5f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/DATA_SCHEMA.md",
+      "target": "real-estate-pipeline/docs/DATA_SCHEMA.md",
+      "source_sha256": "d93ac7b1c836b875069d3328149716541e0326f90727f7808a6501d49316ad1f",
+      "target_sha256": "d93ac7b1c836b875069d3328149716541e0326f90727f7808a6501d49316ad1f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/ERROR_HANDLING_STRATEGY.md",
+      "target": "real-estate-pipeline/docs/ERROR_HANDLING_STRATEGY.md",
+      "source_sha256": "32e7196306a635dd446b9e6c3d15f81735108a41f22202a2df6db3e5fc582bf8",
+      "target_sha256": "32e7196306a635dd446b9e6c3d15f81735108a41f22202a2df6db3e5fc582bf8",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/container-lifecycle-20261104.json",
+      "target": "real-estate-pipeline/docs/evidence/container-lifecycle-20261104.json",
+      "source_sha256": "a6a64ec2e25b3e63e4e7e6d02e30a31b806d387bd1ace2e3dcb3b8bdab6f6e49",
+      "target_sha256": "a6a64ec2e25b3e63e4e7e6d02e30a31b806d387bd1ace2e3dcb3b8bdab6f6e49",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/container-lifecycle-live-20261105.json",
+      "target": "real-estate-pipeline/docs/evidence/container-lifecycle-live-20261105.json",
+      "source_sha256": "82e9054f2956b5619b26ce39f80a99a0f1a81a8dd5f866127f54259d54e2b073",
+      "target_sha256": "82e9054f2956b5619b26ce39f80a99a0f1a81a8dd5f866127f54259d54e2b073",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/container-lifecycle-recovery-20261114.json",
+      "target": "real-estate-pipeline/docs/evidence/container-lifecycle-recovery-20261114.json",
+      "source_sha256": "2b6ce8c8f5364ea29b0ec6ddb5f0b571974a89f420e8bf51a97c9b241d25193b",
+      "target_sha256": "2b6ce8c8f5364ea29b0ec6ddb5f0b571974a89f420e8bf51a97c9b241d25193b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/extraction-panel-20261118/manifest.json",
+      "target": "real-estate-pipeline/docs/evidence/extraction-panel-20261118/manifest.json",
+      "source_sha256": "efa2486c94639aee6010ecec5680d882c84a8a7af367242adfa89ace1d76e2a9",
+      "target_sha256": "efa2486c94639aee6010ecec5680d882c84a8a7af367242adfa89ace1d76e2a9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-feedback-20261007.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-feedback-20261007.json",
+      "source_sha256": "7d7df3be5639ef39cafa926e67c79c7d919f0dcae9646567a0dfb2f764e43fa7",
+      "target_sha256": "7d7df3be5639ef39cafa926e67c79c7d919f0dcae9646567a0dfb2f764e43fa7",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-lean-overload-20261123.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-lean-overload-20261123.json",
+      "source_sha256": "8cde5022050c9818731382668cc1debc3fd787b5519bbb6775c456b235b73556",
+      "target_sha256": "8cde5022050c9818731382668cc1debc3fd787b5519bbb6775c456b235b73556",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261013.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261013.json",
+      "source_sha256": "978feb2b5b984570fbba150f15274ab63dc7f9e8468a7c858a7b032ace21ab3e",
+      "target_sha256": "978feb2b5b984570fbba150f15274ab63dc7f9e8468a7c858a7b032ace21ab3e",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261014.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261014.json",
+      "source_sha256": "e02fe92cc1c33365ab783c144d5390bf03329009b121dac7f52b470eac48af79",
+      "target_sha256": "e02fe92cc1c33365ab783c144d5390bf03329009b121dac7f52b470eac48af79",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261019.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261019.json",
+      "source_sha256": "d19390a08b010b5f9415ef3dc196a06218a877ad287a5fdc54a0b63748d68efd",
+      "target_sha256": "d19390a08b010b5f9415ef3dc196a06218a877ad287a5fdc54a0b63748d68efd",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261114.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261114.json",
+      "source_sha256": "98b7e900b64dbb6a8cc3e266b52f276dc5d49d9f6a241abca8c2a7751dd64b77",
+      "target_sha256": "98b7e900b64dbb6a8cc3e266b52f276dc5d49d9f6a241abca8c2a7751dd64b77",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261118.json",
+      "source_sha256": "6f090fcace6130b3034894069c4c506965e7b053b230ded50ceeefe9cf23bd0a",
+      "target_sha256": "6f090fcace6130b3034894069c4c506965e7b053b230ded50ceeefe9cf23bd0a",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261120.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261120.json",
+      "source_sha256": "ac65730545fe161029b41a509b528ef717c9fd29a553709ef4afc9fc84be6b6d",
+      "target_sha256": "ac65730545fe161029b41a509b528ef717c9fd29a553709ef4afc9fc84be6b6d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/llm-overload-20261122.json",
+      "target": "real-estate-pipeline/docs/evidence/llm-overload-20261122.json",
+      "source_sha256": "0141326c68c13db9b8de8d5db0d06f0f31a8e9eb68081ef69985aa6024b38b22",
+      "target_sha256": "0141326c68c13db9b8de8d5db0d06f0f31a8e9eb68081ef69985aa6024b38b22",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/LLM_FEEDBACK_VALIDATION_20261006.md",
+      "target": "real-estate-pipeline/docs/evidence/LLM_FEEDBACK_VALIDATION_20261006.md",
+      "source_sha256": "c7b6d1bf4d3c88340c284b2f56a6305ae72eab323632ddb48017d26aff7d9822",
+      "target_sha256": "c7b6d1bf4d3c88340c284b2f56a6305ae72eab323632ddb48017d26aff7d9822",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/LLM_FEEDBACK_VALIDATION_20261007.md",
+      "target": "real-estate-pipeline/docs/evidence/LLM_FEEDBACK_VALIDATION_20261007.md",
+      "source_sha256": "039532f0d9f3ab53601cccebceba32da30662ffee08e64bc8c91297d1e865c0b",
+      "target_sha256": "039532f0d9f3ab53601cccebceba32da30662ffee08e64bc8c91297d1e865c0b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/LLM_OVERLOAD_VALIDATION_20261013.md",
+      "target": "real-estate-pipeline/docs/evidence/LLM_OVERLOAD_VALIDATION_20261013.md",
+      "source_sha256": "ec991ef0bda2ff4ce683adb49331d7fd069f5e853ce07ce81e5a6810d227a51d",
+      "target_sha256": "ec991ef0bda2ff4ce683adb49331d7fd069f5e853ce07ce81e5a6810d227a51d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/LLM_OVERLOAD_VALIDATION_20261014.md",
+      "target": "real-estate-pipeline/docs/evidence/LLM_OVERLOAD_VALIDATION_20261014.md",
+      "source_sha256": "1c7053211fb8e27dee050ea21a3fdd1233074e20e42765f7bb153d73629ea13e",
+      "target_sha256": "1c7053211fb8e27dee050ea21a3fdd1233074e20e42765f7bb153d73629ea13e",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/LLM_OVERLOAD_VALIDATION_20261019.md",
+      "target": "real-estate-pipeline/docs/evidence/LLM_OVERLOAD_VALIDATION_20261019.md",
+      "source_sha256": "3ee6225882933d1690e080af82177a9dc698bc690a78e443915b9761ad2d499a",
+      "target_sha256": "3ee6225882933d1690e080af82177a9dc698bc690a78e443915b9761ad2d499a",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/ops-validation-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/ops-validation-20261118.json",
+      "source_sha256": "da5311abd4e138a295a9c432ff9d43483557f6ccc81a4d891512853257e8804f",
+      "target_sha256": "da5311abd4e138a295a9c432ff9d43483557f6ccc81a4d891512853257e8804f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/PIPELINE_VALIDATION_20260910.md",
+      "target": "real-estate-pipeline/docs/evidence/PIPELINE_VALIDATION_20260910.md",
+      "source_sha256": "827e9d54f363ea7e8ed29c96534ced0012bb4d5224e9e8ae3898eb7d9c28e626",
+      "target_sha256": "827e9d54f363ea7e8ed29c96534ced0012bb4d5224e9e8ae3898eb7d9c28e626",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/predictive-control-readiness-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/predictive-control-readiness-20261118.json",
+      "source_sha256": "1084446e511f9e018fd9973ddc87aba263ef9b9f22979648e9e61f862e105c4b",
+      "target_sha256": "1084446e511f9e018fd9973ddc87aba263ef9b9f22979648e9e61f862e105c4b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/predictive-control-readiness-20261121.json",
+      "target": "real-estate-pipeline/docs/evidence/predictive-control-readiness-20261121.json",
+      "source_sha256": "b389752f77af60790abf93645fbd2d1a9b6652030d450ecf48be3e41aeb1fedb",
+      "target_sha256": "b389752f77af60790abf93645fbd2d1a9b6652030d450ecf48be3e41aeb1fedb",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/price-benchmark-grouped-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/price-benchmark-grouped-20261118.json",
+      "source_sha256": "7de9b720b889e5cdb1f93a312351c919c0b0fa7824f089c363a6bbb1f2e70c2f",
+      "target_sha256": "7de9b720b889e5cdb1f93a312351c919c0b0fa7824f089c363a6bbb1f2e70c2f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/price-benchmark-mdape-20261117.json",
+      "target": "real-estate-pipeline/docs/evidence/price-benchmark-mdape-20261117.json",
+      "source_sha256": "813c24242360ab9c0bf120f9204cadcf8f40e26023f9966ef9282f26372ca15d",
+      "target_sha256": "813c24242360ab9c0bf120f9204cadcf8f40e26023f9966ef9282f26372ca15d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/price-dataset-preparation-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/price-dataset-preparation-20261118.json",
+      "source_sha256": "4edead84541a009b45ee1891cd56ee776e20a8a0df6b8d32c836656caf2f4e11",
+      "target_sha256": "4edead84541a009b45ee1891cd56ee776e20a8a0df6b8d32c836656caf2f4e11",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/price-selection-group-cv-20261121.json",
+      "target": "real-estate-pipeline/docs/evidence/price-selection-group-cv-20261121.json",
+      "source_sha256": "c63c09a379b857553c51d5317a87be27f00239caf3918945c7d3037835b01da0",
+      "target_sha256": "c63c09a379b857553c51d5317a87be27f00239caf3918945c7d3037835b01da0",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/project-validation-20261118.json",
+      "target": "real-estate-pipeline/docs/evidence/project-validation-20261118.json",
+      "source_sha256": "d298ad8877925f1c2cff1368f5b4cbefb42c94f6bf4884a9500daac6c13571d9",
+      "target_sha256": "d298ad8877925f1c2cff1368f5b4cbefb42c94f6bf4884a9500daac6c13571d9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/project-validation-20261120.json",
+      "target": "real-estate-pipeline/docs/evidence/project-validation-20261120.json",
+      "source_sha256": "17cbb29e0005a7dc7623d020d7f0220fa7d5a21885e09310582857d7fb070378",
+      "target_sha256": "17cbb29e0005a7dc7623d020d7f0220fa7d5a21885e09310582857d7fb070378",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/project-validation-20261121.json",
+      "target": "real-estate-pipeline/docs/evidence/project-validation-20261121.json",
+      "source_sha256": "18198d396b0b1516ebfeb9708810fd4d2f110f064a467bb04d5b6f36eadbc817",
+      "target_sha256": "18198d396b0b1516ebfeb9708810fd4d2f110f064a467bb04d5b6f36eadbc817",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/project-validation-20261122.json",
+      "target": "real-estate-pipeline/docs/evidence/project-validation-20261122.json",
+      "source_sha256": "3bd6050ec5db841b4fc27c9446fa0681d1fddd45c117995e7a5cfdb6a444f70e",
+      "target_sha256": "3bd6050ec5db841b4fc27c9446fa0681d1fddd45c117995e7a5cfdb6a444f70e",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/README.md",
+      "target": "real-estate-pipeline/docs/evidence/README.md",
+      "source_sha256": "90ada9cacedd1edd495e9f639aa01e329a52a383ab0b247dc0b9c16b9ab09e71",
+      "target_sha256": "90ada9cacedd1edd495e9f639aa01e329a52a383ab0b247dc0b9c16b9ab09e71",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-forecast-2h-20261117.json",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-forecast-2h-20261117.json",
+      "source_sha256": "ab1018ad8307f7f3f0f039b5d4c0ad9cc431b010c2552a7e1e0928b8856cda5b",
+      "target_sha256": "ab1018ad8307f7f3f0f039b5d4c0ad9cc431b010c2552a7e1e0928b8856cda5b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-forecast-300s-20261024.png",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-forecast-300s-20261024.png",
+      "source_sha256": "aef2e7238024161572a255c47f3409f3e1398579d57b70f40d959744a25ff283",
+      "target_sha256": "aef2e7238024161572a255c47f3409f3e1398579d57b70f40d959744a25ff283",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-forecast-600s-20261024.png",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-forecast-600s-20261024.png",
+      "source_sha256": "9daa4fcae6c712318b37b6d23fc35bfbe58a85b5873d1f8648b1e0265d494c39",
+      "target_sha256": "9daa4fcae6c712318b37b6d23fc35bfbe58a85b5873d1f8648b1e0265d494c39",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-session-20261114.json",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-session-20261114.json",
+      "source_sha256": "52a2c4cd3b7dca695d132922ae6ea2d6d6532e21003051e7ca7a8287119b2f12",
+      "target_sha256": "52a2c4cd3b7dca695d132922ae6ea2d6d6532e21003051e7ca7a8287119b2f12",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-status-20261023.json",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-status-20261023.json",
+      "source_sha256": "63523ad6f0e2a3d7400a40e5243aeb15d8ca37880367d0b33df28828b021728f",
+      "target_sha256": "63523ad6f0e2a3d7400a40e5243aeb15d8ca37880367d0b33df28828b021728f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/telemetry-status-20261024.json",
+      "target": "real-estate-pipeline/docs/evidence/telemetry-status-20261024.json",
+      "source_sha256": "7e0080b721af19dd1d6b567ddb705bb39af85e51a013ef75aa4702b10c1739d8",
+      "target_sha256": "7e0080b721af19dd1d6b567ddb705bb39af85e51a013ef75aa4702b10c1739d8",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/TELEMETRY_VALIDATION_20261023.md",
+      "target": "real-estate-pipeline/docs/evidence/TELEMETRY_VALIDATION_20261023.md",
+      "source_sha256": "2a44c1c61da8c9a87f5dd690c09f8bd2ab8496c83dce95f4cdfb4d12ff1e44ae",
+      "target_sha256": "2a44c1c61da8c9a87f5dd690c09f8bd2ab8496c83dce95f4cdfb4d12ff1e44ae",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/evidence/TELEMETRY_VALIDATION_20261024.md",
+      "target": "real-estate-pipeline/docs/evidence/TELEMETRY_VALIDATION_20261024.md",
+      "source_sha256": "900d03c791dba06cd3f6995f5af94abb7e462306a55a4df33300a286ae019239",
+      "target_sha256": "900d03c791dba06cd3f6995f5af94abb7e462306a55a4df33300a286ae019239",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/EXTRACTION_EVALUATION.md",
+      "target": "real-estate-pipeline/docs/EXTRACTION_EVALUATION.md",
+      "source_sha256": "61995a8a956e6cf727cd009ff5f8d0d7d2b61a406ebd833bcf76db778dbae0f9",
+      "target_sha256": "61995a8a956e6cf727cd009ff5f8d0d7d2b61a406ebd833bcf76db778dbae0f9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/LLM_FEEDBACK_CONTROL.md",
+      "target": "real-estate-pipeline/docs/LLM_FEEDBACK_CONTROL.md",
+      "source_sha256": "d27514124bfce8687bb06ffeef8dfe3692582a6251ceb1d5179df7c22b20b12a",
+      "target_sha256": "d27514124bfce8687bb06ffeef8dfe3692582a6251ceb1d5179df7c22b20b12a",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/LLM_OVERLOAD_EXPERIMENT.md",
+      "target": "real-estate-pipeline/docs/LLM_OVERLOAD_EXPERIMENT.md",
+      "source_sha256": "dedf9aaee9c5e53625bf85b18e27ea65ae62287f0467cfaf4aad3ed6bf160009",
+      "target_sha256": "dedf9aaee9c5e53625bf85b18e27ea65ae62287f0467cfaf4aad3ed6bf160009",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/MONITORING_AND_ALERTING.md",
+      "target": "real-estate-pipeline/docs/MONITORING_AND_ALERTING.md",
+      "source_sha256": "796999bc377eb1d247585ccaf73277972c3ba7728aa2b572b10a045d860ce64f",
+      "target_sha256": "796999bc377eb1d247585ccaf73277972c3ba7728aa2b572b10a045d860ce64f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/PREDICTIVE_CONTROL_EXPERIMENT.md",
+      "target": "real-estate-pipeline/docs/PREDICTIVE_CONTROL_EXPERIMENT.md",
+      "source_sha256": "6165b2adb71f2ae64d4978edc4d37d45dbae5fc4a799a14ddf29b67f0b9c3a9d",
+      "target_sha256": "6165b2adb71f2ae64d4978edc4d37d45dbae5fc4a799a14ddf29b67f0b9c3a9d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/PRICE_ANOMALY_DETECTION.md",
+      "target": "real-estate-pipeline/docs/PRICE_ANOMALY_DETECTION.md",
+      "source_sha256": "e0484a7758a0fbb775b52bd0d6b670af3c055210daf02009b72ead610f850769",
+      "target_sha256": "e0484a7758a0fbb775b52bd0d6b670af3c055210daf02009b72ead610f850769",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/PROJECT_GUIDE.md",
+      "target": "real-estate-pipeline/docs/PROJECT_GUIDE.md",
+      "source_sha256": "877fcba440008e3e78f1f48e77a3170dba54d13b3fe00f2d79aa61e1fc62e7d5",
+      "target_sha256": "877fcba440008e3e78f1f48e77a3170dba54d13b3fe00f2d79aa61e1fc62e7d5",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/PROJECT_REPORT.md",
+      "target": "real-estate-pipeline/docs/PROJECT_REPORT.md",
+      "source_sha256": "2e6f00e84cfb7a8d40da11025af74504a0f43a3e7c9a2776b94d30b982e20ac7",
+      "target_sha256": "2e6f00e84cfb7a8d40da11025af74504a0f43a3e7c9a2776b94d30b982e20ac7",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/QUICK_REFERENCE.md",
+      "target": "real-estate-pipeline/docs/QUICK_REFERENCE.md",
+      "source_sha256": "d81b6e88f0e4487879febd7c64184e65571c3a3c03cbdb8464a8dc17241e038f",
+      "target_sha256": "d81b6e88f0e4487879febd7c64184e65571c3a3c03cbdb8464a8dc17241e038f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/README.md",
+      "target": "real-estate-pipeline/docs/README.md",
+      "source_sha256": "38c75ebb11b8629613fcf902089ee631b1b125dedf3292efd0286a97738e90fa",
+      "target_sha256": "38c75ebb11b8629613fcf902089ee631b1b125dedf3292efd0286a97738e90fa",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/REQUIREMENTS.md",
+      "target": "real-estate-pipeline/docs/REQUIREMENTS.md",
+      "source_sha256": "d5f2027b4736f102adae27d3d09c8f1c600621fcd1bdd3ff2fa26e0047b5beff",
+      "target_sha256": "d5f2027b4736f102adae27d3d09c8f1c600621fcd1bdd3ff2fa26e0047b5beff",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/RUNBOOK.md",
+      "target": "real-estate-pipeline/docs/RUNBOOK.md",
+      "source_sha256": "79fc687093afce37551b5eaab2fc0c5388c3d8c64170a65d00a7aca0bd018a57",
+      "target_sha256": "79fc687093afce37551b5eaab2fc0c5388c3d8c64170a65d00a7aca0bd018a57",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/SOURCE_MIGRATION.md",
+      "target": "real-estate-pipeline/docs/SOURCE_MIGRATION.md",
+      "source_sha256": "cdb330569cbc23bf4d5edea82839c7147a38f36acce58d4ea27e64351d1c9c63",
+      "target_sha256": "cdb330569cbc23bf4d5edea82839c7147a38f36acce58d4ea27e64351d1c9c63",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/templates/extraction-ground-truth.schema.json",
+      "target": "real-estate-pipeline/docs/templates/extraction-ground-truth.schema.json",
+      "source_sha256": "a2f15c2a7e71e44461ad9ae9701cad953e20936716e25cebaca1794b24af993f",
+      "target_sha256": "a2f15c2a7e71e44461ad9ae9701cad953e20936716e25cebaca1794b24af993f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/docs/TRAFFIC_SESSIONS.md",
+      "target": "real-estate-pipeline/docs/TRAFFIC_SESSIONS.md",
+      "source_sha256": "6628d8961e8a6b0a9239107fa10c4c7e643f88d413a128a892c2c4706ebfd310",
+      "target_sha256": "6628d8961e8a6b0a9239107fa10c4c7e643f88d413a128a892c2c4706ebfd310",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/flow_diagram.md",
+      "target": "real-estate-pipeline/flow_diagram.md",
+      "source_sha256": "6f74d329f88f63760d3cd04fbc283410af74c93cba3e3ae18a692440c363aed1",
+      "target_sha256": "6f74d329f88f63760d3cd04fbc283410af74c93cba3e3ae18a692440c363aed1",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/.dockerignore",
+      "target": "real-estate-pipeline/frontend/.dockerignore",
+      "source_sha256": "50af768e17fafe23b90da09dfe9ebca1b0f6e8835f6678fb449b4f8c4a4245b7",
+      "target_sha256": "50af768e17fafe23b90da09dfe9ebca1b0f6e8835f6678fb449b4f8c4a4245b7",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/.env.example",
+      "target": "real-estate-pipeline/frontend/.env.example",
+      "source_sha256": "4d806658396c439f9c42b61b0d5876f79d2b3625641fc24dd695697001424771",
+      "target_sha256": "4d806658396c439f9c42b61b0d5876f79d2b3625641fc24dd695697001424771",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/.eslintrc.cjs",
+      "target": "real-estate-pipeline/frontend/.eslintrc.cjs",
+      "source_sha256": "9d0d8993e70ed1860e68190b454b31bfea13343c627dc46138d65d3d45667d3d",
+      "target_sha256": "9d0d8993e70ed1860e68190b454b31bfea13343c627dc46138d65d3d45667d3d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/.gitignore",
+      "target": "real-estate-pipeline/frontend/.gitignore",
+      "source_sha256": "556fd42d2f9e2b3f88a199d06ed57e452dfabb69aeb01a44c96bff073a01a631",
+      "target_sha256": "556fd42d2f9e2b3f88a199d06ed57e452dfabb69aeb01a44c96bff073a01a631",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/Dockerfile",
+      "target": "real-estate-pipeline/frontend/Dockerfile",
+      "source_sha256": "6a117c34847b748bc315d40486cffc22f4dde993e26f2a27ae66ca77f566d482",
+      "target_sha256": "6a117c34847b748bc315d40486cffc22f4dde993e26f2a27ae66ca77f566d482",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/e2e/public-demo.test.mjs",
+      "target": "real-estate-pipeline/frontend/e2e/public-demo.test.mjs",
+      "source_sha256": "1c33db584ac4b1aed8c968015c050df5644915ab248eb83ee25c9f03580496df",
+      "target_sha256": "1c33db584ac4b1aed8c968015c050df5644915ab248eb83ee25c9f03580496df",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/index.html",
+      "target": "real-estate-pipeline/frontend/index.html",
+      "source_sha256": "2bbf7b55292d518311a9b100d475b918305e1575c7078e9e8bfc3230f4d2e0ef",
+      "target_sha256": "2bbf7b55292d518311a9b100d475b918305e1575c7078e9e8bfc3230f4d2e0ef",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/package-lock.json",
+      "target": "real-estate-pipeline/frontend/package-lock.json",
+      "source_sha256": "ec6785f694063f0380d21df7c81f0cd983e090878b808372b3e4213e03c99adc",
+      "target_sha256": "ec6785f694063f0380d21df7c81f0cd983e090878b808372b3e4213e03c99adc",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/package.json",
+      "target": "real-estate-pipeline/frontend/package.json",
+      "source_sha256": "63f3d8312cecf7275870c38d09aa27362e9c918e7861ba3625cf1a3bbf6fa711",
+      "target_sha256": "63f3d8312cecf7275870c38d09aa27362e9c918e7861ba3625cf1a3bbf6fa711",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/postcss.config.js",
+      "target": "real-estate-pipeline/frontend/postcss.config.js",
+      "source_sha256": "374f669f08b18e67d0a7264fa45b71228017e604fe7f6db8a5c1bd5ba27e5c98",
+      "target_sha256": "374f669f08b18e67d0a7264fa45b71228017e604fe7f6db8a5c1bd5ba27e5c98",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/README.md",
+      "target": "real-estate-pipeline/frontend/README.md",
+      "source_sha256": "cc157c2481fc96a025c5818f3a48395647ca9afcea22530b1035b93381d55748",
+      "target_sha256": "cc157c2481fc96a025c5818f3a48395647ca9afcea22530b1035b93381d55748",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/api/client.ts",
+      "target": "real-estate-pipeline/frontend/src/api/client.ts",
+      "source_sha256": "7b53e2018ddbfc02779137c885756474823da1d21d8fba7e223fc5104bb9bea9",
+      "target_sha256": "7b53e2018ddbfc02779137c885756474823da1d21d8fba7e223fc5104bb9bea9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/App.tsx",
+      "target": "real-estate-pipeline/frontend/src/App.tsx",
+      "source_sha256": "0613d0ec0a97db363e5d63734fd49bf164851f1d382e8969d2b95dabb72b433b",
+      "target_sha256": "0613d0ec0a97db363e5d63734fd49bf164851f1d382e8969d2b95dabb72b433b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/AuthPanel.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/AuthPanel.tsx",
+      "source_sha256": "2baa651e4c3d48f167054c13411253024fca444f00970846a5ef61061c7b84a9",
+      "target_sha256": "2baa651e4c3d48f167054c13411253024fca444f00970846a5ef61061c7b84a9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/Header.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/Header.tsx",
+      "source_sha256": "ad222bbfd6a5a63e89e858b268f27054eeaa39b2e410399d524cb20cdb8a6d46",
+      "target_sha256": "ad222bbfd6a5a63e89e858b268f27054eeaa39b2e410399d524cb20cdb8a6d46",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/ModelInfo.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/ModelInfo.tsx",
+      "source_sha256": "631d9fcf8b1daa7f2bc6b465efa0d94d4a08d430a862236a5409101a5f340977",
+      "target_sha256": "631d9fcf8b1daa7f2bc6b465efa0d94d4a08d430a862236a5409101a5f340977",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/PredictionForm.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/PredictionForm.tsx",
+      "source_sha256": "19e69a4de35d86f41215a9ee95e67d34bbca8a157487001b73b6179745c2b1eb",
+      "target_sha256": "19e69a4de35d86f41215a9ee95e67d34bbca8a157487001b73b6179745c2b1eb",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/ResultsDisplay.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/ResultsDisplay.tsx",
+      "source_sha256": "ab751dd44cc9b969a23d8c1d873eed0265f87486f3c45f7996d530ad3c2bf989",
+      "target_sha256": "ab751dd44cc9b969a23d8c1d873eed0265f87486f3c45f7996d530ad3c2bf989",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/StatsCard.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/StatsCard.tsx",
+      "source_sha256": "c5613e2d737d8aac2d15ad57a35d1dc82317f28c99999240f5ee73d1ff43f89f",
+      "target_sha256": "c5613e2d737d8aac2d15ad57a35d1dc82317f28c99999240f5ee73d1ff43f89f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/SystemDemo.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/SystemDemo.tsx",
+      "source_sha256": "edfe9511e181128b995fe675363b21b09024c41ce789ae4bb2eebd2eb6462e89",
+      "target_sha256": "edfe9511e181128b995fe675363b21b09024c41ce789ae4bb2eebd2eb6462e89",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/components/UserAdminPanel.tsx",
+      "target": "real-estate-pipeline/frontend/src/components/UserAdminPanel.tsx",
+      "source_sha256": "b3944372f070e781791d65cd82c3ae59400e0fdee2365391b7996251e9ecefd9",
+      "target_sha256": "b3944372f070e781791d65cd82c3ae59400e0fdee2365391b7996251e9ecefd9",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/data/locations.ts",
+      "target": "real-estate-pipeline/frontend/src/data/locations.ts",
+      "source_sha256": "544d5a6b41df05da1298b173b9941f0e0984108cf08c756957b520045648a941",
+      "target_sha256": "544d5a6b41df05da1298b173b9941f0e0984108cf08c756957b520045648a941",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/data/projectEvidence.ts",
+      "target": "real-estate-pipeline/frontend/src/data/projectEvidence.ts",
+      "source_sha256": "b1e1acb1d1e4f225b5075811c275e5877cb5331f7508df165760b9138514415d",
+      "target_sha256": "b1e1acb1d1e4f225b5075811c275e5877cb5331f7508df165760b9138514415d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/index.css",
+      "target": "real-estate-pipeline/frontend/src/index.css",
+      "source_sha256": "5535742779e139234847547382c98dffd8e62aa3f0cd35e74aadf583836092ff",
+      "target_sha256": "5535742779e139234847547382c98dffd8e62aa3f0cd35e74aadf583836092ff",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/main.tsx",
+      "target": "real-estate-pipeline/frontend/src/main.tsx",
+      "source_sha256": "1464187970580add3fb2a4ef3bdda85ea49ab81f8f0abc2cc38961f6cb22d3a6",
+      "target_sha256": "1464187970580add3fb2a4ef3bdda85ea49ab81f8f0abc2cc38961f6cb22d3a6",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/src/vite-env.d.ts",
+      "target": "real-estate-pipeline/frontend/src/vite-env.d.ts",
+      "source_sha256": "424faf9241dd699dda995b367ed36665732da1e6ec1f33b2fd40394488ecac92",
+      "target_sha256": "424faf9241dd699dda995b367ed36665732da1e6ec1f33b2fd40394488ecac92",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/tailwind.config.js",
+      "target": "real-estate-pipeline/frontend/tailwind.config.js",
+      "source_sha256": "b59607ae87c32dc7bb4c5abc0b645937d89797a1d82affec342f04a8471b52f5",
+      "target_sha256": "b59607ae87c32dc7bb4c5abc0b645937d89797a1d82affec342f04a8471b52f5",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/tsconfig.json",
+      "target": "real-estate-pipeline/frontend/tsconfig.json",
+      "source_sha256": "927591c3336814ad187e1dfa944b41a3c74c955231c7d691fd93d18b2d7ac733",
+      "target_sha256": "927591c3336814ad187e1dfa944b41a3c74c955231c7d691fd93d18b2d7ac733",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/tsconfig.node.json",
+      "target": "real-estate-pipeline/frontend/tsconfig.node.json",
+      "source_sha256": "05d4c8c6439984a308901697771b762e2e819467311f7d96d5002ab1df93a390",
+      "target_sha256": "05d4c8c6439984a308901697771b762e2e819467311f7d96d5002ab1df93a390",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/frontend/vite.config.ts",
+      "target": "real-estate-pipeline/frontend/vite.config.ts",
+      "source_sha256": "d9f5cde785107418edf6532c7c10a76a2be3d9e98ab2274235b704a19623ee91",
+      "target_sha256": "d9f5cde785107418edf6532c7c10a76a2be3d9e98ab2274235b704a19623ee91",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/__init__.py",
+      "target": "real-estate-pipeline/research/__init__.py",
+      "source_sha256": "82b3295885afc36345b6e22bd48857ddb0d831125101745ef0a23034bf6c0097",
+      "target_sha256": "82b3295885afc36345b6e22bd48857ddb0d831125101745ef0a23034bf6c0097",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/benchmark.py",
+      "target": "real-estate-pipeline/research/benchmark.py",
+      "source_sha256": "98700165296bc1f675e4c13ec8486549dd9d2eb32bd032fbbd2db41515bc3deb",
+      "target_sha256": "98700165296bc1f675e4c13ec8486549dd9d2eb32bd032fbbd2db41515bc3deb",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/collect_session.py",
+      "target": "real-estate-pipeline/research/collect_session.py",
+      "source_sha256": "1a56f8f9dc87a99e2c8ca7acea7e38195a727f668ae3cef017cc0d63d50ee457",
+      "target_sha256": "1a56f8f9dc87a99e2c8ca7acea7e38195a727f668ae3cef017cc0d63d50ee457",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/data_audit.py",
+      "target": "real-estate-pipeline/research/data_audit.py",
+      "source_sha256": "d42b89fb38362e69bbb4f5b3138e02d5b471b8165db1a6f157f02b5e6ad3d9b0",
+      "target_sha256": "d42b89fb38362e69bbb4f5b3138e02d5b471b8165db1a6f157f02b5e6ad3d9b0",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/experiment.json",
+      "target": "real-estate-pipeline/research/experiment.json",
+      "source_sha256": "c5712c9c9b1f4a9bf99ed64990107738c412cefd31b600651e72ba58413dff8b",
+      "target_sha256": "c5712c9c9b1f4a9bf99ed64990107738c412cefd31b600651e72ba58413dff8b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/extraction_dataset.py",
+      "target": "real-estate-pipeline/research/extraction_dataset.py",
+      "source_sha256": "bf573d2d14636a6d7c695f23c90aebd170625a7d2cbcfbfe231e85541307d077",
+      "target_sha256": "bf573d2d14636a6d7c695f23c90aebd170625a7d2cbcfbfe231e85541307d077",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/extraction_evaluation.py",
+      "target": "real-estate-pipeline/research/extraction_evaluation.py",
+      "source_sha256": "7e49c6ebd0da451eb2981e317b6501e71447b93c890b8da4f6bd7a3062b1463c",
+      "target_sha256": "7e49c6ebd0da451eb2981e317b6501e71447b93c890b8da4f6bd7a3062b1463c",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/forecast.py",
+      "target": "real-estate-pipeline/research/forecast.py",
+      "source_sha256": "598ea68055b5ba93bd4a87fa891a7a823101c5cb914133f89012f6d178a1eb2b",
+      "target_sha256": "598ea68055b5ba93bd4a87fa891a7a823101c5cb914133f89012f6d178a1eb2b",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/forecast_history.json",
+      "target": "real-estate-pipeline/research/forecast_history.json",
+      "source_sha256": "3b99a8dd87cb57b4847d5124589cb8121eadef7bbff075500fc8c07e489716cb",
+      "target_sha256": "3b99a8dd87cb57b4847d5124589cb8121eadef7bbff075500fc8c07e489716cb",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/history_audit.py",
+      "target": "real-estate-pipeline/research/history_audit.py",
+      "source_sha256": "2fd38965d9ed52d5bcfb593d5403926d11b1f0197029ec38ec4ac34b47c885b5",
+      "target_sha256": "2fd38965d9ed52d5bcfb593d5403926d11b1f0197029ec38ec4ac34b47c885b5",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/lean_runtime.py",
+      "target": "real-estate-pipeline/research/lean_runtime.py",
+      "source_sha256": "e3ee1813d4d59f9000e3b07c7976836c1c321956ef36187c9787c87621440c04",
+      "target_sha256": "e3ee1813d4d59f9000e3b07c7976836c1c321956ef36187c9787c87621440c04",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/lifecycle_cycles.py",
+      "target": "real-estate-pipeline/research/lifecycle_cycles.py",
+      "source_sha256": "e39c90d8ef5da313bb7cea82695c23ff93fdca3f4aebcbd90bf2794d978f8231",
+      "target_sha256": "e39c90d8ef5da313bb7cea82695c23ff93fdca3f4aebcbd90bf2794d978f8231",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_experiment.compose.yml",
+      "target": "real-estate-pipeline/research/llm_experiment.compose.yml",
+      "source_sha256": "7d193d6e0daa62eab084cf56471084c6c3a426f29f4b8cd6b225fd1f91875d02",
+      "target_sha256": "7d193d6e0daa62eab084cf56471084c6c3a426f29f4b8cd6b225fd1f91875d02",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_experiment.json",
+      "target": "real-estate-pipeline/research/llm_experiment.json",
+      "source_sha256": "1c8613ef701a275e6571db7da7fd0934ffab402c9270224115db3dfe6e30f72f",
+      "target_sha256": "1c8613ef701a275e6571db7da7fd0934ffab402c9270224115db3dfe6e30f72f",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_experiment.py",
+      "target": "real-estate-pipeline/research/llm_experiment.py",
+      "source_sha256": "85a66f3b0da15a86ace89dcae0abce3a838e0df83d80e43d14cc98585f7df159",
+      "target_sha256": "9aae61e89f137369cc13f40a6348029a39fab46c2970991d161528fcb8bcd124",
+      "adaptations": [
+        "Match the existing real-estate-pipeline Compose project identity"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_lean.compose.yml",
+      "target": "real-estate-pipeline/research/llm_lean.compose.yml",
+      "source_sha256": "083d1a0e33e4776df2bc7c1287a2b40ee3f4a8fb835107d18b672ebf33b8827a",
+      "target_sha256": "6572eb87e221c0f12f9114605a9ff4b3df4f11da5ca18df09b5ab72175599301",
+      "adaptations": [
+        "Build from the workspace context with the destination pipeline Dockerfile"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_lean_runtime.py",
+      "target": "real-estate-pipeline/research/llm_lean_runtime.py",
+      "source_sha256": "48bf6863f8547906a6156423ca37e735b407ea6a19aef57874dd59a87b5ff320",
+      "target_sha256": "8b74a781a5abbb7f6996bc0f34a67dc323f9660658324ed1201dfe1651427063",
+      "adaptations": [
+        "Match the existing real-estate-pipeline Compose project identity"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_load.py",
+      "target": "real-estate-pipeline/research/llm_load.py",
+      "source_sha256": "31e35a99ff1453a09170b830a415a237b0a0eb020a70f4b04cdf6238f2593bdb",
+      "target_sha256": "31e35a99ff1453a09170b830a415a237b0a0eb020a70f4b04cdf6238f2593bdb",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_mongo_runtime.py",
+      "target": "real-estate-pipeline/research/llm_mongo_runtime.py",
+      "source_sha256": "101c5a574145c3e18b933acaf8805b8aca6b92cfe9517f01c3f86e5df88a2021",
+      "target_sha256": "71e3229847cf49a8c7c70f4eedd268843da75833ff95b4b9a2dac4fbef6ae7dd",
+      "adaptations": [
+        "Match the existing real-estate-pipeline Compose project identity"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_report.py",
+      "target": "real-estate-pipeline/research/llm_report.py",
+      "source_sha256": "682dda93d41720c9aa49bbc92f6cd9e1a89807c4a39a7e3452ff5e59013201ee",
+      "target_sha256": "682dda93d41720c9aa49bbc92f6cd9e1a89807c4a39a7e3452ff5e59013201ee",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/llm_runtime.py",
+      "target": "real-estate-pipeline/research/llm_runtime.py",
+      "source_sha256": "3a0af4fe32475b222c1aa41efa163121a41385c4c5b8fd317e4c46fb261d90af",
+      "target_sha256": "2edb2fadb2a035eb2ad723c9dd13c17ec85709872d770aaa53c24f29fbdebf3b",
+      "adaptations": [
+        "Match the existing real-estate-pipeline Compose project identity"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/research/predictive_control_experiment.py",
+      "target": "real-estate-pipeline/research/predictive_control_experiment.py",
+      "source_sha256": "5a5901a95d464ba27c863b12dc42f76b95b964545e269ee6d02d4486c66cc2da",
+      "target_sha256": "5a5901a95d464ba27c863b12dc42f76b95b964545e269ee6d02d4486c66cc2da",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/predictive_control_simulation.py",
+      "target": "real-estate-pipeline/research/predictive_control_simulation.py",
+      "source_sha256": "466f6a9cdc060c51d04f04652d79a66a794b7b43baa5980eefe46a23d25dd9b5",
+      "target_sha256": "466f6a9cdc060c51d04f04652d79a66a794b7b43baa5980eefe46a23d25dd9b5",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/predictive_controller.py",
+      "target": "real-estate-pipeline/research/predictive_controller.py",
+      "source_sha256": "01be3dc9202ac6b03977f7b079f4b53ed47e618cbdac5f461505bfea41bdaec6",
+      "target_sha256": "01be3dc9202ac6b03977f7b079f4b53ed47e618cbdac5f461505bfea41bdaec6",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/preflight.py",
+      "target": "real-estate-pipeline/research/preflight.py",
+      "source_sha256": "c028ef40039860f1f148d4b9f760befab973517f72f253498a108c43518dea50",
+      "target_sha256": "c028ef40039860f1f148d4b9f760befab973517f72f253498a108c43518dea50",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/README.md",
+      "target": "real-estate-pipeline/research/README.md",
+      "source_sha256": "d4cc86de404dc6133b72768fb25e2c429fc32369a3f32fbfdeb96bb0f09f4c5c",
+      "target_sha256": "d4cc86de404dc6133b72768fb25e2c429fc32369a3f32fbfdeb96bb0f09f4c5c",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/report.py",
+      "target": "real-estate-pipeline/research/report.py",
+      "source_sha256": "bb58002465b218fd098c034744d73ed8a12c1d57b3d2feb32607de36054a9f29",
+      "target_sha256": "bb58002465b218fd098c034744d73ed8a12c1d57b3d2feb32607de36054a9f29",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/requirements.txt",
+      "target": "real-estate-pipeline/research/requirements.txt",
+      "source_sha256": "affd67907f1b3e2305d3fbad7fde6223e00c67688bc0bae8120afa616a39b11c",
+      "target_sha256": "affd67907f1b3e2305d3fbad7fde6223e00c67688bc0bae8120afa616a39b11c",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/run_experiment.py",
+      "target": "real-estate-pipeline/research/run_experiment.py",
+      "source_sha256": "af29938d49b8d346483db32e329f3a7d4662399085706ffea701a852c299525d",
+      "target_sha256": "af29938d49b8d346483db32e329f3a7d4662399085706ffea701a852c299525d",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/runtime.py",
+      "target": "real-estate-pipeline/research/runtime.py",
+      "source_sha256": "303d3ce645f75c628b2103a9a3b5f858e25e6430128fc7c6af8fd6afb36651ff",
+      "target_sha256": "303d3ce645f75c628b2103a9a3b5f858e25e6430128fc7c6af8fd6afb36651ff",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/telemetry.py",
+      "target": "real-estate-pipeline/research/telemetry.py",
+      "source_sha256": "9b635134da851266428a413d302fbe8981515e6e33ffac33114cf60de293ac95",
+      "target_sha256": "9b635134da851266428a413d302fbe8981515e6e33ffac33114cf60de293ac95",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/research/telemetry_guard.py",
+      "target": "real-estate-pipeline/research/telemetry_guard.py",
+      "source_sha256": "76ad40f1df39272ef13f05ca97e815c4f012e2b213199a6b6db162b63157cfd7",
+      "target_sha256": "76ad40f1df39272ef13f05ca97e815c4f012e2b213199a6b6db162b63157cfd7",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/scripts/collect_traffic_history.ps1",
+      "target": "real-estate-pipeline/scripts/collect_traffic_history.ps1",
+      "source_sha256": "7f27919c6414e2b96b974a173d2480642251534b5c4e9b2eb947dd0d05775a41",
+      "target_sha256": "7f27919c6414e2b96b974a173d2480642251534b5c4e9b2eb947dd0d05775a41",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/scripts/README.md",
+      "target": "real-estate-pipeline/scripts/README.md",
+      "source_sha256": "ea56b2287202b8203b81439f71fe34d146cff0fa8eae3c234e251ab67ab8d5b4",
+      "target_sha256": "ea56b2287202b8203b81439f71fe34d146cff0fa8eae3c234e251ab67ab8d5b4",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/scripts/traffic_session.ps1",
+      "target": "real-estate-pipeline/scripts/traffic_session.ps1",
+      "source_sha256": "0811e91d4e1ff7fda1bea173014c0d7e5b9c031fd7b15cb4707bd976fe005a56",
+      "target_sha256": "0811e91d4e1ff7fda1bea173014c0d7e5b9c031fd7b15cb4707bd976fe005a56",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/TAI_LIEU_CHI_TIET_DU_AN.docx",
+      "target": "real-estate-pipeline/TAI_LIEU_CHI_TIET_DU_AN.docx",
+      "source_sha256": "b19860bd785a1f12a843fea19c0534d0e5184b103e36bb30b44bbee21c92a838",
+      "target_sha256": "b19860bd785a1f12a843fea19c0534d0e5184b103e36bb30b44bbee21c92a838",
+      "adaptations": []
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_compose_resources.py",
+      "target": "real-estate-pipeline/tests/test_compose_resources.py",
+      "source_sha256": "da0d25d17214a33bd80bce6d96c7a10adea29fe0f5f3559f2317d9a653ea4d9f",
+      "target_sha256": "da0d25d17214a33bd80bce6d96c7a10adea29fe0f5f3559f2317d9a653ea4d9f",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_container_lifecycle.py",
+      "target": "real-estate-pipeline/tests/test_container_lifecycle.py",
+      "source_sha256": "868c4a00aaeb93153a76327d232abd1d171aa8fd4f1d10e12cc0c4d4d2d1a584",
+      "target_sha256": "868c4a00aaeb93153a76327d232abd1d171aa8fd4f1d10e12cc0c4d4d2d1a584",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_control_agent.py",
+      "target": "real-estate-pipeline/tests/test_control_agent.py",
+      "source_sha256": "7df77b3728abc9175c0b5922df5162bfc0f235e4affa1982eaf02d5c532d274e",
+      "target_sha256": "7df77b3728abc9175c0b5922df5162bfc0f235e4affa1982eaf02d5c532d274e",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_control_lifecycle.py",
+      "target": "real-estate-pipeline/tests/test_control_lifecycle.py",
+      "source_sha256": "0b3f90670b5444f6833c583d9ae5fc3e3627ebd3e58a8e450537c652b15fd255",
+      "target_sha256": "a85e6474eee3933908c44bcfc42760f2fa2418fb48ba4faf8e4d9369dd38858b",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests",
+        "Use tests.test_control_agent fixtures in the destination layout"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_extraction_dataset.py",
+      "target": "real-estate-pipeline/tests/test_extraction_dataset.py",
+      "source_sha256": "baee42381b04a52d1f63376f90f711a6dd8f4db5fafdff70ce3ba4a88bfa189b",
+      "target_sha256": "baee42381b04a52d1f63376f90f711a6dd8f4db5fafdff70ce3ba4a88bfa189b",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_extraction_evaluation.py",
+      "target": "real-estate-pipeline/tests/test_extraction_evaluation.py",
+      "source_sha256": "de232766b33d035fd3f3118276aa901c24745b9ffdc9065e7336128ac4a19ec5",
+      "target_sha256": "de232766b33d035fd3f3118276aa901c24745b9ffdc9065e7336128ac4a19ec5",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_history_audit.py",
+      "target": "real-estate-pipeline/tests/test_history_audit.py",
+      "source_sha256": "1ed15fff5c5cc955336adf4e9b9e1e4315593ac9bda3d835a0c2b756a8ab7465",
+      "target_sha256": "63cd49c489d1e6b032313acb578ccffe61b2db0f6346c4aa670a3173242aa815",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_lean_runtime.py",
+      "target": "real-estate-pipeline/tests/test_lean_runtime.py",
+      "source_sha256": "c13b543a213ce2403622a07b2da7702783d97a2bc0a835cd94975e908f7b62dd",
+      "target_sha256": "c13b543a213ce2403622a07b2da7702783d97a2bc0a835cd94975e908f7b62dd",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_lifecycle_cycles.py",
+      "target": "real-estate-pipeline/tests/test_lifecycle_cycles.py",
+      "source_sha256": "cb9f4d0b12cbc544f16509f4cb0350c9aa7371b7a88339ff3bc67395f6df926c",
+      "target_sha256": "cb9f4d0b12cbc544f16509f4cb0350c9aa7371b7a88339ff3bc67395f6df926c",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_experiment.py",
+      "target": "real-estate-pipeline/tests/test_llm_experiment.py",
+      "source_sha256": "e1f009e6617a2662dfbcc87042d1a024e8e09bbf3515be7dfc8e86cf03b90801",
+      "target_sha256": "e1f009e6617a2662dfbcc87042d1a024e8e09bbf3515be7dfc8e86cf03b90801",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_lean_runtime.py",
+      "target": "real-estate-pipeline/tests/test_llm_lean_runtime.py",
+      "source_sha256": "37f7ddfb23db97c2ea8951bf09220bb99063abea0171c6ec5773179e18b66595",
+      "target_sha256": "37f7ddfb23db97c2ea8951bf09220bb99063abea0171c6ec5773179e18b66595",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_load.py",
+      "target": "real-estate-pipeline/tests/test_llm_load.py",
+      "source_sha256": "59ef6bca436fa143cc52fcd4a542afc4d2d24b5a7069d6f89e401450848ac22c",
+      "target_sha256": "59ef6bca436fa143cc52fcd4a542afc4d2d24b5a7069d6f89e401450848ac22c",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_mongo_runtime.py",
+      "target": "real-estate-pipeline/tests/test_llm_mongo_runtime.py",
+      "source_sha256": "42e7b749f1410d795b3de42b4a4fcbc7cd4e428166a57f330eb750a8bb87f883",
+      "target_sha256": "391e23925623326567f0264b51bd194690810356d3534d594273f6a639f9d837",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests",
+        "Match the existing real-estate-pipeline Compose project identity"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_report.py",
+      "target": "real-estate-pipeline/tests/test_llm_report.py",
+      "source_sha256": "40cf466f895f42bc33b317ebc45750b70de4c401742c3fb8b1bdc8f2078b644e",
+      "target_sha256": "0eea194722ea3b3c00b795b7319add170d3036e29c80a5ebc1b0346436bbbf1a",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests",
+        "Assert the actual committed count from the current fixture"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_llm_runtime.py",
+      "target": "real-estate-pipeline/tests/test_llm_runtime.py",
+      "source_sha256": "5c5e931bcd03f26bd14bc05ae703fc35d2e95f3b6c0c5da30479fd50a49938c3",
+      "target_sha256": "5c5e931bcd03f26bd14bc05ae703fc35d2e95f3b6c0c5da30479fd50a49938c3",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_predictive_control_experiment.py",
+      "target": "real-estate-pipeline/tests/test_predictive_control_experiment.py",
+      "source_sha256": "d8a357c9d1b7bef413fa79c7f17dbc20227945e801d36f29a83230babda8dd5d",
+      "target_sha256": "d8a357c9d1b7bef413fa79c7f17dbc20227945e801d36f29a83230babda8dd5d",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_predictive_control_simulation.py",
+      "target": "real-estate-pipeline/tests/test_predictive_control_simulation.py",
+      "source_sha256": "a902d9ed50ea22842bce2477b396d3c7ca632b9f6fc070002fe85633a2d8585b",
+      "target_sha256": "a902d9ed50ea22842bce2477b396d3c7ca632b9f6fc070002fe85633a2d8585b",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_predictive_controller.py",
+      "target": "real-estate-pipeline/tests/test_predictive_controller.py",
+      "source_sha256": "0829a093df3bda9c4a18414bc5f4bcb06a0e8defce776da32094f2d8374e493c",
+      "target_sha256": "0829a093df3bda9c4a18414bc5f4bcb06a0e8defce776da32094f2d8374e493c",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_preflight.py",
+      "target": "real-estate-pipeline/tests/test_preflight.py",
+      "source_sha256": "fb26f0103d0a476ab3c5658b5981cc398a1717ef56d094ca5117e0b2b0d44a76",
+      "target_sha256": "fb26f0103d0a476ab3c5658b5981cc398a1717ef56d094ca5117e0b2b0d44a76",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_research_ml.py",
+      "target": "real-estate-pipeline/tests/test_research_ml.py",
+      "source_sha256": "9cddff4d48d508798e59849be1c8527e729313e40011825097c15dae553173c1",
+      "target_sha256": "9cddff4d48d508798e59849be1c8527e729313e40011825097c15dae553173c1",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_resource_actuator.py",
+      "target": "real-estate-pipeline/tests/test_resource_actuator.py",
+      "source_sha256": "55cbabd6307e5a7be2540333740700f5fe03947f32affac80b2b1e4d831919e1",
+      "target_sha256": "55cbabd6307e5a7be2540333740700f5fe03947f32affac80b2b1e4d831919e1",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_telemetry_guard.py",
+      "target": "real-estate-pipeline/tests/test_telemetry_guard.py",
+      "source_sha256": "d21dcb46c42d1b9f115bee03a01c0b4095fa571a69cf37d9fcf93e5d1c79a5a9",
+      "target_sha256": "d21dcb46c42d1b9f115bee03a01c0b4095fa571a69cf37d9fcf93e5d1c79a5a9",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_control.py",
+      "target": "real-estate-pipeline/tests/test_traffic_control.py",
+      "source_sha256": "f17aee0a9bedcfb087af6ae6337150d686b9f0b3c1e28f300a44f956667bab08",
+      "target_sha256": "f17aee0a9bedcfb087af6ae6337150d686b9f0b3c1e28f300a44f956667bab08",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_forecast.py",
+      "target": "real-estate-pipeline/tests/test_traffic_forecast.py",
+      "source_sha256": "daa2d5ba1a250100abaa411bea41eb04f9f823f1f4e672f25443e3ddc343236a",
+      "target_sha256": "daa2d5ba1a250100abaa411bea41eb04f9f823f1f4e672f25443e3ddc343236a",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_report.py",
+      "target": "real-estate-pipeline/tests/test_traffic_report.py",
+      "source_sha256": "b5aa442b9364c3079e40a5726d5e01fcf98e638f8adc9e554db10bc48b376665",
+      "target_sha256": "fc8275b2131add7f6b2fdcc71d89b41d3cd27686d333a121d77542296272f4dd",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_runner.py",
+      "target": "real-estate-pipeline/tests/test_traffic_runner.py",
+      "source_sha256": "012cd75284295785eabc5574e558db08daab351e406ff7ce2b1544b4ff864764",
+      "target_sha256": "38c84485b84aaae4167e8406801db2897be6ab217e9db6ddb962b4ecf2cc4b70",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_sessions.py",
+      "target": "real-estate-pipeline/tests/test_traffic_sessions.py",
+      "source_sha256": "26a56da85d22689350dea66cdd86c2132a545f70b4ca9526e6689a30bfaed7a5",
+      "target_sha256": "d7299cd8e0c7576c5b544ba378478da94b19c58b774af977b76aa8dcbae8698d",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_traffic_telemetry.py",
+      "target": "real-estate-pipeline/tests/test_traffic_telemetry.py",
+      "source_sha256": "e79206b4a998ce7ed7bb08b62ee6bf3145bee83d8a64b624b0f5bc2fc360b4bf",
+      "target_sha256": "e79206b4a998ce7ed7bb08b62ee6bf3145bee83d8a64b624b0f5bc2fc360b4bf",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    },
+    {
+      "source": "he/real-estate-ml-system/utils/tests/test_worker_identity.py",
+      "target": "real-estate-pipeline/tests/test_worker_identity.py",
+      "source_sha256": "b80ecd45cae7d0285096d891c834c7d4bb8978837c1a74bc151afb299337497d",
+      "target_sha256": "b80ecd45cae7d0285096d891c834c7d4bb8978837c1a74bc151afb299337497d",
+      "adaptations": [
+        "Adapt test location from utils/tests to tests"
+      ]
+    }
+  ],
+  "model_export_missing_files_copied": [],
+  "existing_pipeline_files_not_overwritten_during_copy": 120,
+  "integration_edits": [
+    "real-estate-pipeline/utils/metrics.py",
+    "real-estate-pipeline/requirements-pipeline.txt",
+    "real-estate-pipeline/requirements-dev.txt",
+    "real-estate-pipeline/docker-compose.yml",
+    "real-estate-pipeline/modeling/Dockerfile",
+    "real-estate-pipeline/modeling/Dockerfile.api",
+    "real-estate-pipeline/modeling/Dockerfile.predictor",
+    "real-estate-pipeline/modeling/Dockerfile.trainer",
+    "real-estate-pipeline/processing/Dockerfile",
+    "real-estate-pipeline/scraper/Dockerfile",
+    "real-estate-pipeline/scripts/health_check.py",
+    "real-estate-pipeline/scripts/start_all.sh",
+    "real-estate-pipeline/tests/conftest.py",
+    "real-estate-pipeline/tests/test_scraper_runtime.py",
+    "real-estate-pipeline/README.md"
+  ],
+  "not_copied": [
+    "Git metadata",
+    "installed dependencies and generated build/test files",
+    "runtime, artifacts and secrets",
+    "editor settings and repository-specific GitHub workflows",
+    "stray shell-output files"
+  ]
+}

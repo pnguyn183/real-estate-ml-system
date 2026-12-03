@@ -1,4 +1,3 @@
 {
-    "python-envs.defaultEnvManager": "ms-python.python:system",
-    "python.terminal.useEnvFile": true
+    "git.ignoreLimitWarning": true
 }

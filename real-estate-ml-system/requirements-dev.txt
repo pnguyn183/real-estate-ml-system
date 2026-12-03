@@ -1,0 +1,4 @@
+-r requirements-pipeline.txt
+pytest>=8.3,<10
+pypdf>=5,<7
+matplotlib>=3.10,<4

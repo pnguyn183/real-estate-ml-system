@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Asia/Bangkok",
+  "copy_direction": "he/real-estate-ml-system -> real-estate-pipeline and original model export",
+  "missing_files_copied_to_pipeline": 165,
+  "missing_files_in_model_export": 0,
+  "he_source_restored": true,
+  "pipeline_tests": {
+    "passed": 1625,
+    "failed": 0,
+    "warnings": 10,
+    "report": "pipeline-tests.xml"
+  },
+  "homenest_final_integration_tests": {
+    "passed": 49,
+    "failed": 0,
+    "files": [
+      "tests/test_export_ml_integration.py",
+      "tests/test_model_report.py",
+      "tests/test_data_model_gateway.py",
+      "tests/test_market_import.py"
+    ]
+  },
+  "workspace_integration_tests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "frontend": {
+    "path": "real-estate-pipeline/frontend",
+    "typescript_and_vite_build": "passed",
+    "headless_browser_tests_passed": 1
+  },
+  "docker": {
+    "compose_config": "passed",
+    "processor_image": "homenest-integrated-processor:20261201",
+    "processor_build": "passed",
+    "processor_home_catalog_agent_imports": "passed",
+    "ml_image": "homenest-integrated-ml:20261201",
+    "ml_build": "passed",
+    "ml_prediction_no_network": "passed",
+    "python": "3.12.16",
+    "model_version": "20261120_092027",
+    "artifact_sha256": "9c21a695703e21bc1411b2f50dfd870a4d21c51bf8dae716350d486d64f6c766",
+    "fixture_predicted_price_vnd": 1496114158.7086177
+  },
+  "python_syntax_files_checked": 530,
+  "not_performed": [
+    "Replacing currently running containers",
+    "Live end-to-end crawl/Kafka/Mongo run with the new images",
+    "Paid LLM calls",
+    "Load-generation experiments"
+  ]
+}
