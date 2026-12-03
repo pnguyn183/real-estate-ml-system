@@ -282,10 +282,14 @@ def test_dropping_work_through_transport_failures_cannot_count_as_improvement():
 
 def test_shedding_cost_and_latency_semantics_remain_visible(tmp_path, monkeypatch):
     monkeypatch.setattr("research.llm_report.plot_runs", lambda *args, **kwargs: {"status": "unavailable"})
-    report = write_report(three_pairs(), tmp_path)
+    runs = three_pairs()
+    runs[1]["accounting"].update(
+        admitted=350, rejected=350, acknowledged=350, committed=350, latency_count=350,
+    )
+    report = write_report(runs, tmp_path)
     assert json.loads((tmp_path / "comparison.json").read_text())["verdict"] == report["verdict"]
     markdown = (tmp_path / "comparison.md").read_text(encoding="utf-8")
     assert "Deferred" in markdown and "Rejected" in markdown and "Served fraction" in markdown
     assert "polling upper bound" in markdown
-    assert "350" in markdown
+    assert "| 1 | llm | 700 | 350 | 200 | 350 | 0 | 350 | 0.5 | 15 |" in markdown
     assert markdown == markdown_report(report)

@@ -1,5 +1,6 @@
 import copy
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -146,8 +147,10 @@ def test_docker_desktop_reclaim_observes_daemon_down_before_start(
     install.mkdir(parents=True)
     (install / "DockerCli.exe").write_bytes(b"")
     (install / "Docker Desktop.exe").write_bytes(b"")
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.setenv("ProgramFiles", str(tmp_path / "missing"))
+    monkeypatch.setattr(subject, "os", SimpleNamespace(
+        name="nt",
+        environ={"LOCALAPPDATA": str(tmp_path), "ProgramFiles": str(tmp_path / "missing")},
+    ))
     events = []
     calls = iter(["old", "old", RuntimeError("down"),
                   RuntimeError("starting"), "new"])
@@ -160,10 +163,14 @@ def test_docker_desktop_reclaim_observes_daemon_down_before_start(
             raise value
         return value
 
-    monkeypatch.setattr(subject.subprocess, "run",
-                        lambda *args, **kwargs: events.append("shutdown"))
-    monkeypatch.setattr(subject.subprocess, "Popen",
-                        lambda *args, **kwargs: events.append("desktop-start"))
+    monkeypatch.setattr(subject, "subprocess", SimpleNamespace(
+        run=lambda *args, **kwargs: events.append("shutdown"),
+        Popen=lambda *args, **kwargs: events.append("desktop-start"),
+        DEVNULL=subject.subprocess.DEVNULL,
+        STARTUPINFO=lambda: SimpleNamespace(dwFlags=0),
+        STARTF_USESHOWWINDOW=1,
+        SW_HIDE=0,
+    ))
     clock = Clock()
     subject.reclaim_docker_desktop(
         runner=runner, clock=clock, sleeper=clock.sleep)
