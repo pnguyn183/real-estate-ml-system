@@ -1,5 +1,3 @@
-export type EvidenceStatus = 'verified' | 'partial' | 'not-verified';
-
 export interface EvidenceItem {
   label: string;
   value: string;
@@ -7,45 +5,42 @@ export interface EvidenceItem {
 }
 
 export const lifecycleEvidence = {
-  scope: 'Thử nghiệm chức năng với tải tổng hợp có kiểm soát',
-  status: 'partial' as EvidenceStatus,
+  date: '14/11/2026',
   source: 'docs/evidence/container-lifecycle-recovery-20261114.json',
   stop: {
     model: 'Gemini 3.6 Flash',
-    action: 'Dừng mongo-express',
     hostRamAvailable: '9,73%',
   },
   start: {
-    model: 'Gemini 3.5 Flash-Lite (fallback)',
-    action: 'Bật lại đúng container',
+    model: 'Gemini 3.5 Flash-Lite',
     hostRamAvailable: '11,67%',
   },
-  recovery: ['Giới hạn phát tải: 0,2 bản ghi/giây', '3 cửa sổ xử lý sạch', 'Kafka lag cuối: 0'],
+  recovery: { windows: 3, latencyP95: '48,75 ms', kafkaLag: 0 },
 };
 
 export const telemetryEvidence: EvidenceItem[] = [
   {
-    label: 'Healthy load span',
-    value: '7.195,088 giây',
-    explanation: 'Phiên tải tổng hợp có kiểm soát kéo dài 7.195,088 trên mục tiêu 7.200 giây.',
+    label: 'Thời gian phát tải',
+    value: '7.195 giây',
+    explanation: 'Phiên tải tổng hợp với thời lượng mục tiêu 2 giờ.',
   },
   {
-    label: 'Mẫu telemetry khỏe mạnh',
+    label: 'Mẫu telemetry hợp lệ',
     value: '1.446',
-    explanation: 'Các lần đo có đủ instrumentation trong phiên hai giờ.',
+    explanation: 'Các lần đo có đủ số liệu trong phiên.',
   },
   {
     label: 'Bản ghi được xác nhận',
     value: '219.434',
-    explanation: 'Số ACK trong phiên; Kafka lag ở cuối phiên bằng 0.',
+    explanation: 'Kafka xác nhận tiếp nhận. Kafka Lag cuối phiên bằng 0.',
   },
 ];
 
 export const ruleControllerEvidence = [
-  { metric: 'Đỉnh hàng đợi Kafka', change: '-74,88%', direction: 'lower' },
+  { metric: 'Đỉnh Kafka Lag', change: '-74,88%', direction: 'lower' },
   { metric: 'Độ trễ p95', change: '-65,74%', direction: 'lower' },
-  { metric: 'Thông lượng cam kết', change: 'Giảm theo admission control', direction: 'warning' },
-  { metric: 'Bản ghi bị từ chối', change: 'Tăng theo admission control', direction: 'warning' },
+  { metric: 'Thông lượng commit', change: '214,17 → 184,96 bản ghi/s', direction: 'warning' },
+  { metric: 'Bản ghi bị từ chối', change: '154 → 35.653', direction: 'warning' },
 ] as const;
 
 export const evidenceFiles = {

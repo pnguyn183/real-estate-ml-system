@@ -9,11 +9,11 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
   return (
     <div className="panel space-y-5">
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded bg-emerald-50 text-emerald-700">
+        <span className="grid h-10 w-10 place-items-center rounded bg-success/10 text-success">
           <CheckCircle className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm text-slate-500">Predicted Price</p>
+          <p className="text-sm text-muted">Predicted Price</p>
           <h2 className="text-3xl font-bold">{result.predicted_price_billion_vnd.toFixed(3)}B VND</h2>
         </div>
       </div>
@@ -24,22 +24,22 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
         <Info icon={Clock} label="Latency" value={`${result.latency_ms.toFixed(1)} ms`} />
       </div>
       {typeof result.confidence_low_vnd === 'number' && typeof result.confidence_high_vnd === 'number' && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-xs uppercase tracking-wide text-emerald-700">AI range</p>
-          <p className="mt-1 text-sm font-semibold text-emerald-950">
+        <div className="rounded border border-success/35 bg-success/10 p-4">
+          <p className="text-xs uppercase tracking-wide text-success">AI range</p>
+          <p className="mt-1 text-sm font-semibold text-ink">
             {formatBillion(result.confidence_low_vnd)} - {formatBillion(result.confidence_high_vnd)}
           </p>
         </div>
       )}
       {!!result.explanations?.length && (
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <Lightbulb className="h-4 w-4 text-cyan-700" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Lightbulb className="h-4 w-4 text-accent" />
             Model signals
           </div>
           <div className="space-y-2">
             {result.explanations.map((item) => (
-              <p key={item} className="rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <p key={item} className="rounded border border-line bg-surface px-3 py-2 text-sm text-secondary">
                 {item}
               </p>
             ))}
@@ -52,9 +52,9 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
 
 function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded border border-slate-200 bg-slate-50 p-4">
-      <Icon className="mb-2 h-5 w-5 text-cyan-700" />
-      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+    <div className="rounded border border-line bg-canvas p-4">
+      <Icon className="mb-2 h-5 w-5 text-accent" />
+      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-sm font-semibold">{value}</p>
     </div>
   );

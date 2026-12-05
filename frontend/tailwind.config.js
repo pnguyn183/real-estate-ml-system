@@ -7,6 +7,23 @@ export default {
   theme: {
     extend: {
       colors: {
+        canvas: 'rgb(var(--color-canvas) / <alpha-value>)',
+        surface: 'rgb(var(--color-surface) / <alpha-value>)',
+        subtle: 'rgb(var(--color-subtle) / <alpha-value>)',
+        line: 'rgb(var(--color-line) / <alpha-value>)',
+        ink: 'rgb(var(--color-ink) / <alpha-value>)',
+        secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
+        muted: 'rgb(var(--color-muted) / <alpha-value>)',
+        accent: 'rgb(var(--color-accent) / <alpha-value>)',
+        action: 'rgb(var(--color-action) / <alpha-value>)',
+        'action-hover': 'rgb(var(--color-action-hover) / <alpha-value>)',
+        'on-action': 'rgb(var(--color-on-action) / <alpha-value>)',
+        success: 'rgb(var(--color-success) / <alpha-value>)',
+        danger: 'rgb(var(--color-danger) / <alpha-value>)',
+        'flow-data': 'rgb(var(--flow-data) / <alpha-value>)',
+        'flow-synthetic': 'rgb(var(--flow-synthetic) / <alpha-value>)',
+        'flow-extraction': 'rgb(var(--flow-extraction) / <alpha-value>)',
+        'flow-research': 'rgb(var(--flow-research) / <alpha-value>)',
         primary: {
           50: '#f0f9ff',
           100: '#e0f2fe',

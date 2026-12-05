@@ -52,31 +52,31 @@ export default function UserAdminPanel({ currentUser }: UserAdminPanelProps) {
   return (
     <div className="panel space-y-4">
       <div className="flex items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded bg-emerald-50 text-emerald-700">
+        <span className="grid h-9 w-9 place-items-center rounded bg-success/10 text-success">
           <ShieldCheck className="h-5 w-5" />
         </span>
         <div>
           <h2 className="text-lg font-semibold">Access Control</h2>
-          <p className="text-sm text-slate-600">Admin-only user and role management.</p>
+          <p className="text-sm text-secondary">Admin-only user and role management.</p>
         </div>
       </div>
 
-      {error && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {error && <div className="rounded border border-danger/35 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</div>}
       {loading ? (
-        <div className="text-sm text-slate-600">Loading users...</div>
+        <div className="text-sm text-secondary">Loading users...</div>
       ) : (
         <div className="space-y-3">
           {users.map((user) => (
-            <div key={user.id} className="rounded border border-slate-200 p-3">
+            <div key={user.id} className="rounded border border-line p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <UserCog className="h-4 w-4 shrink-0 text-cyan-700" />
+                    <UserCog className="h-4 w-4 shrink-0 text-accent" />
                     <p className="truncate font-medium">{user.full_name}</p>
                   </div>
-                  <p className="mt-1 truncate text-sm text-slate-600">{user.email}</p>
+                  <p className="mt-1 truncate text-sm text-secondary">{user.email}</p>
                 </div>
-                <span className={`rounded px-2 py-1 text-xs font-semibold ${user.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                <span className={`rounded px-2 py-1 text-xs font-semibold ${user.is_active ? 'bg-success/10 text-success' : 'bg-subtle text-muted'}`}>
                   {user.is_active ? 'active' : 'disabled'}
                 </span>
               </div>
@@ -96,7 +96,7 @@ export default function UserAdminPanel({ currentUser }: UserAdminPanelProps) {
                 <button
                   type="button"
                   disabled={user.id === currentUser.id}
-                  className="rounded border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded border border-line px-3 py-2 text-sm font-medium text-secondary hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => void changeStatus(user.id, !user.is_active)}
                 >
                   {user.is_active ? 'Disable' : 'Enable'}

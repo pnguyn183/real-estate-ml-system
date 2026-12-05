@@ -55,7 +55,7 @@ export default function PredictionForm({ onSubmit, loading }: PredictionFormProp
     <form onSubmit={submit} className="panel space-y-5">
       <div>
         <h2 className="text-xl font-semibold">Prediction Input</h2>
-        <p className="mt-1 text-sm text-slate-600">Property details used by the model.</p>
+        <p className="mt-1 text-sm text-secondary">Property details used by the model.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -92,7 +92,7 @@ export default function PredictionForm({ onSubmit, loading }: PredictionFormProp
         />
       </label>
 
-      <button type="submit" disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded bg-cyan-700 px-4 py-3 font-semibold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="submit" disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded bg-action px-4 py-3 font-semibold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60">
         <Calculator className="h-5 w-5" />
         {loading ? 'Predicting...' : 'Predict Price'}
       </button>

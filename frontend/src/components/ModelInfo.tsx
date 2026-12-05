@@ -10,8 +10,8 @@ export default function ModelInfo({ info }: ModelInfoProps) {
     <div className="panel space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Price model evaluation</h2>
-        <p className="text-sm text-slate-600">{info.model_path}</p>
-        {info.last_update && <p className="text-xs text-slate-500">Trained: {formatDate(info.last_update)}</p>}
+        <p className="text-sm text-secondary">{info.model_path}</p>
+        {info.last_update && <p className="text-xs text-muted">Trained: {formatDate(info.last_update)}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Metric icon={Database} label="Samples" value={String(info.training_sample_count ?? '-')} />
@@ -20,7 +20,7 @@ export default function ModelInfo({ info }: ModelInfoProps) {
         <Metric icon={BarChart3} label="RMSE (VND)" value={formatMoney(info.model_metrics?.rmse_vnd)} />
         <Metric icon={Target} label="MdAPE (median)" value={formatPercent(info.model_metrics?.median_absolute_percentage_error)} />
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Lower MAE, RMSE and MdAPE mean smaller price errors. MdAPE is the median percentage error.
         Traffic forecasting and agent performance are evaluated separately.
       </p>
@@ -30,9 +30,9 @@ export default function ModelInfo({ info }: ModelInfoProps) {
 
 function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded border border-slate-200 p-3">
-      <Icon className="mb-2 h-4 w-4 text-cyan-700" />
-      <p className="text-xs text-slate-500">{label}</p>
+    <div className="rounded border border-line p-3">
+      <Icon className="mb-2 h-4 w-4 text-accent" />
+      <p className="text-xs text-muted">{label}</p>
       <p className="font-semibold">{value}</p>
     </div>
   );

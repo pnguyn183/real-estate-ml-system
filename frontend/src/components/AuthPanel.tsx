@@ -37,26 +37,26 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     <section className="mx-auto grid min-h-[calc(100vh-73px)] max-w-5xl place-items-center px-4 py-8">
       <form onSubmit={submit} className="panel w-full max-w-md space-y-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded bg-cyan-700 text-white">
+          <span className="grid h-10 w-10 place-items-center rounded bg-action text-on-action">
             <LockKeyhole className="h-5 w-5" />
           </span>
           <div>
             <h2 className="text-xl font-semibold">{mode === 'register' ? 'Create account' : 'Sign in'}</h2>
-            <p className="text-sm text-slate-600">Access is protected by role-based permissions.</p>
+            <p className="text-sm text-secondary">Access is protected by role-based permissions.</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 rounded border border-slate-200 bg-slate-50 p-1">
+        <div className="grid grid-cols-2 rounded border border-line bg-canvas p-1">
           <button
             type="button"
-            className={`rounded px-3 py-2 text-sm font-medium ${mode === 'login' ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-600'}`}
+            className={`rounded px-3 py-2 text-sm font-medium ${mode === 'login' ? 'bg-surface text-ink shadow-sm' : 'text-secondary'}`}
             onClick={() => setMode('login')}
           >
             Sign in
           </button>
           <button
             type="button"
-            className={`rounded px-3 py-2 text-sm font-medium ${mode === 'register' ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-600'}`}
+            className={`rounded px-3 py-2 text-sm font-medium ${mode === 'register' ? 'bg-surface text-ink shadow-sm' : 'text-secondary'}`}
             onClick={() => setMode('register')}
           >
             Register
@@ -88,12 +88,12 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           />
         </label>
 
-        {error && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+        {error && <div className="rounded border border-danger/35 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</div>}
 
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded bg-cyan-700 px-4 py-3 font-semibold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded bg-action px-4 py-3 font-semibold text-on-action hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {mode === 'register' ? <UserPlus className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
           {loading ? 'Please wait...' : mode === 'register' ? 'Create Account' : 'Sign In'}

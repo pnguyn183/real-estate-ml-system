@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Bot,
@@ -19,7 +19,6 @@ import {
   ServerCog,
   ShieldCheck,
   SlidersHorizontal,
-  UserRound,
   Workflow,
   ZoomIn,
   ZoomOut,
@@ -57,6 +56,7 @@ interface DiagramNode {
   y: number;
   width?: number;
   height?: number;
+  members?: string[];
   input: string[];
   actions: string[];
   output: string[];
@@ -104,16 +104,16 @@ const DEFAULT_NODE_HEIGHT = 84;
 const STEP_DURATION_MS = 760;
 
 const groups: DiagramGroup[] = [
-  { id: 'data-plane', title: 'A. LUỒNG XỬ LÝ DỮ LIỆU', x: 20, y: 18, width: 1690, height: 1002, topLevel: true },
-  { id: 'operations', title: 'B. GIÁM SÁT VÀ ĐIỀU TIẾT', x: 1730, y: 18, width: 950, height: 1002, topLevel: true },
-  { id: 'input', title: '1. TIẾP NHẬN', x: 45, y: 70, width: 250, height: 910 },
-  { id: 'kafka', title: '2. KAFKA', x: 325, y: 70, width: 330, height: 910 },
-  { id: 'processing', title: '3. XỬ LÝ', x: 685, y: 70, width: 330, height: 910 },
-  { id: 'storage', title: '4. LƯU TRỮ VÀ MÔ HÌNH', x: 1045, y: 70, width: 320, height: 910 },
-  { id: 'serving', title: '5. PHỤC VỤ DỰ ĐOÁN', x: 1395, y: 70, width: 300, height: 910 },
-  { id: 'telemetry', title: '6. ĐO LƯỜNG', x: 1760, y: 70, width: 280, height: 650 },
-  { id: 'control', title: '7. ĐIỀU TIẾT TẢI', x: 2070, y: 70, width: 580, height: 910 },
-  { id: 'research', title: '8. DỰ BÁO TẢI · NGOẠI TUYẾN', x: 1760, y: 750, width: 280, height: 230 },
+  { id: 'data-plane', title: 'Data Pipeline', x: 20, y: 18, width: 1690, height: 1002, topLevel: true },
+  { id: 'operations', title: 'Monitoring & Control', x: 1730, y: 18, width: 950, height: 1002, topLevel: true },
+  { id: 'input', title: 'Ingestion', x: 45, y: 70, width: 250, height: 910 },
+  { id: 'kafka', title: 'Kafka', x: 325, y: 70, width: 330, height: 910 },
+  { id: 'processing', title: 'Processing', x: 685, y: 70, width: 330, height: 910 },
+  { id: 'storage', title: 'Storage & Training', x: 1045, y: 70, width: 320, height: 910 },
+  { id: 'serving', title: 'Model Serving', x: 1395, y: 70, width: 300, height: 910 },
+  { id: 'telemetry', title: 'Telemetry', x: 1760, y: 70, width: 280, height: 650 },
+  { id: 'control', title: 'Feedback Control', x: 2070, y: 70, width: 580, height: 910 },
+  { id: 'research', title: 'Offline Research', x: 1760, y: 750, width: 280, height: 230 },
 ];
 
 const nodes: DiagramNode[] = [
@@ -140,9 +140,9 @@ const nodes: DiagramNode[] = [
     id: 'adapters',
     group: 'input',
     kind: 'real',
-    title: 'Bộ chuẩn hóa dữ liệu nguồn',
-    subtitle: 'Lược đồ dữ liệu chung v2',
-    summary: 'Các bộ chuyển đổi thống nhất tên trường, kiểu dữ liệu và nguồn gốc trước khi gửi bản ghi vào Kafka.',
+    title: 'Source Adapters',
+    subtitle: 'Canonical Schema v2',
+    summary: 'Adapter của từng nguồn ánh xạ tên trường và kiểu dữ liệu về schema chung, đồng thời giữ thông tin nguồn trước khi gửi bản ghi vào Kafka.',
     icon: Workflow,
     x: 75,
     y: 450,
@@ -160,8 +160,8 @@ const nodes: DiagramNode[] = [
     id: 'stress-agent',
     group: 'input',
     kind: 'synthetic',
-    title: 'Stress Agent · tạo tải thử',
-    subtitle: 'Tải kiểm thử có seed để tái lập',
+    title: 'Stress Agent',
+    subtitle: 'Synthetic workload',
     summary: 'Tạo một lượng tải hữu hạn và có thể chạy lại theo cùng điều kiện mà không trộn dữ liệu kiểm thử vào tập huấn luyện.',
     icon: Gauge,
     x: 75,
@@ -180,14 +180,15 @@ const nodes: DiagramNode[] = [
     id: 'kafka-info',
     group: 'kafka',
     kind: 'real',
-    title: 'Cụm Kafka · 3 broker',
-    subtitle: '7 topic · 3 phân vùng · RF3',
-    summary: 'Ba broker chạy trên cùng một máy; các topic ứng dụng có ba phân vùng, ba bản sao và yêu cầu tối thiểu hai bản sao đồng bộ.',
+    title: 'Kafka Cluster',
+    subtitle: '3 brokers · 7 topics',
+    summary: 'Một Kafka cluster gồm ba broker chạy trên cùng một máy. Mỗi topic ứng dụng có ba partition, replication factor 3 và min ISR 2.',
     icon: Network,
     x: 380,
     y: 105,
     width: 220,
     height: 102,
+    members: ['Broker 1', 'Broker 2', 'Broker 3'],
     input: ['Cấu hình topic do kafka-init áp dụng.'],
     actions: ['Sao chép phân vùng giữa ba broker.', 'Đệm chênh lệch giữa tốc độ gửi và tốc độ xử lý.'],
     output: ['Bảy topic: raw, features, stress raw, stress features và ba topic trích xuất. Hai topic features chỉ dùng ghi vết, không có consumer.'],
@@ -202,8 +203,8 @@ const nodes: DiagramNode[] = [
     group: 'kafka',
     kind: 'real',
     title: 'real_estate_raw',
-    subtitle: 'Đầu vào tin đăng',
-    summary: 'Topic nhận bản tin ban đầu từ bộ chuẩn hóa và phân phối theo khóa URL.',
+    subtitle: 'Listings input',
+    summary: 'Topic nhận bản tin từ Source Adapters và phân phối theo khóa URL.',
     icon: PackageOpen,
     x: 380,
     y: 270,
@@ -222,7 +223,7 @@ const nodes: DiagramNode[] = [
     group: 'kafka',
     kind: 'synthetic',
     title: 'real_estate_stress_raw',
-    subtitle: 'Đầu vào tải kiểm thử riêng',
+    subtitle: 'Synthetic input',
     summary: 'Topic tải thử dùng chung cụm Processor nhưng giữ cờ nhận diện để chuyển sang cơ sở dữ liệu kiểm thử.',
     icon: PackageOpen,
     x: 380,
@@ -242,7 +243,7 @@ const nodes: DiagramNode[] = [
     group: 'kafka',
     kind: 'extraction',
     title: 'real_estate_ai_input',
-    subtitle: 'Yêu cầu bổ sung trường',
+    subtitle: 'Extraction requests',
     summary: 'Nhận các bản ghi thiếu trường bắt buộc nhưng vẫn còn đủ văn bản nguồn để trích xuất.',
     icon: PackageOpen,
     x: 380,
@@ -250,7 +251,7 @@ const nodes: DiagramNode[] = [
     width: 220,
     input: ['Bản tin nguồn, danh sách trường còn thiếu và thông tin truy vết yêu cầu.'],
     actions: ['Tách nhóm xử lý trích xuất khỏi Processor.', 'Dùng URL và request ID làm khóa truy vết.'],
-    output: ['Yêu cầu được giao cho Agent trích xuất.'],
+    output: ['Yêu cầu được giao cho Extraction Agent.'],
     sample: [
       { key: 'missing_fields', value: 'price_vnd · area_m2' },
       { key: 'request_id', value: 'extract-demo-001' },
@@ -262,7 +263,7 @@ const nodes: DiagramNode[] = [
     group: 'kafka',
     kind: 'extraction',
     title: 'real_estate_ai_results',
-    subtitle: 'Kết quả đã kiểm tra',
+    subtitle: 'Validated output',
     summary: 'Đưa kết quả trích xuất đã qua kiểm tra lược đồ và bằng chứng trở lại Processor.',
     icon: PackageOpen,
     x: 380,
@@ -282,7 +283,7 @@ const nodes: DiagramNode[] = [
     group: 'kafka',
     kind: 'extraction',
     title: 'real_estate_ai_dlq',
-    subtitle: 'Chờ rà soát thủ công',
+    subtitle: 'Dead-letter queue',
     summary: 'Lưu lỗi cuối cùng hoặc kết quả không hợp lệ để truy vết và xử lý thủ công.',
     icon: PackageOpen,
     x: 380,
@@ -301,14 +302,15 @@ const nodes: DiagramNode[] = [
     id: 'workers',
     group: 'processing',
     kind: 'real',
-    title: 'Cụm 3 Processor',
-    subtitle: 'Chuẩn hóa · kiểm tra · bổ sung',
-    summary: 'Ba Processor trong cùng nhóm xử lý tin đăng, tải kiểm thử và kết quả trích xuất; offset chỉ được xác nhận sau khi dữ liệu đã được xử lý bền vững.',
+    title: 'Processor Cluster',
+    subtitle: '3 workers · 1 consumer group',
+    summary: 'Ba Processor cùng một consumer group xử lý tin đăng, dữ liệu kiểm thử và kết quả trích xuất. Mỗi Processor chỉ commit offset sau khi xử lý và lưu kết quả.',
     icon: ServerCog,
     x: 740,
     y: 180,
     width: 220,
     height: 108,
+    members: ['Processor 1', 'Processor 2', 'Processor 3'],
     input: ['real_estate_raw, real_estate_stress_raw và real_estate_ai_results.'],
     actions: ['Lưu dữ liệu ban đầu, chuẩn hóa giá/diện tích, bổ sung địa lý và kiểm tra hợp lệ.', 'Cập nhật MongoDB/checkpoint; chuyển sang trích xuất khi thiếu trường.', 'Ghi best-effort vào topic features để kiểm tra; topic này không có consumer.', 'Chỉ xác nhận offset sau khi nhánh hợp lệ, không hợp lệ hoặc lỗi đã được lưu bền vững.'],
     output: ['MongoDB dữ liệu vận hành, MongoDB dữ liệu kiểm thử hoặc yêu cầu trích xuất có biên nhận.'],
@@ -322,7 +324,7 @@ const nodes: DiagramNode[] = [
     id: 'extraction',
     group: 'processing',
     kind: 'extraction',
-    title: 'Agent trích xuất',
+    title: 'Extraction Agent',
     subtitle: 'Chỉ chạy khi bản ghi thiếu trường',
     summary: 'Agent chỉ dùng LLM để bổ sung trường còn thiếu; bộ nhớ đệm, thử lại, giới hạn tốc độ và kiểm tra bằng chứng bao quanh lời gọi nhà cung cấp.',
     icon: Bot,
@@ -343,7 +345,7 @@ const nodes: DiagramNode[] = [
     id: 'extraction-llm',
     group: 'processing',
     kind: 'extraction',
-    title: 'Dịch vụ LLM trích xuất',
+    title: 'Extraction LLM',
     subtitle: 'Chỉ bổ sung trường dữ liệu',
     summary: 'Nhà cung cấp nhận yêu cầu trích xuất có giới hạn và không có quyền ghi dữ liệu cuối cùng hoặc điều khiển Docker.',
     icon: BrainCircuit,
@@ -353,7 +355,7 @@ const nodes: DiagramNode[] = [
     height: 94,
     input: ['Văn bản nguồn đã định dạng cùng lược đồ kết quả.'],
     actions: ['Tạo JSON ứng viên cho các trường được yêu cầu.'],
-    output: ['Phản hồi JSON quay lại Agent trích xuất để kiểm tra.'],
+    output: ['Phản hồi JSON quay lại Extraction Agent để kiểm tra.'],
     sample: [
       { key: 'permission', value: 'no database write' },
       { key: 'task', value: 'trích xuất có cấu trúc' },
@@ -364,7 +366,7 @@ const nodes: DiagramNode[] = [
     id: 'real-db',
     group: 'storage',
     kind: 'real',
-    title: 'MongoDB · dữ liệu vận hành',
+    title: 'MongoDB',
     subtitle: 'training_features',
     summary: 'Lưu dữ liệu ban đầu, dữ liệu đã chuẩn hóa, checkpoint và phần dữ liệu đủ điều kiện cho mô hình.',
     icon: Database,
@@ -385,8 +387,8 @@ const nodes: DiagramNode[] = [
     id: 'stress-db',
     group: 'storage',
     kind: 'synthetic',
-    title: 'MongoDB · dữ liệu kiểm thử',
-    subtitle: 'Không dùng để huấn luyện',
+    title: 'MongoDB · Stress DB',
+    subtitle: 'real_estate_stress_db',
     summary: 'Cơ sở dữ liệu riêng lưu kết quả tải thử để đo luồng xử lý mà không trộn vào tập huấn luyện.',
     icon: Database,
     x: 1100,
@@ -406,7 +408,7 @@ const nodes: DiagramNode[] = [
     id: 'trainer',
     group: 'storage',
     kind: 'real',
-    title: 'Dịch vụ huấn luyện',
+    title: 'Model Trainer',
     subtitle: 'Chỉ dùng dữ liệu đủ điều kiện',
     summary: 'Dịch vụ huấn luyện tách khỏi luồng xử lý liên tục và chỉ chạy khi có quyền huấn luyện cùng hạn mức tài nguyên hợp lệ.',
     icon: BrainCircuit,
@@ -427,7 +429,7 @@ const nodes: DiagramNode[] = [
     id: 'model',
     group: 'storage',
     kind: 'real',
-    title: 'Mô hình giá có phiên bản',
+    title: 'Versioned Price Model',
     subtitle: 'artifacts/models',
     summary: 'Mô hình và thông tin mô tả có phiên bản để API nạp đúng tệp phục vụ dự đoán giá rao.',
     icon: Box,
@@ -469,7 +471,7 @@ const nodes: DiagramNode[] = [
     id: 'ui',
     group: 'serving',
     kind: 'real',
-    title: 'Giao diện React',
+    title: 'Giao diện',
     subtitle: 'Cổng 3000',
     summary: 'Trang công khai minh họa hệ thống; khu vực sau đăng nhập gọi FastAPI qua đường dẫn /api.',
     icon: Monitor,
@@ -477,9 +479,9 @@ const nodes: DiagramNode[] = [
     y: 520,
     width: 190,
     height: 96,
-    input: ['Phản hồi API và bằng chứng thực nghiệm đã đóng gói trong giao diện.'],
-    actions: ['Hiển thị sơ đồ kiến trúc, biểu mẫu dự đoán, thông tin mô hình và chức năng quản trị theo quyền.'],
-    output: ['Kết quả dễ đọc cho người dùng/người bảo vệ.'],
+    input: ['Thông tin bất động sản nhập qua biểu mẫu và phản hồi từ FastAPI.'],
+    actions: ['Hiển thị sơ đồ kiến trúc và gửi yêu cầu dự đoán sau khi đăng nhập.', 'Hiển thị thông tin mô hình và chức năng quản trị theo quyền tài khoản.'],
+    output: ['Giá chào bán tham khảo và thông tin giải thích.'],
     sample: [
       { key: 'port', value: '3000' },
       { key: 'proxy', value: '/api → FastAPI' },
@@ -487,32 +489,11 @@ const nodes: DiagramNode[] = [
     ],
   },
   {
-    id: 'user',
-    group: 'serving',
-    kind: 'real',
-    title: 'Người dùng',
-    subtitle: 'Người xem / người dự đoán',
-    summary: 'Người dùng xem luồng hệ thống và sử dụng chức năng dự đoán theo quyền tài khoản.',
-    icon: UserRound,
-    x: 1450,
-    y: 810,
-    width: 190,
-    height: 88,
-    input: ['Giao diện React và kết quả API.'],
-    actions: ['Khám phá demo, đăng nhập và gửi thông tin bất động sản.'],
-    output: ['Giá rao tham khảo và thông tin giải thích.'],
-    sample: [
-      { key: 'role', value: 'user / manager / admin' },
-      { key: 'action', value: 'xem hoặc yêu cầu dự đoán' },
-      { key: 'result', value: 'giá rao tham khảo' },
-    ],
-  },
-  {
     id: 'runtime-metrics',
     group: 'telemetry',
     kind: 'observe',
-    title: 'Tài nguyên Docker / VM / máy chủ',
-    subtitle: 'Mức dùng · bộ nhớ · trạng thái',
+    title: 'Runtime Metrics',
+    subtitle: 'Docker · VM · Host',
     summary: 'Các nguồn đo tách biệt cho biết mức sử dụng container, Docker Engine, RAM/swap của VM và RAM máy chủ.',
     icon: HardDrive,
     x: 1805,
@@ -532,8 +513,8 @@ const nodes: DiagramNode[] = [
     id: 'signals',
     group: 'telemetry',
     kind: 'observe',
-    title: 'Bộ thu số liệu điều tiết',
-    subtitle: 'Đầu vào cho bộ điều khiển',
+    title: 'Telemetry Collector',
+    subtitle: 'Controller input',
     summary: 'Thành phần này đọc trực tiếp offset Kafka, chỉ số của Processor và số đo Docker/VM/máy chủ để tạo một bản ghi trạng thái đồng thời.',
     icon: Activity,
     x: 1805,
@@ -560,7 +541,7 @@ const nodes: DiagramNode[] = [
     x: 1805,
     y: 470,
     width: 190,
-    input: ['Bộ lấy dữ liệu nguồn, ba Processor, dịch vụ huấn luyện, Agent trích xuất, Stress Agent và Prometheus tự theo dõi.'],
+    input: ['Scraper, ba Processor, Model Trainer, Extraction Agent, Stress Agent và Prometheus.'],
     actions: ['Lưu chuỗi số liệu theo thời gian, tính histogram/quantile và đánh giá quy tắc cảnh báo.'],
     output: ['Chuỗi số liệu để Grafana truy vấn và hiển thị.'],
     sample: [
@@ -574,7 +555,7 @@ const nodes: DiagramNode[] = [
     group: 'telemetry',
     kind: 'observe',
     title: 'Grafana',
-    subtitle: '3 bảng theo dõi được cấu hình sẵn',
+    subtitle: '3 dashboards',
     summary: 'Hiển thị luồng xử lý, hoạt động của Agent và tình trạng tiếp nhận dữ liệu từ nguồn số liệu Prometheus.',
     icon: Monitor,
     x: 1805,
@@ -594,8 +575,8 @@ const nodes: DiagramNode[] = [
     id: 'control-agent',
     group: 'control',
     kind: 'control',
-    title: 'Agent điều tiết tải',
-    subtitle: 'LLM Feedback Control Agent · mặc định tắt',
+    title: 'LLM Feedback Control Agent',
+    subtitle: 'Admission · Training · Resources',
     summary: 'Agent đọc số liệu vận hành và chính sách hiện hành để đề xuất tốc độ, quyền huấn luyện, tài nguyên hoặc hành động với container.',
     icon: Bot,
     x: 2110,
@@ -603,7 +584,7 @@ const nodes: DiagramNode[] = [
     width: 210,
     height: 112,
     input: ['Bản ghi trạng thái, bằng chứng về năng lực máy và lịch sử quyết định.'],
-    actions: ['Gọi mô hình chính hoặc dự phòng.', 'Đọc AgentDecision gồm sáu trường rồi chuyển sang bộ kiểm tra an toàn.'],
+    actions: ['Gọi primary hoặc fallback LLM.', 'Chuyển AgentDecision sang Safety Guard.'],
     output: ['Đề xuất có lý do, tốc độ, quyền huấn luyện, tài nguyên và danh sách container.'],
     sample: [
       { key: 'state', value: 'light / normal / heavy' },
@@ -615,8 +596,8 @@ const nodes: DiagramNode[] = [
     id: 'control-llm',
     group: 'control',
     kind: 'control',
-    title: 'Mô hình LLM chính / dự phòng',
-    subtitle: 'Quyết định theo lược đồ bắt buộc',
+    title: 'Primary & Fallback LLM',
+    subtitle: 'AgentDecision schema',
     summary: 'Mô hình phân tích bản ghi trạng thái và trả quyết định theo lược đồ; mô hình không gọi Docker trực tiếp.',
     icon: BrainCircuit,
     x: 2395,
@@ -636,9 +617,9 @@ const nodes: DiagramNode[] = [
     id: 'guard',
     group: 'control',
     kind: 'control',
-    title: 'Bộ kiểm tra an toàn',
-    subtitle: 'Lược đồ · độ mới · giới hạn',
-    summary: 'Lớp quy tắc cố định kiểm tra mọi đề xuất trước khi gọi bất kỳ bộ thực thi nào.',
+    title: 'Safety Guard',
+    subtitle: 'Schema · Freshness · Limits',
+    summary: 'Safety Guard dùng quy tắc cố định để kiểm tra đề xuất trước khi chuyển cho Actuator.',
     icon: ShieldCheck,
     x: 2110,
     y: 340,
@@ -657,15 +638,15 @@ const nodes: DiagramNode[] = [
     id: 'actuator',
     group: 'control',
     kind: 'control',
-    title: 'Bộ thực thi điều tiết',
-    subtitle: 'Tốc độ · huấn luyện · tài nguyên',
+    title: 'Actuator',
+    subtitle: 'Rate · Training · Resources',
     summary: 'Bộ thực thi chỉ nhận hành động đã qua kiểm tra an toàn và ghi biên nhận để vòng đo tiếp theo xác nhận.',
     icon: SlidersHorizontal,
     x: 2110,
     y: 570,
     width: 210,
     height: 118,
-    input: ['Hành động đã được bộ kiểm tra an toàn chấp thuận.'],
+    input: ['Hành động đã được Safety Guard chấp thuận.'],
     actions: ['Cập nhật tốc độ tiếp nhận hoặc quyền huấn luyện.', 'Điều chỉnh CPU/RAM trong giới hạn.', 'Tạm ngừng phát tải mới khi cần chờ xử lý hết hàng đợi; Processor vẫn tiếp tục xử lý.'],
     output: ['Biên nhận chính sách/hành động và trạng thái mới của hệ thống.'],
     sample: [
@@ -678,7 +659,7 @@ const nodes: DiagramNode[] = [
     id: 'lifecycle',
     group: 'control',
     kind: 'control',
-    title: 'Dịch vụ được phép dừng / bật',
+    title: 'Container Lifecycle',
     subtitle: 'trainer · Grafana · mongo-express',
     summary: 'Chỉ các dịch vụ phụ trong danh sách cho phép mới có thể được dừng hoặc bật qua bộ thực thi vòng đời.',
     icon: HardDrive,
@@ -699,8 +680,8 @@ const nodes: DiagramNode[] = [
     id: 'rule-baseline',
     group: 'control',
     kind: 'control',
-    title: 'Bộ điều khiển theo luật',
-    subtitle: 'Mốc đối chứng',
+    title: 'Rule-Based Controller',
+    subtitle: 'Baseline',
     summary: 'Bộ điều khiển theo luật dùng cùng số liệu đầu vào để tạo nhánh so sánh riêng với Agent dùng LLM.',
     icon: Workflow,
     x: 2395,
@@ -720,8 +701,8 @@ const nodes: DiagramNode[] = [
     id: 'forecast',
     group: 'research',
     kind: 'research',
-    title: 'Dự báo tải trước 5 / 10 phút',
-    subtitle: 'Đánh giá ngoại tuyến trên dữ liệu kiểm thử',
+    title: 'Load Forecast',
+    subtitle: '5 / 10 phút · Offline evaluation',
     summary: 'Dự báo được chia tập theo thời gian, so với phương pháp giữ nguyên giá trị gần nhất và chưa nối vào bộ điều khiển vận hành.',
     icon: Activity,
     x: 1805,
@@ -760,7 +741,6 @@ const edges: DiagramEdge[] = [
   { id: 'trainer-model', from: 'trainer', to: 'model', kind: 'data' },
   { id: 'model-api', from: 'model', to: 'api', kind: 'data', bidirectional: true },
   { id: 'api-ui', from: 'api', to: 'ui', kind: 'data', bidirectional: true },
-  { id: 'ui-user', from: 'ui', to: 'user', kind: 'data', bidirectional: true },
   { id: 'prometheus-grafana', from: 'prometheus', to: 'grafana', kind: 'metrics' },
   { id: 'adapters-prometheus', from: 'adapters', to: 'prometheus', kind: 'metrics', label: 'chỉ số nguồn', dashed: true },
   { id: 'workers-prometheus', from: 'workers', to: 'prometheus', kind: 'metrics', label: 'chỉ số xử lý', dashed: true },
@@ -808,12 +788,12 @@ const scenarios: FlowScenario[] = [
     label: 'Dự đoán giá cho người dùng',
     shortLabel: 'Dự đoán giá',
     description: 'Yêu cầu đi từ giao diện tới API và kết quả quay lại theo chiều ngược lại.',
-    steps: linearSteps(['user', 'ui', 'api', 'model', 'api', 'ui', 'user']),
+    steps: linearSteps(['ui', 'api', 'model', 'api', 'ui']),
   },
   {
     id: 'extraction',
-    label: 'Hoạt động của Agent trích xuất',
-    shortLabel: 'Agent trích xuất',
+    label: 'Hoạt động của Extraction Agent',
+    shortLabel: 'Extraction Agent',
     description: 'Bản ghi thiếu trường được trích xuất, hậu kiểm rồi ghép lại.',
     steps: linearSteps(['sources', 'adapters', 'raw-topic', 'workers', 'ai-input', 'extraction', 'extraction-llm', 'extraction', 'ai-results', 'workers', 'real-db']),
   },
@@ -849,8 +829,8 @@ const scenarios: FlowScenario[] = [
   },
   {
     id: 'agent-control',
-    label: 'Hoạt động của Agent điều tiết tải',
-    shortLabel: 'Agent điều tiết tải',
+    label: 'Hoạt động của LLM Feedback Control Agent',
+    shortLabel: 'LLM Feedback Control',
     description: 'Số liệu hội tụ, LLM đề xuất, bộ kiểm tra duyệt, hệ thống áp dụng rồi đo lại.',
     steps: [
       {
@@ -933,57 +913,22 @@ const scenarios: FlowScenario[] = [
   },
 ];
 
-const groupLabels: Record<NodeGroupId, string> = {
-  input: '1. Tiếp nhận',
-  kafka: '2. Kafka',
-  processing: '3. Xử lý',
-  storage: '4. Lưu trữ và mô hình',
-  serving: '5. Phục vụ dự đoán',
-  telemetry: '6. Đo lường',
-  control: '7. Điều tiết tải',
-  research: '8. Dự báo tải ngoại tuyến',
-};
-
-const nodeKindStyles: Record<NodeKind, { node: string; badge: string; dot: string }> = {
-  real: {
-    node: 'border-sky-400/60 bg-sky-400/10 text-sky-50',
-    badge: 'text-sky-200',
-    dot: 'bg-sky-400',
-  },
-  synthetic: {
-    node: 'border-orange-400/60 bg-orange-400/10 text-orange-50',
-    badge: 'text-orange-200',
-    dot: 'bg-orange-400',
-  },
-  extraction: {
-    node: 'border-purple-400/60 bg-purple-400/10 text-purple-50',
-    badge: 'text-purple-200',
-    dot: 'bg-purple-400',
-  },
-  observe: {
-    node: 'border-slate-400/60 bg-slate-400/10 text-slate-50',
-    badge: 'text-slate-200',
-    dot: 'bg-slate-300',
-  },
-  control: {
-    node: 'border-emerald-400/60 bg-emerald-400/10 text-emerald-50',
-    badge: 'text-emerald-200',
-    dot: 'bg-emerald-400',
-  },
-  research: {
-    node: 'border-amber-400/60 border-dashed bg-amber-400/10 text-amber-50',
-    badge: 'text-amber-200',
-    dot: 'bg-amber-300',
-  },
+const nodeKindStyles: Record<NodeKind, string> = {
+  real: 'border-flow-data/60 bg-flow-data/10 text-flow-data',
+  synthetic: 'border-flow-synthetic/60 bg-flow-synthetic/10 text-flow-synthetic',
+  extraction: 'border-flow-extraction/60 bg-flow-extraction/10 text-flow-extraction',
+  observe: 'border-muted/60 bg-muted/10 text-muted',
+  control: 'border-success/60 bg-success/10 text-success',
+  research: 'border-flow-research/60 border-dashed bg-flow-research/10 text-flow-research',
 };
 
 const edgeColors: Record<EdgeKind, string> = {
-  data: '#38bdf8',
-  synthetic: '#fb923c',
-  extraction: '#c084fc',
-  metrics: '#94a3b8',
-  control: '#4ade80',
-  research: '#facc15',
+  data: 'rgb(var(--flow-data))',
+  synthetic: 'rgb(var(--flow-synthetic))',
+  extraction: 'rgb(var(--flow-extraction))',
+  metrics: 'rgb(var(--color-muted))',
+  control: 'rgb(var(--color-success))',
+  research: 'rgb(var(--flow-research))',
 };
 
 const nodeById = new Map(nodes.map((node) => [node.id, node]));
@@ -1047,6 +992,7 @@ export default function InteractivePipeline() {
   const [isRunning, setIsRunning] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [zoom, setZoom] = useState(0.5);
+  const canvasViewport = useRef<HTMLDivElement>(null);
 
   const scenario = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0];
   const selectedNode = nodeById.get(selectedNodeId) ?? nodes[0];
@@ -1175,6 +1121,15 @@ export default function InteractivePipeline() {
     if (isRunning) setIsRunning(false);
   }
 
+  function fitCanvas() {
+    const viewport = canvasViewport.current;
+    if (!viewport) return;
+    const { paddingLeft, paddingRight } = window.getComputedStyle(viewport);
+    const availableWidth = viewport.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    setZoom(Math.max(0.1, Math.min(1, Math.floor(availableWidth / CANVAS_WIDTH * 100) / 100)));
+    viewport.scrollLeft = 0;
+  }
+
   const primaryLabel = isRunning
     ? 'Tạm dừng'
     : stepIndex >= 0 && !isComplete
@@ -1184,26 +1139,18 @@ export default function InteractivePipeline() {
         : 'Chạy luồng minh họa';
 
   return (
-    <div className="mt-10 overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 shadow-2xl shadow-cyan-950/20">
-      <div className="border-b border-white/10 px-4 py-5 sm:px-6">
+    <div className="mt-10 overflow-hidden rounded-2xl border border-line/70 bg-surface shadow-2xl shadow-accent/10">
+      <div className="border-b border-line/70 px-4 py-5 sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-1 text-sm font-semibold text-cyan-200">
-                <PackageOpen className="h-4 w-4" /> Sơ đồ kiến trúc tương tác
-              </span>
-              <span className="text-sm text-slate-400">{nodes.length} thành phần · 8 khối chức năng · {scenarios.length} luồng chính</span>
-            </div>
-            <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-300">
-              Chọn một luồng để hiện các mũi tên có đánh số thứ tự, sau đó bấm chạy để theo dõi dữ liệu. Nếu bấm trực tiếp vào một thành phần, sơ đồ chỉ hiện các kết nối của thành phần đó.
-            </p>
-          </div>
+          <p className="max-w-xl text-sm leading-6 text-secondary">
+            Chọn một luồng để chạy mô phỏng hoặc bấm vào một thành phần để xem chi tiết và các kết nối.
+          </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={toggleFlow}
               disabled={focusMode !== 'flow'}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-200 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-action px-4 py-2.5 text-sm font-semibold text-on-action transition hover:bg-action-hover focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {primaryLabel}
@@ -1212,7 +1159,7 @@ export default function InteractivePipeline() {
               type="button"
               onClick={() => resetFlow()}
               disabled={stepIndex < 0}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-subtle focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
             >
               <RotateCcw className="h-4 w-4" /> Đặt lại
             </button>
@@ -1229,44 +1176,44 @@ export default function InteractivePipeline() {
                 aria-label={`Chọn luồng ${item.label}`}
                 aria-pressed={selected}
                 onClick={() => selectScenario(item)}
-                className={`rounded-lg border px-3 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-cyan-300 ${selected
-                  ? 'border-cyan-300 bg-cyan-400/15 text-white'
-                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.06]'
+                className={`rounded-lg border px-3 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-accent ${selected
+                  ? 'border-accent bg-accent/15 text-ink'
+                  : 'border-line/70 bg-surface text-secondary hover:border-line hover:bg-subtle'
                 }`}
               >
                 <span className="block text-sm font-semibold">{item.shortLabel}</span>
-                <span className="mt-1 block text-xs leading-5 text-slate-400">{item.description}</span>
+                <span className="mt-1 block text-xs leading-5 text-muted">{item.description}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-white/10 bg-slate-950/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-200" aria-live="polite">{flowStatus}</p>
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-line/70 bg-canvas px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink" aria-live="polite">{flowStatus}</p>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-400">Thu phóng</span>
+            <span className="text-xs font-medium text-muted">Thu phóng</span>
             <button
               type="button"
               aria-label="Hiển thị toàn cảnh"
-              onClick={() => setZoom(0.44)}
-              className="h-9 rounded border border-white/10 px-3 text-xs font-semibold text-slate-300 hover:bg-white/10"
+              onClick={fitCanvas}
+              className="h-9 rounded border border-line/70 px-3 text-xs font-semibold text-secondary hover:bg-subtle"
             >
               Toàn cảnh
             </button>
             <button
               type="button"
               aria-label="Thu nhỏ sơ đồ"
-              onClick={() => setZoom((value) => Math.max(0.4, Number((value - 0.1).toFixed(2))))}
-              className="grid h-9 w-9 place-items-center rounded border border-white/10 text-slate-300 hover:bg-white/10"
+              onClick={() => setZoom((value) => Math.max(0.1, Number((value - 0.1).toFixed(2))))}
+              className="grid h-9 w-9 place-items-center rounded border border-line/70 text-secondary hover:bg-subtle"
             >
               <ZoomOut className="h-4 w-4" />
             </button>
-            <span className="w-12 text-center text-xs font-semibold text-slate-300">{Math.round(zoom * 100)}%</span>
+            <span className="w-12 text-center text-xs font-semibold text-secondary">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
               aria-label="Phóng to sơ đồ"
               onClick={() => setZoom((value) => Math.min(1, Number((value + 0.1).toFixed(2))))}
-              className="grid h-9 w-9 place-items-center rounded border border-white/10 text-slate-300 hover:bg-white/10"
+              className="grid h-9 w-9 place-items-center rounded border border-line/70 text-secondary hover:bg-subtle"
             >
               <ZoomIn className="h-4 w-4" />
             </button>
@@ -1274,29 +1221,28 @@ export default function InteractivePipeline() {
         </div>
       </div>
 
-      <div className="border-b border-white/10 bg-slate-950/40 px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-300" aria-label="Chú giải sơ đồ">
-          <Legend color="bg-sky-400" label="Dữ liệu vận hành" />
-          <Legend color="bg-orange-400" label="Dữ liệu kiểm thử" />
-          <Legend color="bg-purple-400" label="Trích xuất bổ sung" />
-          <Legend color="bg-slate-300" label="Đo lường" />
-          <Legend color="bg-emerald-400" label="Điều tiết" />
-          <Legend color="bg-amber-300" label="Nghiên cứu ngoại tuyến" dashed />
-          <span className="text-slate-500">Nét đứt: số liệu đo, luồng nghiên cứu hoặc hành động phản hồi</span>
+      <div className="border-b border-line/70 bg-canvas/60 px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-secondary" aria-label="Chú giải sơ đồ">
+          <Legend color="bg-flow-data" label="Dữ liệu vận hành" />
+          <Legend color="bg-flow-synthetic" label="Dữ liệu kiểm thử" />
+          <Legend color="bg-flow-extraction" label="Trích xuất bổ sung" />
+          <Legend color="bg-muted" label="Đo lường" />
+          <Legend color="bg-success" label="Điều tiết" />
+          <Legend color="bg-flow-research" label="Nghiên cứu ngoại tuyến" dashed />
+          <span className="text-muted">Nét đứt: số liệu đo, luồng nghiên cứu hoặc hành động phản hồi</span>
         </div>
       </div>
 
-      <div className="overflow-auto bg-slate-950/70 p-3 sm:p-5" aria-label="Sơ đồ kiến trúc tương tác đầy đủ">
+      <div ref={canvasViewport} className="overflow-auto bg-canvas p-3 sm:p-5" aria-label="Sơ đồ kiến trúc tương tác đầy đủ">
         <div style={{ width: CANVAS_WIDTH * zoom, height: CANVAS_HEIGHT * zoom }}>
           <div
-            className="relative overflow-hidden rounded-xl border border-white/10"
+            className="relative overflow-hidden rounded-xl border border-line/70 bg-canvas"
             style={{
               width: CANVAS_WIDTH,
               height: CANVAS_HEIGHT,
               transform: `scale(${zoom})`,
               transformOrigin: 'top left',
-              backgroundColor: '#07111f',
-              backgroundImage: 'radial-gradient(rgba(148,163,184,0.16) 1px, transparent 1px)',
+              backgroundImage: 'radial-gradient(rgb(var(--color-muted) / 0.16) 1px, transparent 1px)',
               backgroundSize: '22px 22px',
             }}
           >
@@ -1304,8 +1250,8 @@ export default function InteractivePipeline() {
               <div
                 key={group.id}
                 className={`pointer-events-none absolute rounded-2xl border ${group.topLevel
-                  ? 'border-cyan-300/20 bg-cyan-400/[0.025]'
-                  : 'border-white/10 bg-slate-900/55'
+                  ? 'border-accent/20 bg-accent/[0.025]'
+                  : 'border-line/70 bg-surface/70'
                 }`}
                 style={{
                   left: group.x,
@@ -1315,7 +1261,7 @@ export default function InteractivePipeline() {
                   zIndex: group.topLevel ? 0 : 1,
                 }}
               >
-                <span className={`absolute left-3 top-2 text-xs font-bold tracking-[0.12em] ${group.topLevel ? 'text-cyan-300' : 'text-slate-400'}`}>
+                <span className={`absolute left-3 top-2 text-xs font-bold uppercase tracking-[0.12em] ${group.topLevel ? 'text-accent' : 'text-muted'}`}>
                   {group.title}
                 </span>
               </div>
@@ -1331,13 +1277,13 @@ export default function InteractivePipeline() {
             >
               <defs>
                 <marker id="architecture-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
-                  <path d="M0,0 L8,4 L0,8 z" fill="#64748b" />
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-muted" />
                 </marker>
                 <marker id="architecture-arrow-active" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
-                  <path d="M0,0 L9,4.5 L0,9 z" fill="#22d3ee" />
+                  <path d="M0,0 L9,4.5 L0,9 z" className="fill-accent" />
                 </marker>
                 <marker id="architecture-arrow-complete" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
-                  <path d="M0,0 L9,4.5 L0,9 z" fill="#34d399" />
+                  <path d="M0,0 L9,4.5 L0,9 z" className="fill-success" />
                 </marker>
               </defs>
 
@@ -1347,7 +1293,7 @@ export default function InteractivePipeline() {
                 const active = activeEdgeIds.has(edge.id);
                 const complete = completedEdgeIds.has(edge.id);
                 const connected = focusMode === 'node' && (edge.from === selectedNode.id || edge.to === selectedNode.id);
-                const color = active ? '#22d3ee' : complete ? '#34d399' : edgeColors[edge.kind];
+                const color = active ? 'rgb(var(--color-accent))' : complete ? edgeColors.control : edgeColors[edge.kind];
                 const marker = active
                   ? 'url(#architecture-arrow-active)'
                   : complete
@@ -1390,16 +1336,16 @@ export default function InteractivePipeline() {
                     />
                     {showLabel && (
                       <g transform={`translate(${geometry.labelX - labelWidth / 2} ${geometry.labelY - 11})`}>
-                        <rect width={labelWidth} height="22" rx="7" fill="#0f172a" stroke={color} strokeOpacity="0.8" />
-                        <text x={labelWidth / 2} y="15" textAnchor="middle" fontSize="11" fill="#e2e8f0">
+                        <rect width={labelWidth} height="22" rx="7" className="fill-surface" stroke={color} strokeOpacity="0.8" />
+                        <text x={labelWidth / 2} y="15" textAnchor="middle" fontSize="11" className="fill-ink">
                           {edge.label}
                         </text>
                       </g>
                     )}
                     {orderText && (
                       <g transform={`translate(${geometry.labelX - orderWidth / 2} ${geometry.labelY - 15})`}>
-                        <rect width={orderWidth} height="30" rx="15" fill="#0f172a" stroke={color} strokeWidth="2" />
-                        <text x={orderWidth / 2} y="20" textAnchor="middle" fontSize="14" fontWeight="700" fill="#f8fafc">
+                        <rect width={orderWidth} height="30" rx="15" className="fill-surface" stroke={color} strokeWidth="2" />
+                        <text x={orderWidth / 2} y="20" textAnchor="middle" fontSize="14" fontWeight="700" className="fill-ink">
                           {orderText}
                         </text>
                       </g>
@@ -1415,7 +1361,6 @@ export default function InteractivePipeline() {
               const active = currentNodeIds.has(node.id);
               const visited = visitedNodeIds.has(node.id);
               const selected = focusMode !== 'none' && selectedNode.id === node.id;
-              const styles = nodeKindStyles[node.kind];
 
               return (
                 <button
@@ -1424,26 +1369,35 @@ export default function InteractivePipeline() {
                   aria-label={`Xem chi tiết ${node.title}`}
                   aria-pressed={selected}
                   onClick={() => selectNode(node.id)}
-                  className={`absolute rounded-xl border px-3 py-2 text-left shadow-lg transition focus:outline-none focus:ring-2 focus:ring-cyan-200 ${styles.node} ${active
-                    ? 'scale-105 ring-4 ring-cyan-300/40 shadow-cyan-400/30'
+                  className={`absolute rounded-xl border px-3 py-2 text-left shadow-lg transition focus:outline-none focus:ring-2 focus:ring-accent ${nodeKindStyles[node.kind]} ${active
+                    ? 'scale-105 ring-4 ring-accent/40 shadow-accent/30'
                     : selected
-                      ? 'ring-2 ring-white/60'
+                      ? 'ring-2 ring-ink/60'
                       : visited
-                        ? 'ring-2 ring-emerald-400/50'
-                        : 'hover:-translate-y-0.5 hover:border-white/50'
+                        ? 'ring-2 ring-success/50'
+                        : 'hover:-translate-y-0.5 hover:border-muted'
                   }`}
                   style={{ left: node.x, top: node.y, width: size.width, height: size.height, zIndex: 4 }}
                 >
                   <span className="flex items-start gap-2">
-                    <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-current/20 bg-slate-950/40">
-                      {visited && !active ? <CheckCircle2 className="h-4 w-4 text-emerald-300" /> : <Icon className="h-4 w-4" />}
+                    <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-current/20 bg-canvas/60">
+                      {visited && !active ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Icon className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold leading-4">{node.title}</span>
-                      <span className={`mt-1 block text-[10px] leading-3 ${styles.badge}`}>{node.subtitle}</span>
+                      <span className="block text-[13px] font-semibold leading-4 text-ink">{node.title}</span>
+                      <span className="mt-1 block text-[10px] leading-3">{node.subtitle}</span>
                     </span>
                   </span>
-                  {active && <span className="absolute -right-1.5 -top-1.5 h-4 w-4 animate-ping rounded-full bg-cyan-300" />}
+                  {node.members && (
+                    <span className="mt-2 grid grid-cols-3 gap-1.5">
+                      {node.members.map((member) => (
+                        <span key={member} className="grid min-h-8 place-items-center rounded border border-flow-data/40 bg-canvas px-0.5 text-center text-[11px] font-semibold text-flow-data">
+                          {member}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {active && <span className="absolute -right-1.5 -top-1.5 h-4 w-4 animate-ping rounded-full bg-action-hover" />}
                 </button>
               );
             })}
@@ -1451,7 +1405,7 @@ export default function InteractivePipeline() {
             {currentNodes.map((node, tokenIndex) => (
               <div
                 key={node.id}
-                className="pointer-events-none absolute grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-cyan-300 shadow-[0_0_26px_rgba(34,211,238,0.95)] transition-[left,top] duration-700 ease-in-out"
+                className="pointer-events-none absolute grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-action-hover shadow-[0_0_26px_rgb(var(--color-accent)_/_0.45)] transition-[left,top] duration-700 ease-in-out"
                 style={{
                   left: node.x + nodeSize(node).width / 2 - 14,
                   top: node.y + nodeSize(node).height / 2 - 14,
@@ -1459,53 +1413,43 @@ export default function InteractivePipeline() {
                 }}
                 aria-hidden="true"
               >
-                <span className="text-[9px] font-bold text-slate-950">{currentNodes.length > 1 ? tokenIndex + 1 : ''}</span>
+                <span className="text-[9px] font-bold text-on-action">{currentNodes.length > 1 ? tokenIndex + 1 : ''}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div id="pipeline-stage-detail" className="bg-slate-950/80 p-4 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-4xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-300">Thành phần đang xem</span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-300">
-                {groupLabels[selectedNode.group]}
-              </span>
-            </div>
-            <h3 className="mt-2 text-2xl font-semibold text-white">{selectedNode.title}</h3>
-            <p className="mt-3 text-base leading-7 text-slate-300">{selectedNode.summary}</p>
-          </div>
-          <span className="w-fit rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium text-slate-300">
-            Bấm thành phần hoặc chọn luồng khác để khám phá
-          </span>
+      <div id="pipeline-stage-detail" className="bg-canvas p-4 sm:p-6">
+        <div className="max-w-4xl">
+          <p className="text-sm font-medium text-accent">{groups.find((group) => group.id === selectedNode.group)?.title}</p>
+          <h3 className="mt-1 text-2xl font-semibold text-ink">{selectedNode.title}</h3>
+          <p className="mt-3 text-base leading-7 text-secondary">{selectedNode.summary}</p>
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.25fr_1fr]">
-          <DetailColumn title="Dữ liệu nhận vào" items={selectedNode.input} />
-          <DetailColumn title="Cách xử lý" items={selectedNode.actions} highlight />
-          <DetailColumn title="Kết quả đầu ra" items={selectedNode.output} />
+          <DetailColumn title="Input" items={selectedNode.input} />
+          <DetailColumn title="Processing" items={selectedNode.actions} highlight />
+          <DetailColumn title="Output" items={selectedNode.output} />
         </div>
 
         <div className="mt-5 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-          <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-cyan-200">
-              <ShieldCheck className="h-4 w-4" /> Dữ liệu minh họa tại thành phần này
+          <div className="rounded-xl border border-accent/20 bg-accent/5 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-accent">
+              <ShieldCheck className="h-4 w-4" /> Ví dụ dữ liệu
             </div>
             <dl className="mt-3 grid gap-3 md:grid-cols-3">
               {selectedNode.sample.map((item) => (
-                <div key={item.key} className="rounded-lg border border-white/10 bg-slate-950/70 px-3 py-3">
-                  <dt className="font-mono text-xs text-cyan-300">{item.key}</dt>
-                  <dd className="mt-1 break-words text-sm leading-6 text-slate-300">{item.value}</dd>
+                <div key={item.key} className="rounded-lg border border-line/70 bg-canvas px-3 py-3">
+                  <dt className="font-mono text-xs text-accent">{item.key}</dt>
+                  <dd className="mt-1 break-words text-sm leading-6 text-secondary">{item.value}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-            <h4 className="text-sm font-semibold text-slate-200">Kết nối trực tiếp</h4>
+          <div className="rounded-xl border border-line/70 bg-surface p-4">
+            <h4 className="text-sm font-semibold text-ink">Kết nối trực tiếp</h4>
             <div className="mt-3">
               <ConnectionList
                 label="Nhận từ"
@@ -1532,7 +1476,7 @@ export default function InteractivePipeline() {
 function Legend({ color, label, dashed = false }: { color: string; label: string; dashed?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <span className={`h-2.5 w-2.5 rounded-full ${color} ${dashed ? 'ring-1 ring-dashed ring-amber-200' : ''}`} />
+      <span className={`h-2.5 w-2.5 rounded-full ${color} ${dashed ? 'ring-1 ring-dashed ring-flow-research' : ''}`} />
       {label}
     </span>
   );
@@ -1540,12 +1484,12 @@ function Legend({ color, label, dashed = false }: { color: string; label: string
 
 function DetailColumn({ title, items, highlight = false }: { title: string; items: string[]; highlight?: boolean }) {
   return (
-    <section className={`rounded-xl border p-4 ${highlight ? 'border-cyan-400/25 bg-cyan-400/5' : 'border-white/10 bg-white/[0.03]'}`}>
-      <h4 className={`text-base font-semibold ${highlight ? 'text-cyan-200' : 'text-slate-200'}`}>{title}</h4>
-      <ul className="mt-3 space-y-3 text-sm leading-6 text-slate-300">
+    <section className={`rounded-xl border p-4 ${highlight ? 'border-accent/25 bg-accent/5' : 'border-line/70 bg-surface'}`}>
+      <h4 className={`text-base font-semibold ${highlight ? 'text-accent' : 'text-ink'}`}>{title}</h4>
+      <ul className="mt-3 space-y-3 text-sm leading-6 text-secondary">
         {items.map((item) => (
           <li key={item} className="flex gap-2">
-            <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${highlight ? 'bg-cyan-300' : 'bg-slate-500'}`} />
+            <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${highlight ? 'bg-action-hover' : 'bg-muted'}`} />
             <span>{item}</span>
           </li>
         ))}
@@ -1576,7 +1520,7 @@ function ConnectionList({
 
   return (
     <div className="mb-3 last:mb-0">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {targets.length ? targets.map((targetId) => {
           const target = nodeById.get(targetId);
@@ -1586,12 +1530,12 @@ function ConnectionList({
               key={`${direction}-${targetId}`}
               type="button"
               onClick={() => onSelect(targetId)}
-              className="rounded-full border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 transition hover:border-cyan-300/50 hover:text-cyan-200"
+              className="rounded-full border border-line/70 bg-surface px-3 py-1.5 text-xs text-secondary transition hover:border-accent/50 hover:text-accent"
             >
               {target.title}
             </button>
           );
-        }) : <span className="text-xs text-slate-600">Không có</span>}
+        }) : <span className="text-xs text-muted">Không có</span>}
       </div>
     </div>
   );

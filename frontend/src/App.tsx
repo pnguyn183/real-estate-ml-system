@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Activity, Building2, Database, Gauge, Loader2 } from 'lucide-react';
 import AuthPanel from './components/AuthPanel';
-import Header from './components/Header';
+import Header, { type Theme } from './components/Header';
 import ModelInfo from './components/ModelInfo';
 import PredictionForm from './components/PredictionForm';
 import ResultsDisplay from './components/ResultsDisplay';
@@ -24,8 +24,18 @@ import {
 } from './api/client';
 
 const MODEL_REFRESH_INTERVAL_MS = 30_000;
+const THEME_STORAGE_KEY = 'real-estate-theme';
+
+function getInitialTheme(): Theme {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 export default function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -36,6 +46,15 @@ export default function App() {
   const [publicView, setPublicView] = useState<'demo' | 'access'>('demo');
 
   const canViewModel = user?.role === 'manager' || user?.role === 'admin';
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // The switch still applies when storage is unavailable.
+    }
+  }, [theme]);
 
   useEffect(() => {
     async function loadSession() {
@@ -113,13 +132,22 @@ export default function App() {
     }
   }
 
+  const header = (
+    <Header
+      user={user}
+      onLogout={handleLogout}
+      theme={theme}
+      onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+    />
+  );
+
   if (checkingSession) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-950">
-        <Header />
+      <div className="min-h-screen bg-canvas text-ink">
+        {header}
         <main className="grid min-h-[calc(100vh-73px)] place-items-center">
           <div className="panel flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-cyan-700" />
+            <Loader2 className="h-5 w-5 animate-spin text-accent" />
             <span className="text-sm font-medium">Checking session...</span>
           </div>
         </main>
@@ -129,8 +157,8 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-950">
-        <Header />
+      <div className="min-h-screen bg-canvas text-ink">
+        {header}
         {publicView === 'demo' ? (
           <SystemDemo onOpenWorkspace={() => setPublicView('access')} />
         ) : (
@@ -138,7 +166,7 @@ export default function App() {
             <div className="mx-auto max-w-5xl px-4 pt-6">
               <button
                 type="button"
-                className="text-sm font-medium text-cyan-700 hover:text-cyan-900"
+                className="text-sm font-medium text-accent hover:underline"
                 onClick={() => setPublicView('demo')}
               >
                 &larr; Quay lại demo hệ thống
@@ -152,8 +180,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
-      <Header user={user} onLogout={handleLogout} />
+    <div className="min-h-screen bg-canvas text-ink">
+      {header}
       <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
         <section className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -167,18 +195,18 @@ export default function App() {
         <section className="space-y-6">
           {loading && (
             <div className="panel flex items-center gap-3">
-              <Loader2 className="h-5 w-5 animate-spin text-cyan-700" />
+              <Loader2 className="h-5 w-5 animate-spin text-accent" />
               <span className="text-sm font-medium">Calculating prediction...</span>
             </div>
           )}
-          {error && <div className="panel border-red-200 bg-red-50 text-sm text-red-700">{error}</div>}
+          {error && <div className="panel border-danger/35 bg-danger/10 text-sm text-danger">{error}</div>}
           {prediction ? (
             <ResultsDisplay result={prediction} />
           ) : (
             <div className="panel flex min-h-72 flex-col items-center justify-center text-center">
-              <Building2 className="mb-4 h-12 w-12 text-cyan-700" />
+              <Building2 className="mb-4 h-12 w-12 text-accent" />
               <h2 className="text-xl font-semibold">Real estate valuation workspace</h2>
-              <p className="mt-2 max-w-md text-sm text-slate-600">
+              <p className="mt-2 max-w-md text-sm text-secondary">
                 Enter property features to estimate the listing price from the trained model.
               </p>
             </div>

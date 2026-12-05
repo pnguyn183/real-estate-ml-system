@@ -1,16 +1,11 @@
+import { useEffect, useState } from 'react';
 import {
   Activity,
-  ArrowDown,
-  ArrowRight,
-  Bot,
-  CheckCircle2,
+  ChevronDown,
   CircleAlert,
-  CloudCog,
   Gauge,
+  List,
   LogIn,
-  PauseCircle,
-  RotateCcw,
-  ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
 import {
@@ -26,193 +21,216 @@ interface SystemDemoProps {
 }
 
 const signals = [
-  { name: 'Lưu lượng', value: 'bản ghi/giây', description: 'Nhu cầu gửi vào và lượng hệ thống thực sự nhận.', icon: Activity },
-  { name: 'Độ trễ đuôi', value: 'p95', description: '95% tác vụ hoàn thành không chậm hơn giá trị này.', icon: Gauge },
-  { name: 'Lỗi', value: 'tỷ lệ lỗi', description: 'Bao nhiêu tác vụ thất bại, retry hoặc bị từ chối.', icon: CircleAlert },
-  { name: 'Bão hòa', value: 'độ tồn đọng + CPU/RAM', description: 'Hàng đợi và tài nguyên cho biết hệ thống đang “đầy” tới đâu.', icon: TriangleAlert },
+  { name: 'Ingress & Throughput', description: 'Số bản ghi tiếp nhận và xử lý mỗi giây.', icon: Activity },
+  { name: 'p95 Latency', description: '95% bản ghi được đo hoàn thành trong thời gian bằng hoặc thấp hơn mức này.', icon: Gauge },
+  { name: 'Error Rate', description: 'Tỷ lệ bản ghi lỗi hoặc không hợp lệ trong lần đo.', icon: CircleAlert },
+  { name: 'Kafka Lag & CPU/RAM', description: 'Số bản ghi tồn đọng và mức sử dụng tài nguyên của host, VM hoặc container.', icon: TriangleAlert },
 ];
+
+const sections = [
+  { id: 'overview', label: 'Tổng quan' },
+  { id: 'system-flow', label: 'Luồng kiến trúc' },
+  { id: 'telemetry', label: 'Chỉ số vận hành' },
+  { id: 'feedback-control', label: 'Agent cân bằng tải' },
+  { id: 'experiments', label: 'Kết quả thực nghiệm' },
+  { id: 'next-steps', label: 'Hướng phát triển' },
+];
+
+const lifecycleSteps = [
+  {
+    stage: 'Quan sát',
+    title: `RAM khả dụng ${lifecycleEvidence.stop.hostRamAvailable}`,
+    description: `${lifecycleEvidence.stop.model} đọc số liệu bộ nhớ máy chủ và chọn dừng mongo-express.`,
+  },
+  {
+    stage: 'Thực thi',
+    title: 'Dừng mongo-express',
+    description: 'Safety Guard kiểm tra quyền, phụ thuộc và bộ nhớ. Actuator gọi Docker để dừng container.',
+  },
+  {
+    stage: 'Khôi phục',
+    title: 'Khởi động lại container',
+    description: `Khi RAM khả dụng đạt ${lifecycleEvidence.start.hostRamAvailable}, ${lifecycleEvidence.start.model} chọn bật lại dịch vụ. Sau khi kiểm tra lại bộ nhớ, Actuator khởi động đúng container ID.`,
+  },
+  {
+    stage: 'Kiểm tra sau khôi phục',
+    title: `Kafka Lag = ${lifecycleEvidence.recovery.kafkaLag}`,
+    description: `Pipeline tiếp tục xử lý ở tải thấp. ${lifecycleEvidence.recovery.windows} cửa sổ đo liên tiếp có thông lượng dương và p95 ${lifecycleEvidence.recovery.latencyP95}.`,
+  },
+];
+
+function SectionNavigation() {
+  const [initiallyOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  const [currentSection, setCurrentSection] = useState(() => window.location.hash.slice(1) || 'overview');
+
+  useEffect(() => {
+    const updateSection = () => setCurrentSection(window.location.hash.slice(1) || 'overview');
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    window.addEventListener('hashchange', updateSection);
+    return () => window.removeEventListener('hashchange', updateSection);
+  }, []);
+
+  return (
+    <aside className="sticky top-0 z-20 border-b border-line/70 bg-surface lg:static lg:z-auto lg:border-b-0 lg:border-r">
+      <details open={initiallyOpen} className="group px-4 py-3 lg:sticky lg:top-0 lg:px-3 lg:py-6">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+          <List className="h-4 w-4 text-accent" aria-hidden="true" />
+          Mục lục
+          <ChevronDown className="ml-auto h-4 w-4 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <nav aria-label="Điều hướng các mục" className="mt-2">
+          <ul className="space-y-1">
+            {sections.map(({ id, label }) => (
+              <li key={id}>
+                <a
+                  href={`#${id}`}
+                  aria-current={currentSection === id ? 'location' : undefined}
+                  onClick={(event) => {
+                    if (!window.matchMedia('(min-width: 1024px)').matches) {
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                    }
+                  }}
+                  className={`block rounded-r-lg border-l-2 px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${currentSection === id
+                    ? 'border-accent bg-accent/10 text-accent'
+                    : 'border-transparent text-secondary hover:bg-subtle hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </details>
+    </aside>
+  );
+}
 
 export default function SystemDemo({ onOpenWorkspace }: SystemDemoProps) {
   return (
-    <main className="bg-slate-950 text-slate-100">
-      <section className="relative overflow-hidden border-b border-white/10">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(8,145,178,0.22),_transparent_45%)]" />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-24">
-          <div>
-            <p className="mb-4 inline-flex rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
-              HomeNest · Demo vận hành
-            </p>
+    <main className="bg-canvas text-ink lg:grid lg:grid-cols-[12rem_minmax(0,1fr)]">
+      <SectionNavigation />
+      <div className="min-w-0">
+        <section id="overview" className="relative scroll-mt-20 lg:scroll-mt-4 overflow-hidden border-b border-line/70">
+          <div className="absolute inset-0 overview-glow" />
+          <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
             <h2 className="max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl">
-              Biến luồng tin đăng thành dữ liệu có thể xử lý, quan sát và điều tiết.
+              Xử lý tin đăng và dự đoán giá bất động sản
             </h2>
-            <p className="mt-5 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
-              HomeNest là nền tảng xử lý dữ liệu bất động sản được tự triển khai bằng Docker Compose. Dữ liệu từ các bộ đọc nguồn được đưa về một cấu trúc chung và gửi theo URL vào cụm Kafka ba broker. Ba Processor trong cùng nhóm lần lượt lưu bản gốc, chuẩn hóa giá/diện tích, bổ sung thông tin địa lý, kiểm tra hợp lệ, trùng lặp và bất thường giá trước khi ghi mới hoặc cập nhật MongoDB. Nếu tin đăng thiếu trường nhưng còn văn bản nguồn, hệ thống gửi yêu cầu bất đồng bộ tới Agent trích xuất, kiểm tra cấu trúc và bằng chứng rồi đưa kết quả về Processor xác thực lần cuối.
-            </p>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400 sm:text-base">
-              Dữ liệu hợp lệ, không mang cờ kiểm thử được dịch vụ huấn luyện riêng sử dụng để tạo mô hình dự đoán giá; FastAPI có xác thực phục vụ dự đoán cho giao diện React. Prometheus và Grafana thu, hiển thị chỉ số từ bộ lấy dữ liệu nguồn, ba Processor, dịch vụ huấn luyện, Agent trích xuất và Stress Agent. Riêng số liệu điều tiết được đọc trực tiếp từ vị trí đọc/ghi Kafka, chỉ số Processor và tài nguyên Docker/VM/máy chủ để tính lưu lượng, p95, lỗi, độ tồn đọng cùng CPU/RAM theo đúng phạm vi. Agent dùng số liệu này để đề xuất tốc độ nhận, quyền huấn luyện, tài nguyên và vòng đời dịch vụ phụ; bộ kiểm tra an toàn xác minh giới hạn, quan hệ phụ thuộc, thời gian chờ, RAM và trạng thái xử lý hàng đợi trước khi thi hành.
+            <p className="mt-5 max-w-3xl text-base leading-7 text-secondary sm:text-lg">
+              Source Adapters đưa tin đăng vào Kafka theo schema chung. Processor kiểm tra và bổ sung dữ liệu trước khi lưu vào MongoDB. Model Trainer huấn luyện mô hình từ dữ liệu đủ điều kiện. FastAPI phục vụ dự đoán giá chào bán.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#system-flow" className="rounded bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-300">
+              <a href="#system-flow" className="rounded bg-action px-5 py-3 text-sm font-semibold text-on-action hover:bg-action-hover">
                 Xem luồng hệ thống
               </a>
               <button
                 type="button"
                 onClick={onOpenWorkspace}
-                className="inline-flex items-center gap-2 rounded border border-white/20 px-5 py-3 text-sm font-semibold hover:bg-white/10"
+                className="inline-flex items-center gap-2 rounded border border-line px-5 py-3 text-sm font-semibold hover:bg-subtle"
               >
                 <LogIn className="h-4 w-4" /> Mở khu vực dự đoán
               </button>
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-300">Năng lực vận hành</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
-                <ShieldCheck className="h-3.5 w-3.5" /> Đã đối chiếu thực nghiệm
-              </span>
-            </div>
-            <div className="mt-6 space-y-4">
-              <StatusRow label="Thu thập số liệu liên tục" status="Đã vận hành 2 giờ" tone="success" />
-              <StatusRow label="Điều phối vòng đời container" status="Đã xác nhận dừng · bật" tone="success" />
-              <StatusRow label="Vòng điều tiết của Agent" status="Đã vận hành qua bộ kiểm tra an toàn" tone="success" />
-              <StatusRow label="Dự báo tải" status="Đã đánh giá ngoại tuyến · chuẩn bị tích hợp điều khiển" tone="neutral" />
+        </section>
+
+        <section id="system-flow" className="mx-auto max-w-[1500px] scroll-mt-20 lg:scroll-mt-4 px-4 py-12 sm:px-6">
+          <SectionTitle title="Luồng kiến trúc hoạt động của hệ thống" />
+          <InteractivePipeline />
+        </section>
+
+        <section id="telemetry" className="scroll-mt-20 lg:scroll-mt-4 border-y border-line/70 bg-subtle/45">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <SectionTitle title="Chỉ số vận hành" />
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {signals.map(({ name, description, icon: Icon }) => (
+                <article key={name} className="rounded-xl border border-line/70 bg-surface p-5">
+                  <h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />{name}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
+                </article>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section id="system-flow" className="mx-auto max-w-[1500px] px-4 py-16">
-        <SectionTitle eyebrow="Từ đầu vào đến kết quả" title="Dữ liệu đi qua hệ thống như thế nào?" />
-        <InteractivePipeline />
-      </section>
-
-      <section className="border-y border-white/10 bg-white/[0.025]">
-        <div className="mx-auto max-w-7xl px-4 py-16">
-          <SectionTitle eyebrow="Bốn tín hiệu vận hành" title="Hệ thống nhận biết tải tăng bằng gì?" />
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {signals.map(({ name, value, description, icon: Icon }) => (
-              <article key={name} className="rounded-xl border border-white/10 bg-slate-950/60 p-5">
-                <Icon className="h-5 w-5 text-cyan-300" />
-                <p className="mt-4 text-xs font-semibold uppercase tracking-widest text-cyan-300">{value}</p>
-                <h3 className="mt-1 text-lg font-semibold">{name}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-              </article>
+        <section id="feedback-control" className="mx-auto max-w-7xl scroll-mt-20 lg:scroll-mt-4 px-4 py-12 sm:px-6">
+          <SectionTitle title="Agent điều phối cân bằng tải" />
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-secondary">
+            LLM Feedback Control Agent dùng số liệu vận hành để đề xuất tốc độ tiếp nhận, quyền huấn luyện và thao tác trên dịch vụ phụ trợ. Safety Guard kiểm tra từng quyết định trước khi Actuator thực thi.
+          </p>
+          <h3 className="mt-7 text-lg font-semibold">Thực nghiệm dừng và khởi động lại mongo-express</h3>
+          <p className="mt-1 text-sm text-muted">{lifecycleEvidence.date} · Tải thấp có kiểm soát</p>
+          <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {lifecycleSteps.map(({ stage, title, description }, index) => (
+              <li key={stage} className="rounded-xl border border-line/70 bg-surface p-4">
+                <p className="flex items-center gap-2 text-sm font-medium text-accent">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs" aria-hidden="true">{index + 1}</span>
+                  {stage}
+                </p>
+                <h4 className="mt-3 text-base font-semibold text-ink">{title}</h4>
+                <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
+              </li>
             ))}
-          </div>
-          <p className="mt-5 text-sm text-slate-400">Các chỉ số CPU/RAM được gắn phạm vi đo — máy chủ, VM hoặc container — để bộ điều khiển diễn giải và hành động chính xác.</p>
-        </div>
-      </section>
+          </ol>
+          <EvidenceSource path={lifecycleEvidence.source} />
+        </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16">
-        <SectionTitle eyebrow="Một chu trình đã được kiểm chứng" title="Agent đã quan sát và hành động ra sao?" />
-        <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-400">
-          Thực nghiệm chức năng sử dụng tải kiểm thử có kiểm soát. Agent đưa ra hai quyết định vòng đời riêng biệt; bộ kiểm tra an toàn xác thực quyền, quan hệ phụ thuộc và điều kiện RAM trước khi thi hành.
-        </p>
-        <div className="mt-10 grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:items-stretch">
-          <TimelineCard icon={Bot} step="Quan sát" title="RAM khả dụng 9,73%" body="Gemini 3.6 Flash chọn dừng mongo-express, một dịch vụ không thiết yếu cho luồng xử lý." />
-          <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
-          <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
-          <TimelineCard icon={PauseCircle} step="Bảo vệ" title="Chờ điều kiện an toàn" body="Tạm ngưng phát tải mới và xác thực thời hạn quyết định, quan hệ phụ thuộc cùng ngưỡng RAM trước khi thi hành." />
-          <ArrowDown className="mx-auto h-5 w-5 text-slate-600 lg:hidden" />
-          <ArrowRight className="m-auto hidden h-5 w-5 text-slate-600 lg:block" />
-          <TimelineCard icon={RotateCcw} step="Khôi phục" title="RAM khả dụng 11,67%" body="Mô hình Gemini dự phòng chọn bật lại đúng container; hệ thống tiếp tục ở 0,2 bản ghi/giây và kết thúc với độ tồn đọng bằng 0." />
-        </div>
-        <div className="mt-6 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-5 text-sm leading-6 text-cyan-100">
-          <strong>Phạm vi thực nghiệm:</strong> lượt chạy xác nhận chu trình quan sát → quyết định → kiểm tra an toàn → thực thi → khôi phục. Phép thử đối chứng A/B khi quá tải sử dụng cùng kịch bản tải, seed và tài nguyên.
-        </div>
-        <EvidenceSource path={lifecycleEvidence.source} />
-      </section>
-
-      <section className="border-y border-white/10 bg-white/[0.025]">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-2">
-          <div>
-            <SectionTitle eyebrow="Quan sát liên tục" title="Hệ thống đã thu được những số liệu nào?" />
-            <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-              {telemetryEvidence.map((item) => (
-                <div key={item.label} className="rounded-xl border border-white/10 bg-slate-950/60 p-4">
-                  <p className="text-2xl font-semibold text-cyan-200">{item.value}</p>
-                  <p className="mt-1 text-sm font-medium">{item.label}</p>
-                  <p className="mt-2 text-xs leading-5 text-slate-400">{item.explanation}</p>
+        <section id="experiments" className="scroll-mt-20 lg:scroll-mt-4 border-y border-line/70 bg-subtle/45">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <SectionTitle title="Kết quả thực nghiệm" />
+            <div className="mt-6 grid gap-8 xl:grid-cols-2">
+              <article>
+                <h3 className="text-lg font-semibold">Thu thập telemetry trong phiên hai giờ</h3>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {telemetryEvidence.map((item) => (
+                    <div key={item.label} className="rounded-xl border border-line/70 bg-surface p-4">
+                      <p className="text-2xl font-semibold text-accent">{item.value}</p>
+                      <p className="mt-1 text-sm font-medium">{item.label}</p>
+                      <p className="mt-2 text-xs leading-5 text-muted">{item.explanation}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+                <EvidenceSource path={evidenceFiles.telemetry} />
+              </article>
+              <article>
+                <h3 className="text-lg font-semibold">Đối chứng với Rule-Based Controller</h3>
+                <p className="mt-1 text-sm text-muted">Cụm đầy đủ, ngày 21/09/2026. Lượt đối chứng chạy với bộ điều khiển tắt.</p>
+                <dl className="mt-4 space-y-3">
+                  {ruleControllerEvidence.map((row) => (
+                    <div key={row.metric} className="flex items-center justify-between gap-4 rounded-lg border border-line/70 bg-surface px-4 py-3">
+                      <dt className="text-sm text-secondary">{row.metric}</dt>
+                      <dd className={`text-right text-sm font-semibold ${row.direction === 'lower' ? 'text-success' : 'text-secondary'}`}>{row.change}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <EvidenceSource path={evidenceFiles.controller} />
+              </article>
             </div>
-            <EvidenceSource path={evidenceFiles.telemetry} />
           </div>
-          <div>
-            <SectionTitle eyebrow="Kết quả đối chứng" title="Hiệu quả điều tiết và đánh đổi vận hành" />
-            <div className="mt-8 space-y-3">
-              {ruleControllerEvidence.map((row) => (
-                <div key={row.metric} className="flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-slate-950/60 px-4 py-3">
-                  <span className="text-sm text-slate-300">{row.metric}</span>
-                  <span className={row.direction === 'lower' ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-200'}>{row.change}</span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-sm leading-6 text-slate-400">
-              Kết quả A/B này đo bộ điều khiển theo luật. Cơ chế giới hạn tiếp nhận ưu tiên hạ độ tồn đọng và p95 bằng cách kiểm soát lượng nhận, vì vậy thông lượng và phần tải vượt ngưỡng được trình bày đồng thời.
-            </p>
-            <EvidenceSource path={evidenceFiles.controller} />
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16">
-        <SectionTitle eyebrow="Tổng kết năng lực" title="Năng lực đã xác nhận và lộ trình phát triển" />
-        <div className="mt-10 grid gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-6">
-            <h3 className="flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-5 w-5" /> Năng lực đã xác nhận</h3>
-            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-              <li>• Luồng Kafka → Processor → MongoDB hoạt động và có số liệu giám sát.</li>
-              <li>• Bộ điều khiển theo luật có thể giảm tải và xử lý hết hàng đợi.</li>
-              <li>• Agent đã dừng/bật lại container trong một thử nghiệm có bộ kiểm tra an toàn.</li>
-              <li>• Dự báo 5 và 10 phút vượt mốc giữ nguyên giá trị gần nhất trên một phiên tải kiểm thử hai giờ.</li>
-            </ul>
-          </div>
-          <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-6">
-            <h3 className="flex items-center gap-2 font-semibold text-cyan-200"><CloudCog className="h-5 w-5" /> Lộ trình nâng cấp</h3>
-            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-              <li>• Đánh giá đối chứng A/B khi quá tải cho Agent với cùng kịch bản tải, seed và tài nguyên.</li>
-              <li>• Kết nối dự báo 5–10 phút vào bộ điều khiển theo từng giai đoạn có kiểm tra an toàn.</li>
-              <li>• Mở rộng bộ đánh giá trích xuất thành tập dữ liệu có hai người gán nhãn và bước phân xử.</li>
-              <li>• Đánh giá mô hình giá trên bộ dữ liệu độc lập để đo khả năng tổng quát hóa.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
+        <section id="next-steps" className="mx-auto max-w-7xl scroll-mt-20 lg:scroll-mt-4 px-4 py-12 sm:px-6">
+          <SectionTitle title="Hướng phát triển" />
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-secondary">
+            Trên tập kiểm thử trích từ phiên tải hai giờ, mô hình dự báo trước 5 và 10 phút cho sai số thấp hơn phương pháp giữ nguyên giá trị gần nhất. Kết quả hiện ở giai đoạn đánh giá offline.
+          </p>
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-secondary">
+            <li>Đánh giá khả năng duy trì tỷ lệ phục vụ khi LLM điều tiết ở tải cao.</li>
+            <li>Thử tích hợp Load Forecast vào bộ điều khiển với Safety Guard.</li>
+            <li>Đánh giá Extraction Agent trên dữ liệu có hai người gán nhãn độc lập.</li>
+            <li>Đánh giá khả năng tổng quát hóa của mô hình giá trên tập dữ liệu độc lập.</li>
+          </ul>
+        </section>
+      </div>
     </main>
   );
 }
 
-function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
-  return (
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">{eyebrow}</p>
-      <h2 className="mt-2 max-w-3xl text-3xl font-semibold">{title}</h2>
-    </div>
-  );
-}
-
-function TimelineCard({ icon: Icon, step, title, body }: { icon: typeof Bot; step: string; title: string; body: string }) {
-  return (
-    <article className="rounded-xl border border-white/10 bg-white/[0.04] p-5">
-      <Icon className="h-5 w-5 text-cyan-300" />
-      <p className="mt-4 text-xs font-semibold uppercase tracking-widest text-cyan-300">{step}</p>
-      <h3 className="mt-1 font-semibold">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-slate-400">{body}</p>
-    </article>
-  );
-}
-
-function StatusRow({ label, status, tone }: { label: string; status: string; tone: 'success' | 'warning' | 'neutral' }) {
-  const toneClass = tone === 'success' ? 'text-emerald-300' : tone === 'warning' ? 'text-amber-200' : 'text-slate-400';
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3 text-sm last:border-0 last:pb-0">
-      <span className="text-slate-300">{label}</span>
-      <span className={`text-right font-semibold ${toneClass}`}>{status}</span>
-    </div>
-  );
+function SectionTitle({ title }: { title: string }) {
+  return <h2 className="max-w-3xl text-2xl font-semibold sm:text-3xl">{title}</h2>;
 }
 
 function EvidenceSource({ path }: { path: string }) {
-  return <p className="mt-4 break-all font-mono text-[11px] leading-5 text-slate-500">Nguồn: {path}</p>;
+  return <p className="mt-4 break-all font-mono text-xs leading-5 text-muted">{path}</p>;
 }
