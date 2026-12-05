@@ -1,269 +1,330 @@
-# Real Estate Price Prediction System
+# HomeNest — Cổng thông tin bất động sản và phân tích giá
 
-The `main` branch is the reporting baseline for the property-price pipeline and
-its two optional agents: **stress generation** and **AI extraction**. See the
-[architecture](docs/ARCHITECTURE.md) for their scope and integration.
-Traffic regulation and Docker resource-control development belong on `dev` and
-are not included in this baseline.
+HomeNest là ứng dụng **Streamlit + FastAPI** phục vụ tìm kiếm, đăng bán/cho thuê, quản lý tin và tham khảo giá bất động sản. Khách hàng sử dụng Customer Portal; quản trị viên sử dụng khu vực quản lý tài khoản, kiểm duyệt tin, nguồn giá và hỗ trợ.
 
-Python/Kafka/MongoDB/scikit-learn pipeline with an authenticated FastAPI API and
-React frontend. The supported deployment is a single-host Docker Compose stack
-for local development and validation. Kafka runs as three ZooKeeper-mode
-brokers with replicated, partitioned topics; the brokers still share one host
-and are not production host-level HA.
+Repository còn chứa một **pipeline dữ liệu và Machine Learning riêng**, gồm Kafka, MongoDB, xử lý dữ liệu, huấn luyện và API dự báo. Các chức năng dự báo ML được tích hợp vào trang Định giá của Streamlit; API, dữ liệu và xác thực ML vẫn tách biệt. Chạy HomeNest không bắt buộc khởi động pipeline ML.
 
-## Runtime flow
+**Tích hợp model export 20/11/2026:** trang định giá khách hàng dùng phương pháp ML qua Data Gateway và khóa dịch vụ riêng. Chạy `python scripts/run_export_ml.py` để dùng đúng artifact đã kiểm checksum và mã inference đi kèm export; không cần chạy trainer. Hướng dẫn Windows/Docker, bản đồ nguồn dữ liệu, kết quả kiểm thử và giới hạn dữ liệu thực tế nằm trong [HOMENEST_DATA_MODEL_INTEGRATION.md](docs/HOMENEST_DATA_MODEL_INTEGRATION.md).
 
-```text
-Alonhadat / Homedy (opt-in); Guland adapter disabled pending permission/review
-  -> source-specific adapters -> canonical listing schema v2
-  -> scripts/auto_scrape.py + scraper/kafka_producer.py
-  -> Kafka cluster (real_estate_raw, 3 partitions, RF=3)
-  -> processor workers (one consumer group, three instances)
-  -> MongoDB listings_raw + training_features
-  -> scripts/auto_train.py
-  -> artifacts/models/price_model.joblib
-  -> FastAPI :8000
-  -> React/Nginx :3000
+Tài liệu được đối chiếu với source và cấu hình trong working tree nhánh `streamlit`. Các chức năng có code, phụ thuộc cần cấu hình và phần chưa hoàn tất được phân biệt bên dưới.
+
+## 1. Ba thư mục của hệ thống
+
+```
+final/
+├── gd_Streamlit/                             # THƯ MỤC NÀY: web HomeNest (giao diện, API, agent duyệt/rà soát tin)
+├── real-estate-pipeline/                     # Thu thập tin → Kafka → MongoDB → huấn luyện model (Docker)
+└── real-estate-price-model-20261120_092027/  # Model đã xuất, chỉ đọc, kiểm tra bằng SHA256SUMS
 ```
 
-The separate legacy predictor also loads the model on port 8002, but the UI
-does not call it. It is unauthenticated and published on the host; keep access
-restricted to a trusted development network.
+| Thành phần | Web HomeNest (`gd_Streamlit`) | Pipeline (`../real-estate-pipeline`) |
+|---|---|---|
+| Giao diện | Streamlit: `web.py` → `app.py`, package `homenest/portal/` | Không có giao diện riêng |
+| API | `api.py` → `homenest/api/`, dưới `/api/v1/...` | `modeling/api.py`: `/auth/...`, `/predict` |
+| Dữ liệu | JSON, ảnh và các kho SQLite trong `HOMENEST_DATA_DIR` | MongoDB, Kafka, artifacts |
+| Tin đăng | Tin thành viên + tin thị trường tự nạp từ MongoDB mỗi 30 phút | Crawler alonhadat/homedy |
+| Định giá ML | Gọi model đã xuất qua `scripts/run_export_ml.py --port 8011` | Huấn luyện model mới |
+| Cách chạy | `run_local.py` | `docker compose` trong thư mục pipeline |
 
-The optional AI fallback is asynchronous: difficult records go from a Processor
-to `real_estate_ai_input`, the external-API `ai-agent`, then
-`real_estate_ai_results`, and back to a Processor for validation and MongoDB
-persistence. Structured records continue through the deterministic path without
-an LLM. The agent writes extraction/cache state, not training features directly.
+Tin HomeNest không tự đồng bộ sang MongoDB. Tài khoản, token và vai trò ML không cấp quyền HomeNest, dù cả hai giao diện cùng ở trong một ứng dụng Streamlit. Mỗi API xác thực riêng; HomeNest không gửi token tài khoản HomeNest tới API ML.
 
-The deterministic `stress-agent` publishes clearly tagged synthetic data to
-`real_estate_stress_raw`. The same three Processors route it to
-`real_estate_stress_db`, never the primary training database. Primary Mongo
-training queries, manual/JSON training, model training and dataset export also
-exclude synthetic markers. Stress traffic shares worker/broker capacity and can
-slow real ingestion; database isolation is not workload isolation.
+```mermaid
+flowchart LR
+    Customer[Khách hàng / Admin] --> Web[HomeNest Streamlit]
+    Web --> HomeAPI[FastAPI HomeNest]
+    Web --> HomeData[JSON / ảnh / SQLite HomeNest]
+    HomeAPI --> HomeData
+    HomeAPI --> Valuation[Trung vị / đối chiếu vi mô]
 
-Crawler, Processor, trainer and both agent metrics are scraped by Prometheus.
-Grafana provisions Pipeline, Agent Operations and Source Ingestion dashboards.
-There is no Spark, physical Bronze/Silver/Gold lake, relational DB,
-ELK, Jaeger, Alertmanager or Kubernetes deployment in this repository.
-
-For the complete implementation map and detailed Mermaid diagrams, see
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
-[flow_diagram.md](flow_diagram.md).
-
-Use the [Gemini pipeline verifier](scripts/verify_gemini_pipeline.py) to record
-actual provider input/output and final-storage evidence before a demo.
-One synthetic record was verified through the real Gemini API on 2026-09-24;
-this does not establish dataset-wide extraction accuracy. The earlier
-[verification history](docs/PROJECT_STATUS.md) remains dated historical evidence.
-Batdongsan is no longer selectable by the crawler.
-
-## Repository structure
-
-```text
-modeling/       FastAPI, auth, model training/inference and Dockerfiles
-agents/         External-API extraction worker, result handler, stress generator and safety
-processing/     Kafka consumer, normalization, enrichment and anomaly review
-scraper/        Three source adapters, bounded HTTP, canonical Kafka producer
-scripts/        scheduled scraper/trainer and health helper
-frontend/       React/TypeScript/Vite source and Nginx image
-monitoring/     Prometheus config, alert rules and Grafana provisioning
-utils/tests/    Python unit tests
-docs/           Architecture, schema, operations, targets and audits
+    Sources[Nguồn được cấu hình] --> Scraper[Scraper khi được bật]
+    Scraper --> Kafka[Kafka]
+    Kafka --> Processor[Processor]
+    Processor --> Mongo[MongoDB]
+    Mongo --> Trainer[Huấn luyện]
+    Trainer --> Artifacts[Model artifacts]
+    Artifacts --> MLAPI[API ML]
+    Web -->|ML_PREDICTION_API_URL + ML bearer token| MLAPI
 ```
 
-## Quick start
+Không phải mọi thao tác Streamlit đều gọi HTTP API: editor và một số chức năng nội dung sử dụng trực tiếp storage/service HomeNest trên server.
 
-```bash
-docker compose config --quiet
-docker compose build --no-cache
-docker compose up -d
-docker compose ps
-```
+## 2. Chức năng HomeNest hiện có
 
-The 19-service Compose configuration includes one completed `kafka-init` job.
-It provisions seven application topics with three partitions, replication
-factor three and minimum ISR two. The three Processors share
-`real_estate_training_pipeline` and subscribe to raw, stress-raw and AI-result
-topics. The AI worker uses `real_estate_ai_extraction` for AI requests.
+### Customer Portal
 
-Live crawling, both agents and AI routing are disabled by default: no `.env`, model selection
-or LLM API key is needed for ordinary startup. See
-[deployment configuration](DEPLOYMENT.md#optional-agent-configuration) for
-deliberate, bounded enablement. Agent health/metrics ports 8006/8007 are
-Compose-network-only, not published host endpoints.
+| Nhóm chức năng | Hành vi đã triển khai |
+|---|---|
+| Tổng quan | Lời chào, tìm nhanh, đăng tin/định giá, thống kê tin thuộc tài khoản, yêu thích, gợi ý và định giá đã lưu |
+| Khám phá | Từ khóa, mua/thuê, loại tài sản, catalog tỉnh/thành và phường/xã, khoảng giá/diện tích, số phòng, sắp xếp, phân trang |
+| Chi tiết và bản đồ | Ảnh, giá chào, đơn giá, mô tả, địa chỉ, tọa độ có sẵn và ghi chú độ chính xác; ảnh minh họa được gắn nhãn |
+| Yêu thích và so sánh | Lưu tin; so sánh tối đa 4 tin công khai, ghi riêng đơn vị bán/thuê và kỳ thuê |
+| Định giá | Phân tích giá chào bán hiện có; công cụ **Định giá và lưu**; đối chiếu vị trí vi mô |
+| Lịch sử và PDF | Chủ động lưu snapshot, tìm/lọc, chi tiết, xóa có xác nhận, định giá lại và tải PDF tiếng Việt |
+| Tin của tôi | Tạo/sửa/xóa tin thuộc quyền, lọc trạng thái, xem nhận xét dành cho chủ tin và lịch sử quyết định |
+| Tìm kiếm đã lưu | Tạo, đặt tên, sửa, xóa và chạy lại bộ lọc |
+| Thông báo | Tin mới phù hợp sau khi công khai, đánh dấu đã đọc, chống lặp theo tài khoản/bộ lọc/tin |
+| Liên hệ và phản ánh | Gửi yêu cầu cho người đăng hoặc HomeNest, xem hộp thư/lịch sử; phản ánh tin vào hàng chờ Admin |
+| Tài khoản và cộng đồng | Hồ sơ, ảnh đại diện, sở thích, đổi mật khẩu nội bộ, thu hồi phiên, đăng xuất; giữ Diễn đàn, Dịch vụ, Thiết kế và Mặt bằng giá |
 
-Open:
+Thông báo tìm kiếm được cập nhật khi mở Tổng quan/Thông báo; chưa có gửi email cho saved search. Hộp thư là yêu cầu được lưu, chưa phải chat thời gian thực hoặc quy trình SLA hỗ trợ.
 
-- Frontend: `http://localhost:3000`
-- API docs: `http://localhost:8000/docs`
-- Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3001` (local Compose credentials)
-- Mongo Express: `http://localhost:8081` (basic auth)
+Kiến trúc, API, schema, kiểm thử và giới hạn của phần mới: [Customer Portal implementation](docs/architecture/CUSTOMER_PORTAL_IMPLEMENTATION.md).
 
-Kafka host listeners are `localhost:9092`, `localhost:9093` and
-`localhost:9094`; processor metrics are exposed on ports 8003, 8004 and 8005.
+### Khu vực quản trị
 
-## Three-source ingestion
+- Quản lý tài khoản User, trạng thái hoạt động, hồ sơ và cấp lại mật khẩu theo quyền.
+- Quản lý danh mục; duyệt tin mới/tin chỉnh sửa qua Publication Review.
+- Rà soát tin tương tự, mâu thuẫn, bằng chứng giá và lịch sử quyết định.
+- Quản lý nguồn giá tham khảo, dữ kiện vi mô đã xác minh và yêu cầu rà soát lại.
+- Tiếp nhận hỗ trợ, feedback và đọc hàng chờ phản ánh từ Customer Portal.
 
-Latest crawl reliability review and fixes:
-[Crawl stability (2026-09-22)](docs/CRAWL_STABILITY.md). Checkpoints now persist
-between scheduled runs, each source has its own timeout, and failed details
-cannot block the other source. Homedy still shows oversized sequential
-responses in live checks; this is tracked as a source limitation.
+API HomeNest khởi tạo worker Publication Review và bộ theo dõi integrity trong lifecycle. Công việc rà soát hỗ trợ quyết định của Admin; không phải chứng nhận pháp lý hay sự phê duyệt tự động.
 
-Different property websites present information differently. The ingestion
-layer acts as a translator: it converts the selected website's information
-into one common format before sending it into the existing Kafka pipeline.
+## 3. Chạy HomeNest trên máy local
 
-- `alonhadat`: `/can-ban-nha-dat`, independent static parser, small live sample tested.
-- `homedy`: `/ban-nha-dat`, independent adapter reusing the tested Homedy parser.
-- `guland`: offline parser only; live collection disabled pending permission
-  and fresh schema verification. Its fixture does **not** prove live crawling.
+### Chuẩn bị
 
-Default `ENABLED_SOURCES=alonhadat,homedy`, `CRAWL_ENABLED=false`. Review collection
-and ML reuse permissions before enabling real ingestion. No Batdongsan option
-is registered. Historical data/parsing tests remain for compatibility.
-See [audit, contract, capabilities and limitations](docs/SOURCE_MIGRATION.md).
+- Python và pip. Cấu hình Docker/CI dùng Python **3.12**; nên dùng phiên bản này khi tạo môi trường mới.
+- Thực hiện lệnh tại thư mục gốc repository.
+- HomeNest local không cần Docker, Node.js, Kafka hoặc MongoDB cho các luồng khách hàng cơ bản.
 
-```bash
-# Run only while automatic crawling is disabled (CRAWL_ENABLED=false)
-# and the Airflow crawl DAG is paused: checkpoint/metrics have one writer.
-# Controlled test after permission/reuse review (maximum two real records):
-docker compose exec scraper python -m scraper.kafka_producer --crawl-enabled --source alonhadat --limit 2 --max-pages 1
-# Repeatable synthetic fixtures through actual Kafka/Mongo; never trains:
-docker compose exec processor python scripts/verify_source_pipeline.py
-```
+Các lệnh dưới đây dùng PowerShell. Nếu đã có môi trường `.venv` hoặc `venv`, dùng lại môi trường đó và điều chỉnh đường dẫn, không cần tạo lại.
 
-Optional Airflow: see [airflow/README.md](airflow/README.md). Its DAG starts
-paused; stop the legacy scraper/trainer loops before using that scheduler.
-
-## Alternative source trial (not scheduled ingestion)
-
-`scraper/homedy_scraper.py` is a bounded, opt-in compatibility check for public
-Homedy sale listings. It uses the existing Processor's deterministic normalizer
-and validator, but **never publishes to Kafka, connects to MongoDB or trains**.
-It does not replace `auto_scrape.py` or resolve Batdongsan's HTTP 403.
-
-Run this trial only while scheduled crawling for Homedy is stopped, so the
-combined request rate stays within the configured source pacing. Restore the
-previous scheduler state after the trial. From the repository root, with Python
-dependencies installed:
-
-```bash
-python -m scraper.homedy_scraper --limit 5 --delay 3
-```
-
-Or use the existing scraper image from PowerShell (Docker Engine required):
+### Bước 1 — Cài dependencies và tạo cấu hình local
 
 ```powershell
-docker compose build scraper
-docker compose run --rm --no-deps --volume "${PWD}/runtime:/app/runtime" scraper python -m scraper.homedy_scraper --limit 5 --delay 3
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run_local.py --init-env
 ```
 
-Each invocation creates `runtime/source_trials/homedy-<timestamp>-<id>/` with
-`records.jsonl`, `validation.jsonl`, `robots.txt` and `report.json` when access
-allows collection. This directory is already excluded from Git and Docker
-build context. Source descriptions can contain contact details: keep these
-local files private, not in commits or shared logs.
+`--init-env` tạo `.env` từ `.env.example` khi cần và sinh các khóa còn thiếu hoặc còn `CHANGE_ME`: `AUTH_JWT_SECRET`, `AUTH_SECRET_KEY`, `GRAFANA_ADMIN_PASSWORD`. Khóa hợp lệ đã có được giữ nguyên. Không commit `.env` hoặc `.streamlit/secrets.toml`.
 
-The trial requests one index page and at most 1–10 sale details, uses a truthful
-crawler User-Agent, checks robots rules and spaces requests by 2–30 seconds
-(default 3). It does not bypass challenges, follow redirects or immediately
-retry 403/429 responses. A detail exceeding 8 MB of decompressed HTML or the
-response deadline is recorded as rejected; access failures stop the run.
-Exit 0 means all requested records passed compatibility checks; exit 1 means
-`needs_review` or `failed`, with partial output preserved.
+`requirements.txt` phục vụ HomeNest. `requirements-pipeline.txt` bổ sung các thư viện Kafka/xử lý/ML; `requirements-dev.txt` hiện bao gồm cả dependencies pipeline và công cụ kiểm thử.
 
-**Observed on 2026-09-10:** the five-detail Docker trial produced one usable
-real record; four sequential responses hit the size guard. Isolated retrieval
-of one affected URL returned about 605 KB, so the sequential-response problem
-is unresolved; this is **not** evidence that bulk crawling is ready. See
-[the trial evidence](docs/PROJECT_STATUS.md#homedy-source-trial--2026-09-10).
+### Bước 2 — Khởi động API và giao diện
 
-Records retain `source=homedy`, `is_synthetic=false`, source URL/ID and scrape
-time, with `verified=0`. These are asking prices in advertisements, not verified
-transaction prices. `training_approved=false` in the report is an operator
-notice, not a primary-trainer filter: **do not replay these trial records into
-the production topic or manually train on the JSONL**. Local-only output is the
-isolation boundary. Review source terms, collection/reuse permission and data
-quality before any bulk-ingestion integration; HTTP 200/robots access is not a
-data licence. This old trial command remains local-only; the separate new
-`sources/homedy.py` adapter integrates with the opt-in canonical Kafka producer.
-
-## API
-
-`GET /health` is public. Authentication uses bearer tokens and the file-backed
-user store `artifacts/auth/users.json`.
-
-| Method | Path | Access |
-| --- | --- | --- |
-| POST | `/auth/register` | Public; first account becomes admin |
-| POST | `/auth/login` | Public |
-| GET | `/auth/me`, `/auth/roles` | Authenticated |
-| GET/PATCH | `/auth/users*` | Admin |
-| GET | `/model/info` | Manager/admin |
-| POST | `/predict` | User/manager/admin |
-| POST | `/predict/batch` | Manager/admin |
-
-Example:
-
-```bash
-curl -X POST http://localhost:8000/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"StrongPass1","full_name":"Admin"}'
-
-curl -X POST http://localhost:8000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"StrongPass1"}'
+```powershell
+.\.venv\Scripts\python.exe run_local.py
 ```
 
-Use the returned token for prediction and model-info requests. Set a strong
-`AUTH_SECRET_KEY` outside local development.
+| Thành phần | Địa chỉ mặc định |
+|---|---|
+| HomeNest Streamlit | <http://127.0.0.1:8501> |
+| Swagger HomeNest API | <http://127.0.0.1:8000/docs> |
+| Health HomeNest API | <http://127.0.0.1:8000/health> |
 
-`GET /health` reports process liveness and model status. `GET /ready` returns
-200 only when the model can actually be loaded (503 otherwise); the legacy
-predictor exposes the same readiness route. The frontend uses the existing
-same-origin `/api` proxy by default. Run `python scripts/health_check.py
---require-model` to check model readiness, all three processor endpoints,
-Kafka topology/ISR and MongoDB together.
+Ưu tiên URL thực tế in trong terminal. Launcher tự chọn cổng trống khi các cổng mặc định bận; cổng giao diện chỉ định rõ bằng `--server.port` được giữ nguyên. Dừng các tiến trình do launcher quản lý bằng `Ctrl+C`.
 
-## Data and model
+Điểm vào giao diện là **`web.py`**, có route hỗ trợ cookie phiên trình duyệt; `app.py` chứa giao diện và điều hướng. Khi chạy riêng từng tiến trình, cần tự cấp cùng cấu hình môi trường cho API/web; nên dùng  launcher cho local.
 
-The processor parses localized price/area values, validates records, computes
-derived fields, adds deterministic local text/optional geographic enrichment,
-and writes MongoDB collections. Invalid records go to `invalid_records`; failed
-raw/database paths may go to `dlq_raw`. The clean Kafka topic
-`real_estate_features` is an audit/extension feed with no in-repository consumer.
+Launcher theo dõi các module Python ở thư mục gốc để tải lại API. Khi sửa package con như `customer_portal/`, hãy dừng và chạy lại launcher để bảo đảm API nạp mã mới.
 
-The trainer uses non-synthetic candidates from `real_estate_db.training_features`
-and a train/test split with
-an sklearn preprocessing pipeline and Ridge, HistGradientBoosting and SGD voting
-regressors over a log-transformed target. It writes versioned joblib/metadata and
-the stable model copy under `artifacts/models/`.
+### Chọn phương pháp định giá trong Streamlit
 
-## Development checks
+Trang Định giá có hai lựa chọn riêng: giá so sánh HomeNest và dự đoán bằng mô hình ML. Để dùng phương pháp ML, khởi động pipeline và API ML theo hướng dẫn tại mục 6. Streamlit chạy trực tiếp trên máy dùng mặc định `http://127.0.0.1:8010`; đặt `ML_PREDICTION_API_URL` trong môi trường của tiến trình nếu cần URL khác. Streamlit chạy bằng `compose.yaml` mặc định gọi `http://host.docker.internal:8010` trên host. Chức năng ML dùng tài khoản, token và role ML riêng; đăng xuất HomeNest không trao quyền API ML.
 
-```bash
-python -m compileall -q .
-pytest -q
-cd frontend && npm.cmd run build
+### Bước 3 — Tạo tài khoản khi chưa cấu hình gửi email
+
+Mở terminal khác tại cùng thư mục, tạo tài khoản nội bộ bằng CLI:
+
+```powershell
+.\.venv\Scripts\python.exe create_account.py --role Admin --email admin@example.com --name "HomeNest Admin"
+.\.venv\Scripts\python.exe create_account.py --role User --email user@example.com --name "HomeNest User"
 ```
 
-The frontend package has `dev`, `build`, `preview`, `lint` and `type-check`
-scripts and an ESLint config, but no test script. Use `npm.cmd` on PowerShell when
-the `npm.ps1` execution policy is restricted.
+Thay email ví dụ bằng email của bạn. CLI yêu cầu nhập và xác nhận mật khẩu, tối thiểu 12 ký tự. Vai trò `Manager` cũng có thể cấp bằng CLI. Không có tài khoản/mật khẩu Admin mặc định; `users.json` là hồ sơ ứng dụng, không thay thế kho credentials `accounts.sqlite3`.
 
-## Documentation index
+Đăng ký trên giao diện tạo vai trò `User` sau khi xác minh email OTP thành công. Không cần SMTP để đăng nhập bằng tài khoản đã được cấp qua CLI.
 
-- [Implemented architecture](docs/ARCHITECTURE.md)
-- [Deployment](DEPLOYMENT.md)
-- [Quick reference](docs/QUICK_REFERENCE.md)
-- [Runtime runbook](docs/RUNBOOK.md)
-- [Data schema](docs/DATA_SCHEMA.md)
-- [Monitoring](docs/MONITORING_AND_ALERTING.md)
-- [Product requirements](docs/REQUIREMENTS.md) (targets, not current guarantees)
-- [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md) (quality targets)
-- [Documentation index](docs/README.md)
+### Email và OIDC tùy chọn
+
+Để dùng đăng ký/xác minh email và khôi phục mật khẩu, cấu hình trong `.env`, rồi khởi động lại API:
+
+```dotenv
+HOMENEST_GMAIL_ENABLED=true
+HOMENEST_GMAIL_SENDER=your-system-email@gmail.com
+HOMENEST_GMAIL_APP_PASSWORD=<app-password>
+```
+
+`HOMENEST_FEEDBACK_ADMIN_EMAIL` là nơi nhận email feedback nếu sử dụng chức năng đó. Thiếu cấu hình gửi thư thì đăng ký/khôi phục qua email chưa dùng được; ứng dụng không coi email chưa gửi là thành công. Xem [xác minh email](docs/EMAIL_VERIFICATION.md), [khôi phục mật khẩu](docs/PASSWORD_RECOVERY.md) và [feedback/Gmail](docs/FEEDBACK_AND_GMAIL.md).
+
+OIDC là phương thức đăng nhập bổ sung. Cấu hình provider trong `.streamlit/secrets.toml` theo [file mẫu](.streamlit/secrets.toml.example), đồng thời cấu hình issuer/client ID tương ứng cho API. Credentials của tài khoản OIDC tiếp tục do provider quản lý. Xem [cài đặt tài khoản](docs/ACCOUNT_SETTINGS.md).
+
+### Dùng API HomeNest đã chạy riêng
+
+```powershell
+$env:VALUATION_API_URL = "http://127.0.0.1:8000"
+.\.venv\Scripts\python.exe run_local.py --external-api
+```
+
+API phải chạy đúng source HomeNest và cùng phiên bản với UI. Không trỏ `VALUATION_API_URL` sang Streamlit hoặc API `modeling/api.py`. Sau khi bổ sung route Customer Portal, cần khởi động lại API cũ để tránh lỗi 404.
+
+## 4. Dữ liệu và cấu hình
+
+### Kho dữ liệu HomeNest
+
+Mặc định dữ liệu nằm ở thư mục gốc project. Có thể chọn thư mục riêng bằng biến môi trường **trước khi chạy cả API/web hoặc CLI cấp tài khoản**:
+
+```powershell
+$env:HOMENEST_DATA_DIR = "C:\HomeNestData"
+.\.venv\Scripts\python.exe run_local.py
+```
+
+Nếu mở terminal khác để tạo tài khoản, đặt cùng `HOMENEST_DATA_DIR` ở terminal đó. Launcher không đọc mọi biến trong `.env`; các biến như `HOMENEST_DATA_DIR` và `HOMENEST_PDF_FONT` nên được cấp trực tiếp qua môi trường tiến trình.
+
+| File/thư mục | Nội dung |
+|---|---|
+| `properties.json` | Tin đăng, chủ tin và trạng thái công khai/kiểm duyệt |
+| `users.json` | Hồ sơ ứng dụng, yêu thích và sở thích |
+| `messages.json`, `forum.json` | Hộp thư/yêu cầu hỗ trợ và nội dung diễn đàn |
+| `images/` | Ảnh đã được kiểm tra/chuẩn hóa |
+| `accounts.sqlite3` | Tài khoản nội bộ, dữ liệu xác thực, phiên và các nghiệp vụ OTP liên quan |
+| `customer_portal.sqlite3` | Preview/snapshot định giá, saved search, matching/thông báo, phản ánh và rate limit |
+| Các SQLite phụ trợ | Nguồn giá, lịch sử đăng tin, dữ kiện vi mô, integrity và feedback |
+
+Kho chưa tồn tại được khởi tạo khi module cần dùng; JSON mới bắt đầu rỗng, không tự nạp mẫu thị trường. Dữ liệu sẵn có được giữ lại. Database Customer Portal có migration additive và kiểm tra version; không cần tự tạo bảng thủ công.
+
+PDF dùng `reportlab` và font DejaVu có giấy phép trong `customer_portal/assets/fonts/`. Có thể thay font bằng `HOMENEST_PDF_FONT`. PDF được tạo từ snapshot đã lưu; tải báo cáo không tính lại hoặc thay thế kết quả lịch sử.
+
+### Quyền và dữ liệu công khai
+
+- HomeNest kiểm tra identity/session và quyền trên server; User chỉ sửa/xóa tin thuộc mình và truy cập dữ liệu cá nhân của mình.
+- Tin mới hoặc chỉnh sửa đi qua Publication Review. Khách hàng không tự đặt trạng thái `published`.
+- Customer Portal loại tin không được công khai và dữ liệu demo/synthetic; response khách hàng được lọc trường để không lộ audit/bằng chứng nội bộ.
+- Các tin legacy không có trường `publication_status` được xử lý theo quy tắc tương thích trong `publication_visibility.py`; không nên suy rằng mọi bản ghi cũ đều đã có quyết định duyệt mới.
+- Lịch sử định giá cá nhân không được tự đưa vào huấn luyện ML. Phản ánh của User không tự xóa tin, khóa tài khoản hoặc kết luận gian lận.
+
+## 5. Luồng đăng tin và cách đọc kết quả giá
+
+```text
+Người dùng tạo/sửa tin
+  → kiểm tra dữ liệu và chủ sở hữu
+  → lưu riêng tư: pending_price_review
+  → Agent rà soát thông tin, lịch sử và nguồn giá
+  → Admin xem hồ sơ và quyết định
+      → published: được phép công khai
+      → changes_requested: cần bổ sung rồi gửi lại
+      → price_rejected: bị từ chối, vẫn chưa công khai
+```
+
+Gửi tin thành công chỉ xác nhận đã lưu và đưa vào hàng chờ. Thiếu nguồn giá hoặc lỗi rà soát không tạo ra một mức giá giả và không tự cho tin xuất hiện công khai. Các quyết định còn phải đáp ứng điều kiện kiểm duyệt hiện có; thay đổi nội dung/nguồn trong lúc duyệt có thể yêu cầu rà soát lại.
+
+Biểu mẫu có thông tin bổ sung về cơ sở diện tích, phạm vi giá, đường/hẻm, sử dụng đất và bất lợi đã biết. Đây là **dữ liệu tự khai**, không tự trở thành dữ kiện verified.
+
+| Kết quả định giá | Ý nghĩa |
+|---|---|
+| `ok`, phương pháp `comparable-median-v1` | Trung vị đơn giá của tin chào bán cùng khu vực/loại; không phải mô hình ML |
+| `micro_comparables` | Có nhóm mẫu vi mô đáp ứng điều kiện bằng chứng và đối chiếu |
+| `baseline_fallback` | Chưa đủ điều kiện vi mô; đang dùng phương pháp cơ sở |
+| `insufficient_data` | Chưa đủ dữ liệu đáng tin cậy để đưa ra mức giá |
+| `validated_model` | Chỉ xuất hiện khi candidate vi mô cục bộ được cấu hình và vượt qua các điều kiện kiểm định trong code |
+
+Giá chào và giá ước tính là hai thông tin riêng. Giá thuê theo tháng/ngày/năm không được xếp cùng thang đo với giá bán. Tọa độ không xác minh pháp lý, chiều sâu hẻm hay nguy cơ ngập. Báo cáo giá tham khảo không phải chứng thư thẩm định.
+
+Xem [Publication Review](docs/PUBLICATION_PRICE_AGENT.md), [kiểm duyệt hợp nhất](docs/UNIFIED_LISTING_REVIEW.md), [nguồn giá](docs/PUBLICATION_PRICE_REFERENCES.md), [định giá vi mô](docs/MICRO_LOCATION_VALUATION.md) và [candidate ML vi mô](docs/MICRO_LOCATION_ML.md).
+
+## 6. Pipeline dữ liệu và model
+
+Pipeline nằm ở thư mục riêng `../real-estate-pipeline` (xem README ở đó). Web nhận hai thứ từ phía này:
+
+1. **Tin thị trường**: khi `MONGO_URI` có trong `.env`, API HomeNest tự nạp tin hợp lệ từ
+   `real_estate_db.training_features` mỗi 30 phút (`homenest/data/market_import.py`). Mỗi tin ghi
+   rõ nguồn và link gốc, không chép ảnh hay số điện thoại. Nạp ngay bằng
+   `python scripts/import_market_listings.py`.
+2. **Model định giá**: chạy model đã xuất bằng
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\run_export_ml.py --port 8011
+   ```
+
+   Script kiểm tra checksum của `../real-estate-price-model-20261120_092027` và dùng
+   `modeling/api.py` trong thư mục pipeline. `ML_PREDICTION_API_URL=http://127.0.0.1:8011` trong `.env`
+   (cổng 8010 thuộc container `real_estate_api` của pipeline).
+
+## 7. Trạng thái Docker của HomeNest
+
+`compose.yaml` mô tả hai service `api`/`web` cùng dùng volume `homenest-data` tại `/app/data`. Đây là stack khác với pipeline ML.
+
+Dockerfile hiện sao chép các entrypoint Python ở root cùng các package `homenest/`, `customer_portal/`, `shared_data/`, `assets/` và `.streamlit/`. Kiểm tra đóng gói bằng thư mục tạm và deployment smoke test đã xác nhận thiếu package sẽ bị phát hiện; Docker image chưa được build trong lượt tái cấu trúc này.
+
+Các lệnh quản lý stack HomeNest:
+
+```powershell
+docker compose -p homenest -f compose.yaml config --quiet
+docker compose -p homenest -f compose.yaml up -d --build
+docker compose -p homenest -f compose.yaml ps
+docker compose -p homenest -f compose.yaml down
+```
+
+Volume chứa dữ liệu ứng dụng, không phải bản sao lưu. Tài liệu Docker chi tiết nằm ở [DOCKER.md](docs/DOCKER.md). Không dùng `down -v` nếu cần giữ dữ liệu.
+
+## 8. Cấu trúc source chính
+
+```text
+.
+├── app.py, web.py                # Giao diện Streamlit (local / Docker)
+├── api.py                        # Điểm vào `uvicorn api:app`; API nằm trong homenest/api/
+├── run_local.py                  # Chạy web + API cùng lúc trên máy
+├── create_account.py             # Tạo tài khoản từ dòng lệnh
+├── deployment_check.py           # Kiểm tra nhanh image/đóng gói
+├── homenest/                     # TOÀN BỘ ỨNG DỤNG WEB, mỗi thư mục một nghiệp vụ
+│   ├── api/                      # HTTP API: app, accounts, admin, valuation, deps, models
+│   ├── portal/                   # Trang thành viên: khám phá, chi tiết, so sánh, định giá…
+│   ├── listings/                 # Đăng/sửa tin, địa chỉ, bản đồ
+│   ├── publication/              # Duyệt tin trước khi công khai, kiểm tra giá
+│   ├── integrity/                # Rà soát tin trùng / mâu thuẫn
+│   ├── valuation/                # Định giá: so sánh tin, vị trí vi mô
+│   │   └── ml/                   # Kết nối model ML, báo cáo độ chính xác
+│   ├── admin/, auth/, pages/, ui/ # Quản trị, đăng nhập, trang chung, khung giao diện
+│   ├── review/, graph/           # Đối chiếu tin, đồ thị quan hệ
+│   ├── community/, media/        # Diễn đàn, hỗ trợ, đánh giá, ảnh người dùng
+│   ├── government_land/, national_price/, recommendations/
+│   └── data/, integrations/, common/ # Lưu trữ, client API, tiện ích chung
+├── shared_data/                  # Kho dữ liệu dùng chung (Postgres tùy chọn)
+├── assets/                       # CSS, ảnh minh họa, danh mục địa chỉ
+├── scripts/                      # Công cụ: import_market_listings.py, run_export_ml.py…
+├── tests/                        # Kiểm thử web
+├── compose.yaml, compose.ml.yaml # Chạy HomeNest (và model) bằng Docker
+├── Dockerfile, Dockerfile.ml     # Image web và image phục vụ model
+└── docs/                         # Tài liệu nghiệp vụ/kỹ thuật/vận hành
+```
+
+Các API khách hàng mới ở `/api/v1/customer/...`, dùng cùng xác thực HomeNest. Các nhóm API cũ về tài khoản, định giá, feedback và Admin được giữ. Hàng chờ `/api/v1/customer/admin/reports` chỉ dành cho Admin. Swagger của từng API là nơi xem contract đúng hệ thống.
+
+## 9. Kiểm thử và giới hạn đã biết
+
+Cài dependencies kiểm thử trong môi trường phát triển:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe deployment_check.py
+.\.venv\Scripts\python.exe -m pytest -q tests/test_customer_portal_api.py tests/test_customer_portal_store.py tests/test_customer_portal_ui.py
+```
+
+Kiểm thử Customer Portal dùng thư mục/tài khoản tạm và API trong tiến trình, bao gồm ownership/RBAC, snapshot, PDF tiếng Việt, notification deduplication, rate limit và thao tác Streamlit. `deployment_check.py` kiểm tra import/startup với dữ liệu tạm, không thay thế Docker build hoặc browser E2E.
+
+Kết quả các lượt phát triển Customer Portal được ghi trong [tài liệu triển khai](docs/architecture/CUSTOMER_PORTAL_IMPLEMENTATION.md). Đó là kết quả của các bộ test được liệt kê, không phải cam kết toàn bộ repository, dịch vụ ngoài hoặc môi trường production đã được xác nhận.
+
+Các giới hạn cần biết:
+
+- Saved search chỉ thông báo trong ứng dụng; chưa gửi email, chưa có chat thời gian thực, SLA hỗ trợ hoặc lưu bản nháp tin bền vững.
+- Lịch sử định giá trên UI tra cứu tối đa 500 bản gần nhất; bộ lọc đã lưu tối đa 50/tài khoản. Bản đồ Explore hiện xem một tin có tọa độ tại một thời điểm.
+- Chưa đủ mẫu/nguồn xác minh thì định giá trả thiếu dữ liệu hoặc fallback. Không có cơ sở để mặc định mô hình đã đạt độ chính xác production.
+- AppTest không thực thi JavaScript bản đồ và không xác nhận trải nghiệm trình duyệt/mobile thật, SMTP thật, OIDC provider thật hoặc triển khai Docker/Linux.
+- Neo4j là sandbox thử nghiệm tùy chọn, không phải phụ thuộc của luồng Customer Portal cơ bản; xem [Graph test database](docs/GRAPH_TEST_DATABASE.md).
+
+## 10. Tra cứu và xử lý lỗi thường gặp
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| `AUTH_JWT_SECRET` thiếu hoặc còn `CHANGE_ME` | Chạy `run_local.py --init-env`, rồi khởi động lại launcher |
+| Đăng ký/khôi phục không gửi OTP | Kiểm tra Gmail được bật, sender/App Password và log API; tài khoản CLI vẫn dùng được |
+| API báo 404 ở Customer Portal | API có thể chạy code cũ; dừng/chạy lại API và UI, kiểm tra `VALUATION_API_URL` |
+| Giao diện trỏ nhầm API ML | API HomeNest phải trả `service: homenest-valuation` tại `/health` |
+| Không thấy tài khoản/tin đã tạo | Kiểm tra API, web và CLI có dùng cùng `HOMENEST_DATA_DIR` |
+| Không có kết quả định giá | Kiểm tra mẫu thật được công khai, khu vực/loại tài sản, đơn vị bán/thuê và bằng chứng vi mô |
+| ML API khỏe nhưng không dự báo | Kiểm tra `/ready`, artifact `MODEL_PATH`, dữ liệu và log trainer |
+| Docker HomeNest lỗi import `customer_portal` | Bổ sung package vào Dockerfile theo mục 7 rồi build lại |
+
+Tài liệu bổ sung: [mục lục docs](docs/README.md), [kiến trúc](docs/ARCHITECTURE.md), [trạng thái dự án](docs/PROJECT_STATUS.md), [gợi ý bất động sản](docs/RECOMMENDATIONS.md), [nguồn giá toàn quốc](docs/NATIONAL_PRICE_AGENT.md). Hồ sơ [PROJECT_FULL_CONTEXT_FOR_REPORT.txt](PROJECT_FULL_CONTEXT_FOR_REPORT.txt) là snapshot khảo sát trước Customer Portal; khi có khác biệt, đối chiếu source và tài liệu triển khai mới hơn.

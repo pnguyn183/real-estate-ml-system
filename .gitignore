@@ -1,14 +1,50 @@
-__pycache__/
-*.pyc
-.python-version
+# Local Python environments and generated caches
 .venv/
+.venv-ml/
 venv/
-.env
-artifacts/
-runtime/
+__pycache__/
+*.py[cod]
 .pytest_cache/
+.tools/
+
+# Local browser profile (cookies, session data, and caches)
+.browser-review/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local credentials database and SQLite sidecar files
+accounts.sqlite3*
+feedback.sqlite3*
+publication_references.sqlite3*
+publication_submissions.sqlite3*
+micro_location.sqlite3*
+listing_integrity.sqlite3*
+customer_portal.sqlite3*
+
+.ui-review/
+
+# Any local SQLite store (credentials, sessions, review state) and sidecars.
+*.sqlite3
+*.sqlite3-*
+
+# Personal profiles, favourites and preferences stay on the machine.
+users.json
+
+# JavaScript dependencies, archives, backups and Office lock files.
 node_modules/
-dist/
-coverage/
-*.log
-.DS_Store
+backups/
+*.zip
+~$*
+
+# Shared-store lock files (created beside JSON on Linux).
+.*.json.lock
+
+# Generated pipeline state and model artifacts.
+runtime/
+artifacts/
+listing_review_decisions.json
+.listing_review_decisions.json.lock

@@ -6,18 +6,18 @@ commands below use the current Compose service names and ports.
 ## Start
 
 ```bash
-docker compose config --quiet
-docker compose up -d
-docker compose ps
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml ps
 ```
 
 ## Service endpoints
 
 | Service | URL | Notes |
 | --- | --- | --- |
-| Frontend | `http://localhost:3000` | React/Nginx UI |
-| FastAPI | `http://localhost:8000` | Authenticated API |
-| OpenAPI docs | `http://localhost:8000/docs` | Swagger UI |
+| HomeNest Streamlit | `http://localhost:8501` | ML prediction is under Valuation when configured |
+| FastAPI | `http://localhost:8010` | ML API with the local overlay |
+| OpenAPI docs | `http://localhost:8010/docs` | Swagger UI |
 | Legacy predictor | `http://localhost:8002` | Host-published, unauthenticated; restrict network access |
 | Processor 1 metrics | `http://localhost:8003/metrics` | Prometheus endpoint |
 | Processor 2 metrics | `http://localhost:8004/metrics` | Same consumer group |
@@ -31,18 +31,26 @@ docker compose ps
 
 ## Authentication
 
-`GET /health` is public. Register/login returns a bearer token; users are stored
-in `artifacts/auth/users.json`.
+`GET /health` is public. Public registration creates a regular `user`; provision
+the first `admin` from a trusted shell after the API starts:
 
 ```bash
+docker compose -f docker-compose.yml exec api \
+  python -m modeling.create_admin --email admin@example.com --name "Pipeline Admin"
+
 curl -X POST http://localhost:8000/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"StrongPass1","full_name":"Admin"}'
+  -d '{"email":"user@example.com","password":"StrongPass1","full_name":"User"}'
 
 curl -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"StrongPass1"}'
+  -d '{"email":"user@example.com","password":"StrongPass1"}'
 ```
+
+Provision the API signing key and Grafana password in `.env` with
+`python run_local.py --init-env` before starting the pipeline. Compose host
+ports are loopback-only by default; use an authenticated TLS reverse proxy for
+remote access.
 
 Role access:
 
@@ -73,7 +81,8 @@ curl -X POST http://localhost:8000/predict \
 
 | Area | Variables |
 | --- | --- |
-| API | `API_HOST`, `API_PORT`, `CORS_ORIGINS`, `AUTH_SECRET_KEY`, `AUTH_USERS_PATH`, `AUTH_TOKEN_EXPIRE_MINUTES`, `MODEL_PATH` |
+| API | `API_HOST`, `API_PORT`, optional `CORS_ORIGINS`, `AUTH_SECRET_KEY`, `AUTH_USERS_PATH`, `AUTH_TOKEN_EXPIRE_MINUTES`, `MODEL_PATH` |
+| Streamlit ML integration | `ML_PREDICTION_API_URL` |
 | MongoDB | `MONGO_URI`, `MONGO_DB` |
 | Kafka | `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_RAW_TOPIC`, `KAFKA_CLEAN_TOPIC`, `KAFKA_GROUP_ID` |
 | Scraper | `SCRAPE_*` and `SCRAPE_INITIAL_*` limits, pages, timeout, delays and state files |
@@ -92,8 +101,8 @@ The table names application settings; Compose passes fixed values for some
 settings and interpolates others. Changing a fixed topic/database in `.env`
 alone does not change its Compose value. Keep credentials only in ignored
 `.env`, never publish resolved Compose output with secrets, and use
-`docker compose config --quiet` for a secret-safe syntax check. See
-[deployment configuration](../DEPLOYMENT.md#optional-agent-configuration).
+`docker compose -f docker-compose.yml config --quiet` for a secret-safe syntax check. See
+[deployment configuration](DEPLOYMENT.md#optional-agent-configuration).
 
 ## Kafka operations
 
@@ -113,11 +122,11 @@ replication factor three and minimum ISR two:
 Inspect the live topology and group assignment with:
 
 ```bash
-docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic real_estate_raw
-docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic real_estate_features
-docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic 'real_estate_.*'
-docker compose exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 --describe --group real_estate_training_pipeline --members --verbose
-docker compose exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 --describe --group real_estate_ai_extraction
+docker compose -f docker-compose.yml exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic real_estate_raw
+docker compose -f docker-compose.yml exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic real_estate_features
+docker compose -f docker-compose.yml exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic 'real_estate_.*'
+docker compose -f docker-compose.yml exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 --describe --group real_estate_training_pipeline --members --verbose
+docker compose -f docker-compose.yml exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 --describe --group real_estate_ai_extraction
 ```
 
 The three `processor*` services deliberately share `real_estate_training_pipeline`
@@ -137,12 +146,11 @@ AI routing or running the bounded mock integration test.
 ```bash
 python -m compileall -q .
 pytest -q
-cd frontend && npm.cmd run build
-docker compose logs --tail=200 <service>
+docker compose -f docker-compose.yml logs --tail=200 <service>
 ```
 
 `401` means missing/invalid/expired token; `403` means insufficient role; `503`
 from prediction generally means the model artifact is missing or cannot load.
-Use `docker compose ps`, `/health`, `/metrics` and Prometheus `/targets` before
-restarting services. Use `docker compose down -v` only when intentionally
+Use `docker compose -f docker-compose.yml ps`, `/health`, `/metrics` and Prometheus `/targets` before
+restarting services. Use `docker compose -f docker-compose.yml down -v` only when intentionally
 deleting the Mongo volume.

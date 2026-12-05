@@ -1,0 +1,40 @@
+[client]
+# No deploy/rerun/clear-cache menu for visitors.
+toolbarMode = "minimal"
+
+[server]
+fileWatcherType = "poll"
+runOnSave = true
+
+[theme]
+base = "light"
+# Navy for actions, pale-blue ground, white cards. Gold accent lives in assets/theme.css.
+primaryColor = "#1B3666"
+backgroundColor = "#F5F8FD"
+secondaryBackgroundColor = "#EEF3FB"
+textColor = "#13213A"
+borderColor = "#E1E8F4"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "12px"
+buttonRadius = "10px"
+font = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 15
+headingFontSizes = ["30px", "24px", "19px", "17px", "15px", "14px"]
+headingFontWeights = [700, 650, 650, 600, 600, 600]
+chartCategoricalColors = ["#1B3666", "#F5B73B", "#2459C9", "#7FA4F0", "#C2410C"]
+dataframeHeaderBackgroundColor = "#EEF3FB"
+linkColor = "#2459C9"
+orangeColor = "#C2410C"
+orangeBackgroundColor = "#FFF1E6"
+orangeTextColor = "#9A3412"
+greenColor = "#15803D"
+greenBackgroundColor = "#E3F5EA"
+greenTextColor = "#14532D"
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF3FB"
+textColor = "#13213A"
+primaryColor = "#1B3666"
+borderColor = "#E1E8F4"

@@ -91,11 +91,10 @@ Run the following against the intended environment:
 ```text
 [ ] python -m compileall -q .
 [ ] pytest -q
-[ ] npm.cmd run build                 (from frontend/)
-[ ] docker compose config --quiet
-[ ] docker compose build
-[ ] docker compose up -d
-[ ] docker compose ps                 (required services stable)
+[ ] docker compose -f docker-compose.yml config --quiet
+[ ] docker compose -f docker-compose.yml build
+[ ] docker compose -f docker-compose.yml up -d
+[ ] docker compose -f docker-compose.yml ps                 (required services stable)
 [ ] GET /health returns HTTP 200 and model_exists=true when an artifact exists
 [ ] processor and trainer /metrics return HTTP 200
 [ ] disabled agents /health and /metrics respond without credentials

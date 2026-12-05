@@ -1,0 +1,43 @@
+.st-key-hn-publication-price-report [data-testid="stMetricValue"],
+.st-key-hn-publication-listing-context [data-testid="stMetricValue"] {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.st-key-hn-publication-job [data-testid="stVerticalBlock"] {
+  gap: .45rem;
+}
+.st-key-hn-publication-kpis {
+  gap: .8rem;
+  flex-wrap: wrap;
+}
+.st-key-hn-publication-kpis > div {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.st-key-hn-publication-queue-navigation { flex-wrap: wrap; }
+.st-key-hn-publication-price-report,
+.st-key-hn-publication-listing-context,
+.st-key-hn-publication-job,
+.st-key-national-agent-dossier,
+.st-key-hn-publication-duplicates {
+  border-color: var(--admin-line, var(--hn-line, #d5dbe6));
+  background: var(--admin-surface, var(--hn-card, #fafcfe));
+  border-radius: 10px;
+}
+.st-key-hn-publication-listing-context [data-testid="stText"],
+.st-key-hn-publication-price-report [data-testid="stText"] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .st-key-hn-publication-price-report [data-testid="stHorizontalBlock"],
+  .st-key-hn-publication-listing-context [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+  }
+  .st-key-hn-publication-price-report [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-hn-publication-listing-context [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+}

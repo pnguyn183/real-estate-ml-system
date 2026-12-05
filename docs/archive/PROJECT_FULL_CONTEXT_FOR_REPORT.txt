@@ -1,0 +1,1435 @@
+PROJECT FULL CONTEXT FOR REPORT — HOMENEST / REAL ESTATE ML SYSTEM
+Hồ sơ tri thức kỹ thuật phục vụ báo cáo đồ án ngành Hệ thống thông tin
+Định dạng: plain text UTF-8. Ngôn ngữ: tiếng Việt. Nguồn chính: workspace thực tế.
+
+PHẠM VI VÀ CÁCH ĐỌC BẰNG CHỨNG
+Repository: C:/Users/ADMIN/Downloads/gd_Streamlit
+Nhánh khảo sát: streamlit
+HEAD: 2294d14511d689c39b9a760bbc408402dae45177
+Ngày lập hồ sơ: 13/11/2026, múi giờ Asia/Bangkok (UTC+07:00).
+URL tham chiếu do người yêu cầu cung cấp: https://github.com/pnguyn183/real-estate-ml-system/tree/dev
+Workspace KHÔNG ở nhánh dev. Có nhiều file sửa cục bộ và file chưa được Git theo dõi. Vì vậy HEAD chỉ là mốc lịch sử; hồ sơ phản ánh working tree đã đọc, không đại diện nguyên trạng commit hay nhánh GitHub. Không đổi nhánh, pull, merge, commit hoặc push. URL GitHub không truy xuất được trong lượt review; không dùng nội dung từ xa để thay thế source cục bộ.
+
+Quy ước trạng thái áp dụng xuyên suốt:
+  [ĐÃ TRIỂN KHAI]: tìm thấy logic thực hiện trong code. Không đồng nghĩa đã chạy thành công.
+  [ĐƯỢC CẤU HÌNH]: có khai báo deployment/tham số, chưa xác nhận runtime.
+  [ĐƯỢC MÔ TẢ]: chỉ có lời mô tả hoặc kết quả lịch sử trong tài liệu/log.
+  [CHƯA TRIỂN KHAI]: điểm nối/logic cần thiết còn thiếu trong phạm vi repository.
+  [CHƯA XÁC MINH]: thiếu bằng chứng để kết luận, nhất là trạng thái dịch vụ, tính đúng của dữ liệu và metrics thực nghiệm.
+  [ĐỀ XUẤT]: hướng phát triển, không phải tính năng hiện hữu.
+
+Phương pháp: thống kê file, đọc cấu hình/tài liệu, phân tích cú pháp AST toàn bộ Python thuộc phạm vi, truy vết imports/calls và đọc sâu các đường xử lý chính; đọc frontend TypeScript/TSX, SQL DDL, Kafka, Docker, monitoring và test. Không import module ứng dụng vì import có thể tạo SQLite/thư mục hoặc khởi tạo auth. Không chạy test, crawler, trainer, migration, Docker, API, web hoặc truy vấn database. Chỉ ghi file TXT này. Cấu trúc dữ liệu lấy từ code; các số lượng JSON quan sát được chỉ là snapshot file, không phải dữ liệu database sống. Không đưa nội dung tài khoản, liên hệ cá nhân hay bí mật vào hồ sơ.
+
+Trích dẫn: đường dẫn tương đối từ gốc; “file.py::function” hoặc “file.py::Class.method”; chỉ mục mã nguồn ở Phần 04 cung cấp số dòng chính xác. Các bảng suy ra bằng AST là dữ liệu tĩnh, không phải OpenAPI lấy từ server. Hàm import được không chứng minh nhánh code đã được thực thi.
+
+MỤC LỤC
+01. Thông tin tổng quan dự án
+02. Danh sách chức năng toàn hệ thống
+03. Kiến trúc tổng thể
+04. Cấu trúc source code và chỉ mục định vị
+05. Frontend
+06. Backend và API
+07. Database và thiết kế dữ liệu
+08. Thu thập dữ liệu
+09. Data processing và pipeline
+10. Machine Learning
+11. Kafka và message streaming
+12. Docker, deployment và DevOps
+13. Monitoring và logging
+14. Luồng nghiệp vụ end-to-end
+15. Phân tích Business Analyst
+16. Bảo mật và phân quyền
+17. Testing và Quality Assurance
+18. Đánh giá tình trạng hiện tại
+19. Vấn đề kỹ thuật và hạn chế
+20. Đề xuất phát triển
+21. Nội dung phục vụ báo cáo đồ án
+22. Bảng thuật ngữ
+23. Project Knowledge Map
+24. AI PROJECT HANDOVER SUMMARY
+DOCUMENTATION COVERAGE & EVIDENCE
+
+===============================================================================
+PHẦN 01 — THÔNG TIN TỔNG QUAN DỰ ÁN
+===============================================================================
+1.1. Tên và bản chất
+HomeNest là tên hiển thị trong app.py, README.md và FastAPI gốc. frontend/package.json đặt tên gói real-estate-price-predictor. Có thể dùng tên đề tài “Hệ thống thông tin bất động sản tích hợp thu thập dữ liệu, kiểm duyệt và dự báo giá”. Đây là tên tổng hợp từ implementation, không phải xác nhận tên đề tài đã được nhà trường duyệt.
+
+Hệ thống kết hợp ứng dụng quản lý tin bất động sản, công cụ phân tích giá chào, pipeline dữ liệu và mô hình hồi quy. Hai nhánh triển khai độc lập cùng nằm trong repository: HomeNest (Streamlit + API gốc + JSON/SQLite) và pipeline ML (scraper + Kafka + MongoDB + trainer + API modeling + React). Không có bằng chứng HomeNest tự gọi /predict của modeling/api.py.
+Nguồn: app.py:13-46; api.py::valuation; estimator.py::estimate; modeling/api.py::predict_single; frontend/src/api/client.ts::predictPrice; compose.yaml; docker-compose.yml.
+
+1.2. Bối cảnh và bài toán
+Từ code có thể trích xuất các vấn đề mà dự án giải quyết: quản lý tin mua bán/cho thuê; tìm kiếm theo nhu cầu và khu vực; so sánh đơn giá; xử lý tin đăng lại/trùng và thông tin mâu thuẫn; quản lý bằng chứng giá; chuẩn hóa dữ liệu thu thập từ nhiều website; huấn luyện và phục vụ mô hình giá. Nhận định về quy mô thị trường, mức thiệt hại do tin giả hoặc hiệu quả kinh tế chưa có khảo sát độc lập trong repository, cần bổ sung nếu viết Chương 1.
+
+1.3. Người dùng và phạm vi
+- Khách chưa đăng nhập: xem landing/tổng quan danh mục công khai, mở đăng nhập/đăng ký/khôi phục.
+- Thành viên User/Manager HomeNest: duyệt tin, đăng/sửa/xóa tin thuộc quyền, lưu yêu thích, gửi liên hệ/hỗ trợ, tham gia diễn đàn, sửa hồ sơ, xem gợi ý và định giá. Manager có quyền batch/model-info mà User không có.
+- Admin HomeNest: quản trị tài khoản User, danh mục, kiểm duyệt, nguồn giá, bằng chứng vi mô, phản hồi, thống kê. Admin không tự động kế thừa endpoint chỉ liệt kê User/Manager.
+- user/manager/admin của pipeline React: là hệ vai trò riêng, chữ thường; tài khoản lưu JSON riêng. Admin pipeline đổi vai trò/trạng thái tài khoản pipeline.
+- Người vận hành: cấu hình môi trường, chạy CLI, crawler, trainer, Kafka, MongoDB, dashboard, Airflow và kiểm thử.
+- Dịch vụ ngoài: website dữ liệu, OIDC, SMTP Gmail, Photon/OSM, Tavily và LLM tùy chọn.
+Nguồn: app.py::allowed_view, can_manage; api.py::require_roles; modeling/auth.py::ROLES; modeling/api.py; web.py.
+
+1.4. Đầu vào/đầu ra
+Đầu vào gồm form tin đăng, ảnh, địa chỉ và tọa độ tự chọn; email/mật khẩu/OTP; yêu cầu định giá; cấu hình sở thích; CSV/JSON nguồn giá; HTML website; message Kafka; tập đặc trưng có target price_vnd; quyết định và ghi chú admin. Đầu ra gồm tin công khai hoặc tin bị giữ chờ duyệt, kết quả so sánh/định giá, hồ sơ bằng chứng, lịch sử quyết định, JSON/Mongo features, dataset xuất, joblib/metadata/metrics khi train thành công, email và metrics vận hành.
+
+1.5. Giá trị và tình trạng phát triển
+Giá trị thể hiện bằng code: thống nhất dữ liệu và nghiệp vụ quản lý, giải thích kết luận bằng nguồn/fingerprint, bảo toàn raw và cô lập dữ liệu giả lập, cung cấp đường xử lý ML có thể triển khai riêng. Chưa có thử nghiệm người dùng hoặc đo tác động thực tế để định lượng giá trị.
+Hiện trạng: code chức năng rộng, nhiều lớp kiểm tra bảo mật và test; working tree còn nhiều thay đổi chưa commit. Không thấy artifacts/models/price_model.joblib hoặc model versioned trong danh mục artifact khảo sát. runtime/micro_location_actual_audit.json ghi insufficient_data và metrics null. Không thể kết luận hệ thống đang hoạt động, đã triển khai production hay mô hình hiện tại đạt độ chính xác nào.
+
+===============================================================================
+PHẦN 02 — DANH SÁCH CHỨC NĂNG TOÀN HỆ THỐNG
+===============================================================================
+Mỗi mục dưới đây ghi đủ 12 thuộc tính theo thứ tự: mã/tên; mục đích; vai trò; đầu vào; xử lý; đầu ra; lỗi; module; API/database; trạng thái; nguồn. “Đã triển khai” ở phần này chỉ xác nhận code. Chi tiết schema/endpoint ở Phần 06-07 và chỉ mục đầy đủ ở Phần 04.
+
+2.1. Tài khoản và thành viên
+F-001 — Đăng ký có xác minh email.
+  Mục đích: tạo User sau xác nhận quyền sử dụng hộp thư. Vai trò: khách.
+  Đầu vào: email, full_name, password 12–128 ký tự, phone/city/purpose/bio hợp lệ; sau đó challenge_id và OTP 6 số.
+  Xử lý: validation, kiểm tra email trùng, hash mật khẩu, lưu challenge, gửi email nền, kiểm tra delivered/TTL/client/attempts, tạo account và profile.
+  Đầu ra: biên nhận 202; xác minh thành công 201 và token. Lỗi: 400 challenge/OTP; 409 trùng; 422 dữ liệu; 429 giới hạn; 503 mail/key/store chưa sẵn sàng.
+  Module: registration_verification_* + registration_profile + auth_store. API: /api/v1/auth/register, /resend, /verify. Dữ liệu: accounts.sqlite3 và users.json.
+  Trạng thái: ĐÃ TRIỂN KHAI; gửi Gmail thực tế CHƯA XÁC MINH. Nguồn: api.py::register, verify_signup_code; RegistrationVerificationStore.request/resend/verify.
+
+F-002 — Đăng nhập và khôi phục phiên trình duyệt.
+  Mục đích: xác thực và giữ phiên trong hạn. Vai trò: User/Manager/Admin nội bộ hoặc OIDC.
+  Đầu vào: email/mật khẩu hoặc identity OIDC; bearer token; browser_session opaque.
+  Xử lý: PBKDF2, kiểm tra account active/session_version, JWT; lưu hash handle và cookie HttpOnly qua route cùng origin; restore không kéo dài hạn gốc.
+  Đầu ra: identity/role/token hoặc phiên UI. Lỗi: 401 token/mật khẩu/hạn/thu hồi; 403 origin; 503 cấu hình OIDC/key/backend.
+  Module: auth_store, internal_auth, oidc, session_auth, browser_auth, web. API: /api/v1/auth/login, /me, /browser-session*; /homenest/auth/session.
+  Trạng thái: ĐÃ TRIỂN KHAI; nhà cung cấp OIDC CHƯA XÁC MINH. Nguồn: AccountStore.authenticate_session; internal_auth.verify_internal_token; web.py::create_session_routes.
+
+F-003 — Khôi phục mật khẩu qua email.
+  Mục đích: đổi mật khẩu bằng OTP rồi grant dùng một lần. Vai trò: khách/tài khoản nội bộ.
+  Đầu vào: email; challenge_id/code; reset_token/new_password. Xử lý: challenge và rate limit lưu SQLite, gửi nền, xác minh đúng client và credential version, hash mới, tăng session_version, xóa handle/grant.
+  Đầu ra: biên nhận chung, grant, success. Lỗi: challenge/grant hết hạn hoặc dùng lại; quá số lần; SMTP/key thiếu; mật khẩu không hợp lệ hoặc trùng cũ.
+  Module: password_reset_*. API: /api/v1/auth/password-reset/request|verify|confirm. DB: accounts.sqlite3.
+  Trạng thái: ĐÃ TRIỂN KHAI, SMTP CHƯA XÁC MINH. Nguồn: PasswordResetStore.request/verify/reset; password_reset_api.py::create_password_reset_router.
+
+F-004 — Hồ sơ, sở thích, ảnh tài khoản và an toàn phiên.
+  Mục đích: cá nhân hóa và tự quản lý account. Vai trò: tài khoản nội bộ đang active.
+  Đầu vào: tên/liên hệ/bio/city/purpose, sở thích tìm kiếm, page_size 9/18/27, nền header, ảnh; current_password khi đổi mật khẩu/thu hồi phiên.
+  Xử lý: API xác thực lại phiên, cập nhật SQLite + JSON callback; ảnh normalize trên server; đổi city có thể xóa tâm tọa độ sở thích cũ; đổi mật khẩu tăng version và hủy mọi phiên.
+  Đầu ra: user/profile cập nhật hoặc changed/revoked. Lỗi: input, backend/store, phiên cũ, mật khẩu hiện tại sai; tài khoản OIDC quản lý credential bên provider.
+  Module: account_settings, account_media, auth_store. API: /api/v1/account/settings, /password, /sessions/revoke; JSON ảnh không upload qua endpoint multipart riêng.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: api.py::update_own_account_settings; AccountStore.change_own_password; account_settings.py::render_account_settings.
+
+F-005 — Tìm kiếm, xem chi tiết, yêu thích và tổng quan thị trường.
+  Mục đích: tra cứu danh mục công khai. Vai trò: thành viên; khách thấy snapshot landing.
+  Đầu vào: từ khóa, loại, bán/thuê, ngân sách tối đa, sort/page; id tin.
+  Xử lý: lọc public_listings, tìm chuỗi title/location/description, sort, phân trang; lưu favorite id theo identity; chi tiết kiểm tra can_view_listing.
+  Đầu ra: cards, bảng/charts, tin chi tiết, danh sách lưu. Lỗi: tin mất/quyền không hợp lệ; dữ liệu JSON lỗi; ghi favorite thất bại.
+  Module: app, landing, admin_dashboard, publication_visibility. API: không có REST CRUD danh mục chung; UI server đọc/ghi storage. DB: properties.json/users.json/images.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: app.py::render_explore, render_detail, toggle_favorite, render_market_overview.
+
+F-006 — Đăng, sửa, xóa tin và xử lý ảnh/địa chỉ.
+  Mục đích: quản lý tin của chủ tin, admin quản lý toàn bộ. Vai trò: User/Manager chủ tin hoặc Admin.
+  Đầu vào: tiêu đề, loại, bán/thuê, giá/diện tích dương, phòng, liên hệ, mô tả, địa chỉ có mã tỉnh/phường và tọa độ, tối đa 5 ảnh/5 MB mỗi ảnh.
+  Xử lý: tái xác thực identity; kiểm tra ownership; validate address; kiểm tra snapshot đồng thời; lưu ảnh JPEG gỡ metadata; transaction properties; tạo property_uid mới; queue_publication; lưu lịch sử trước sửa/xóa.
+  Đầu ra: tin private pending_price_review hoặc xóa khỏi danh mục. Lỗi: thiếu trường, ảnh lỗi, address sai, sửa đồng thời, mất quyền, I/O; ảnh vừa ghi được dọn khi lưu thất bại.
+  Module: app, listing_address*, listing_media, image_media, storage, publication_service. API: thao tác UI server, không có endpoint POST /properties.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: app.py::render_editor:747-909; confirm_delete:573-610; queue_publication.
+
+F-007 — Gợi ý tin theo hồ sơ.
+  Mục đích: đề xuất từ danh mục tương thích với nhu cầu. Vai trò: thành viên.
+  Đầu vào: city/purpose, transaction, ngân sách, property_types, tọa độ/bán kính hoặc district/address.
+  Xử lý: chỉ public và real; bỏ tin của chính người dùng; khóa hard filters; loại id xung đột; Haversine nếu đủ điểm, fallback theo khu vực có giải thích; xếp hạng bằng quy tắc.
+  Đầu ra: items, match_score, reasons, eligible/excluded/truncated, thống kê mẫu theo bán/thuê. Lỗi: thiếu vị trí, alias mâu thuẫn, kỳ thuê không phù hợp, prefs sai; trả empty_reasons.
+  Module: recommendation_engine/preferences/view. API: prefs qua account/settings, tính gợi ý trực tiếp tại UI; không có recommendation REST endpoint riêng.
+  Trạng thái: ĐÃ TRIỂN KHAI; không phải ML recommendation. Nguồn: recommend_properties:242-391; normalize_recommendation_preferences.
+
+F-008 — Diễn đàn, bình luận, like và liên hệ/hỗ trợ.
+  Mục đích: trao đổi thông tin và gửi tin nhắn. Vai trò: thành viên; admin xem support.
+  Đầu vào: bài viết/category/title/content/ảnh, comment, thao tác like, contact form.
+  Xử lý: identity/session, giới hạn form/media, transaction forum/users/messages; bài và comment gắn author; like theo danh sách tài khoản.
+  Đầu ra: forum feed/chi tiết/bình luận/likes; messages lưu nội bộ. Lỗi: nội dung thiếu, ảnh không hợp lệ, ghi file thất bại; không có bằng chứng gửi email cho mọi contact message.
+  Module: app, forum_view, forum_media, admin_dashboard. Dữ liệu: forum.json/messages.json.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: app.py::render_forum_detail, render_forum_compose, toggle_forum_like, render_contact, render_messages.
+
+F-009 — Phản hồi hài lòng và thông báo Gmail.
+  Mục đích: thu feedback và theo dõi xử lý admin. Vai trò: User/Manager gửi; Admin xem/đổi trạng thái/retry mail.
+  Đầu vào: heartbeat rỗng, rating 1–5, UUID request_id, category/comment, filter/page, new/reviewed.
+  Xử lý: tính active usage từ giờ server và hoạt động trình duyệt; prompt theo chính sách; idempotency; cooldown 24 giờ; lưu trước khi gửi mail; notification claim/lease/retry.
+  Đầu ra: feedback/status, danh sách phân trang, audit; email nếu cấu hình. Lỗi: 409 cooldown/id reuse, 422, mail disabled/failed không xóa feedback.
+  Module: feedback_*. API: /api/v1/feedback* và /api/v1/admin/feedback*. DB: feedback.sqlite3.
+  Trạng thái: ĐÃ TRIỂN KHAI; mail ngoài CHƯA XÁC MINH. Nguồn: feedback_store.submit_feedback/heartbeat_feedback; feedback_mail.deliver_feedback_notification.
+
+2.2. Quản trị và bằng chứng
+F-010 — Quản trị tài khoản User HomeNest.
+  Mục đích: tạo/cập nhật/khóa/mở/reset User và xem hoạt động. Vai trò: Admin.
+  Đầu vào: email, tên, mật khẩu khi tạo/reset, active, reason, admin_note.
+  Xử lý: chỉ managed role User, audit, session_version khi thay đổi credential/trạng thái; tổng hợp listings/favorites/forum/support.
+  Đầu ra: user/profile/activity/audit. Lỗi: 403 đối tượng không phải User, 404, 409, 422, store lỗi.
+  Module: admin_accounts, auth_store, api. API: /api/v1/admin/users và các suffix. DB: accounts.sqlite3 + JSON liên quan.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: api.py::managed_user, admin_user_detail, admin_create_user; AccountStore.set_user_status/reset_user_password.
+
+F-011 — Agent rà soát và admin duyệt công khai.
+  Mục đích: giữ tin chờ kiểm tra giá, vị trí và lịch sử đăng lại. Vai trò: worker server + Admin.
+  Đầu vào: record đã queue, reference snapshot, verified micro evidence, history; quyết định approve/reject/request_changes và reason 10–2000 ký tự, fingerprint.
+  Xử lý: claim job, subprocess bounded, rule analysis; kiểm tra nguồn cùng ngữ cảnh; không auto-publish; khi admin commit tái kiểm tra revision/fingerprint/evidence/duplicate.
+  Đầu ra: pricing_review, publication_review_job, duplicate_review; published/price_rejected/changes_requested và audit.
+  Lỗi: timeout giữ tin private; stale buộc xem lại; gate blocked chặn approve; nghi đăng lại yêu cầu xác nhận bổ sung.
+  Module: publication_service/review_agent/price_review/duplicate_history/visibility. API: dossier/recheck; quyết định publication hiện gọi hàm server từ UI, không có REST approve riêng.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: queue_publication; process_pending_publications; decide_pending_publication:348-431.
+
+F-012 — Quản lý nguồn giá và gói nhiều địa phương.
+  Mục đích: cung cấp benchmark có xuất xứ. Vai trò: Admin/CLI operator.
+  Đầu vào: CSV/JSON, metadata hiệu lực, đoạn đường/vị trí/loại/đơn vị/giá; verify_sources do admin xác nhận; apply/dry_run.
+  Xử lý: validate toàn bộ trước ghi, chặn metadata xác minh tự khai, gán actor/time/version, tăng revision, import additive; kiểm tra locality và nguồn HTTPS/cơ quan nhà nước bằng URL rule.
+  Đầu ra: row counts/import result/coverage, template, nguồn đang dùng và audit. Lỗi: malformed/duplicate keys, source sai, sai kỳ/đơn vị, vượt giới hạn, SQLite.
+  Module: publication_reference_store, national_price_import/agent/view, publication_price_view. API: /api/v1/admin/price-agent/import|coverage.
+  Trạng thái: ĐÃ TRIỂN KHAI; kho giá đầy đủ toàn quốc CHƯA TRIỂN KHAI. Nguồn: normalize_reference_row, PublicationReferenceStore.import_national_rows, parse_national_pack.
+
+F-013 — Xác minh dữ kiện vị trí vi mô.
+  Mục đích: tách thông tin tự khai khỏi bằng chứng admin. Vai trò: Admin.
+  Đầu vào: listing_id, features và source từng thuộc tính; loại source/title/reference/observed_at.
+  Xử lý: normalize theo FEATURE_SPECS, bind fingerprint tài sản, lưu verified_by/verified_at; thu hồi đặt inactive và audit; chỉ dùng snapshot còn khớp record.
+  Đầu ra: features xác minh/audit/revoked; thiếu bằng chứng vẫn là declared/missing. Lỗi: 404 tin; 422 source/value; 503 store.
+  Module: micro_location_store, national_price_view, api. API: /api/v1/admin/listings/{listing_id}/micro-location-features (GET/POST/DELETE).
+  Trạng thái: ĐÃ TRIỂN KHAI; không có tự động khảo sát GIS. Nguồn: MicroLocationStore.save_verified_features/deactivate_feature; property_fingerprint.
+
+F-014 — Kiểm tra trùng, mâu thuẫn, chất lượng và hồ sơ hợp nhất.
+  Mục đích: hỗ trợ admin rà soát mà giữ nguyên tin gốc. Vai trò: background monitor/worker + Admin.
+  Đầu vào: source catalog/pipeline/combined/sample; refs tùy chọn; groups và filters; scan force.
+  Xử lý: snapshot, fingerprint/version, normalization, pair rules, complete-link grouping, conflicts/quality/training_dispositions; lưu job/snapshot; UI chọn pair trong group và bổ sung giá/graph/explanation.
+  Đầu ra: job 202, summary, group dossier, audit/export, stale/truncated flags. Lỗi: nguồn Mongo thiếu, timeout, store lỗi, dữ liệu quá giới hạn, identity collision.
+  Module: listing_integrity_engine/service/store/view/api, unified_review*, listing_review, review_*.
+  API: /api/v1/admin/duplicates/*. DB: listing_integrity.sqlite3; nguồn JSON/Mongo/isolated samples.
+  Trạng thái: ĐÃ TRIỂN KHAI; bounded scan tối đa 500 tin, không phải engine xử lý toàn bộ kho không giới hạn. Nguồn: scan_integrity; request_integrity_scan; group_pair_dossier.
+
+F-015 — Quyết định integrity, chống gửi lặp và hoàn tác.
+  Mục đích: xác nhận xử lý nhóm và điều kiện huấn luyện. Vai trò: Admin.
+  Đầu vào: action trong 6 lựa chọn, reason, expected_fingerprint, expected_review_version, idempotency_key, canonical_key và resolved_conflict_codes nếu cần.
+  Xử lý: kiểm tra snapshot hiện thời, version/idempotency, ghi action và state, tạo request verification; revert chỉ khi đúng version và điều kiện hành động.
+  Đầu ra: state/audit/version mới, reused khi request lặp đúng nội dung. Lỗi: 409 stale/key reuse; 422 canonical/conflict; 403/404/503.
+  Module: IntegrityStore.review/revert, listing_integrity_service. API: /groups/{group_id}/review và /actions/{action_id}/revert.
+  Trạng thái: ĐÃ TRIỂN KHAI; KEEP_CANONICAL chỉ đề cử, LINK_AS_DUPLICATE mới xác nhận duplicate; không xóa raw. Nguồn: listing_integrity_store.py:395-473; processing/listing_integrity_guard.py.
+
+F-016 — Dữ liệu và đồ thị kiểm thử admin.
+  Mục đích: diễn giải quan hệ tài sản/tin/người đăng/bằng chứng và kiểm thử tình huống.
+  Vai trò: Admin/operator. Đầu vào: bộ mẫu có namespace và is_synthetic, CLI seed, chọn scenario/graph.
+  Xử lý: tạo fixtures, đánh giá expected/observed, validate topology; Neo4j HTTP transaction; chuyển schema Anh–Việt; case graph sống được dựng trong bộ nhớ.
+  Đầu ra: đồ thị/manifest/evaluation, HTML dossier. Lỗi: Neo4j chưa cấu hình/401/timeout, graph schema sai, dataset lẫn thật.
+  Module: review_sample_data, graph_demo_data/store/vietnamese/view, review_case_graph. DB: Neo4j sandbox + runtime/review-test, runtime/graph_demo.
+  Trạng thái: ĐÃ TRIỂN KHAI; Neo4j runtime CHƯA XÁC MINH. Nguồn: build_demo_graph; validate_demo_graph; seed_demo_graph; build_case_graph.
+
+2.3. Định giá và ML
+F-017 — Ước tính trung vị đơn giá.
+  Mục đích: tham khảo giá bán theo tin cùng loại/khu vực. Vai trò: User/Manager.
+  Đầu vào: location/type/area; thuộc tính khác được validate nhưng không điều chỉnh giá.
+  Xử lý: lấy catalog server, public + Bán, khớp toàn bộ location NFC/casefold và type, lọc giá/diện tích, loại signature trùng, median(price/area)*area_subject.
+  Đầu ra: price/unit_price/low/high/samples/skipped/status/method/time. Lỗi: 422 input; không mẫu trả insufficient_data và null, không bịa giá.
+  Module: estimator, prediction, valuation*. API: POST /api/v1/valuations. DB: properties.json.
+  Trạng thái: ĐÃ TRIỂN KHAI; không dùng joblib. Nguồn: estimator.py::estimate:13-46; api.py::valuation:677-685.
+
+F-018 — Định giá batch và thông tin estimator.
+  Mục đích: xử lý nhiều dòng, báo lỗi từng dòng. Vai trò: Manager HomeNest.
+  Đầu vào: subjects 1–500 phần tử, CSV từ UI. Xử lý: validate/estimate riêng từng dòng; giữ row index; CSV phòng formula injection.
+  Đầu ra: results tiếng Việt và CSV; model info mô tả comparable-median-v1. Lỗi: schema danh sách, row lỗi, không mẫu; không hủy toàn batch do một subject thiếu trường.
+  Module: prediction.estimate_batch, valuation.render_batch, csv_export. API: /api/v1/valuations/batch và GET /api/v1/model.
+  Trạng thái: ĐÃ TRIỂN KHAI. Nguồn: api.py::batch, model_info; spreadsheet_safe_csv.
+
+F-019 — Định giá vi mô và so sánh hai tin.
+  Mục đích: chỉ sử dụng ảnh hưởng vi mô khi có bằng chứng/mẫu/model đủ điều kiện. Vai trò: User/Manager.
+  Đầu vào: subject/declared micro_features hoặc listing_id; compare yêu cầu 2 listing_id khác nhau, server resolve.
+  Xử lý: public real comparables, ngữ cảnh/kỳ giá/độ mới/diện tích, bỏ subject và repost; >=3 verified micro samples mới dùng cohort; optional validated candidate; fallback công khai.
+  Đầu ra: validated_model/micro_comparables/baseline_fallback/insufficient_data, price/range/sources/features/unsupported/explanations; so sánh kết quả hai bên.
+  Lỗi: 422 dữ liệu; 404 private/missing listing; model lỗi fallback không tạo hệ số giả.
+  Module: micro_location_engine/store/view và modeling/micro_location_model tùy chọn. API: /api/v1/valuation/micro-location|compare|location-features.
+  Trạng thái: ĐÃ TRIỂN KHAI logic; candidate/model thực tế CHƯA XÁC MINH. Nguồn: value_micro_location:380-494; api.py::_resolve_micro_subject.
+
+F-020 — Huấn luyện hồi quy giá và version artifact.
+  Mục đích: học target price_vnd từ training_features. Vai trò: trainer/operator.
+  Đầu vào: Mongo hoặc JSON, thresholds/policies, model/metrics paths.
+  Xử lý: real-data filter, anomaly policy, integrity gate, feature frame, grouped holdout, fit ensemble với log target, evaluate, save version và alias nguyên tử.
+  Đầu ra: joblib bundle, metadata/metrics, TrainResult và Prometheus. Lỗi: scan incomplete, thiếu target/ngưỡng, thiếu groups, dependency/storage/fit.
+  Module: modeling/price_model, train_model, scripts/auto_train. API: không có train REST endpoint; CLI/scheduler.
+  Trạng thái: ĐÃ TRIỂN KHAI code; model và metrics hiện tại CHƯA XÁC MINH; có xung đột ngưỡng mặc định ở Phần 19. Nguồn: RealEstatePriceModel.train:254-357.
+
+F-021 — Dự báo ML đơn/batch và quản trị pipeline.
+  Mục đích: cung cấp mô hình qua REST/React. Vai trò: user/manager/admin pipeline; batch/model-info yêu cầu manager/admin.
+  Đầu vào: PropertyFeatures; batch properties/include_confidence; tài khoản pipeline.
+  Xử lý: auth JSON/JWT riêng, lazy load/hot reload artifact, dùng chung build_feature_frame; batch giữ input_index và failures.
+  Đầu ra: predicted_price_vnd, đơn giá, heuristic interval/score, explanations/time/latency; quản trị role/status.
+  Lỗi: 503 model thiếu; 401/403/429 auth; 422 schema; 400 inference; lỗi từng item batch.
+  Module: modeling/api.py + modeling/auth.py; frontend/src. DB: artifacts/auth/users.json và joblib.
+  Trạng thái: ĐÃ TRIỂN KHAI; inference thực nghiệm CHƯA XÁC MINH. Nguồn: predict_single, predict_batch, AuthService.
+
+F-022 — Ablation và candidate vị trí vi mô.
+  Mục đích: so sánh baseline với geographic/text/micro features, kiểm định trước khi nạp candidate.
+  Vai trò: operator. Đầu vào: tập market verified, identity/date/cohort/micro evidence; optional candidate directory.
+  Xử lý: loại repost, split property/spatial + buffer, 3 seeds; metrics tổng và /m²; quality/promotion gate, manifest/hash/version/coverage checks.
+  Đầu ra: report evaluated hoặc insufficient_data, candidate độc lập khi yêu cầu; không tự đổi model production.
+  Lỗi: thiếu 200 unique verified properties, thiếu thuộc tính, model hết hạn/dependency mismatch, outside support.
+  Module: modeling/micro_location_features, micro_location_model, scripts/evaluate_micro_location. API: chỉ optional serving adapter, CLI để evaluate.
+  Trạng thái: ĐÃ TRIỂN KHAI logic; artifact audit hiện có insufficient_data. Nguồn: evaluate_micro_location_records; predict_validated_micro_location.
+
+2.4. Dữ liệu và vận hành
+F-023 — Crawl nhiều nguồn và publish raw.
+  Mục đích: tạo contract v2 từ tin bán. Vai trò: operator/scheduler.
+  Đầu vào: sources, CRAWL_ENABLED, giới hạn item/page/delay/checkpoint. Xử lý: fixed-origin robots-aware HTTP, adapter parse, contract, Kafka ACK rồi checkpoint.
+  Đầu ra: real_estate_raw và source metrics/state. Lỗi: robots/403/challenge dừng; retry bounded cho transient; no ACK không advance.
+  Module: scraper/* + scripts/auto_scrape. API: HTTP website ngoài/Kafka. Trạng thái: ĐÃ TRIỂN KHAI; mặc định disabled; Guland bị chặn bằng code; live crawl CHƯA XÁC MINH. Nguồn: kafka_producer.main; iter_source_records; GulandAdapter.disabled_reason.
+
+F-024 — Ingestion, chuẩn hóa, IQR và lưu Mongo.
+  Mục đích: tách raw/valid/invalid và xây features. Vai trò: processor.
+  Đầu vào: raw/stress/AI-result messages. Xử lý: origin guard, raw upsert, normalization/validation/enrichment, candidate/quality/anomaly, feature upsert hoặc invalid/DLQ, commit offset sau xử lý.
+  Đầu ra: Mongo collections, clean topics, checkpoint/metrics. Lỗi: JSON sai vào durable DLQ; DB fail không commit; feature publish lỗi có thể chỉ log.
+  Module: processing/kafka_to_mongo, source_contract, price_anomaly, feature_engineering, text_enrichment. Trạng thái: ĐÃ TRIỂN KHAI; runtime CHƯA XÁC MINH. Nguồn: KafkaToMongoPipeline.process_payload/consume_forever.
+
+F-025 — Trích xuất LLM bất đồng bộ và kiểm tra kết quả.
+  Mục đích: bổ sung trường còn thiếu từ văn bản nguồn. Vai trò: processor/AI worker/provider.
+  Đầu vào: envelope record/event_id/origin; LLM config. Xử lý: bounded queue ACK, strict output/evidence quotes, không đè known fields, rate/semaphore/circuit/retry, validate bằng deterministic pipeline, stale check/cache/receipt/audit/DLQ.
+  Đầu ra: ai_extractions, ai_response_cache, real_estate_ai_results, features áp dụng hoặc failure/audit. Lỗi: provider/auth/429/schema/confidence/evidence/stale; không commit nếu publish terminal chưa durable.
+  Module: agents/extraction/providers/worker/results và processing. Trạng thái: ĐÃ TRIỂN KHAI; mặc định tắt, provider thực CHƯA XÁC MINH. Nguồn: AIWorker.handle/handle_message; ExtractionService.extract; handle_ai_result.
+
+F-026 — Stress, synthetic isolation và công cụ xác minh.
+  Mục đích: tạo tải kiểm thử có giới hạn, không nhiễm tập train thật. Vai trò: operator.
+  Đầu vào: scenario/rate/duration/max_records/seed/run_id/template_source. Xử lý: tạo tin giả có marker và synthetic URL, dedicated topics/DB; giới hạn hard safety; report ACK/failure; verifier có mock và external-provider mode phân biệt.
+  Đầu ra: stress topics/real_estate_stress_db/reports/metrics. Lỗi: thiếu dedicated topic hoặc vượt limits, origin mismatch bị từ chối.
+  Module: agents/stress/generator/safety, scripts/verify_*. Trạng thái: ĐÃ TRIỂN KHAI, mặc định tắt. Nguồn: StressConfig.validate; run_once; real_data_query.
+
+F-027 — Dataset export và quality report.
+  Mục đích: chuẩn bị dữ liệu train và thống kê chất lượng. Vai trò: operator.
+  Đầu vào: Mongo collection và output format. Xử lý: candidate/real/anomaly/integrity filters trước export; quality report count/aggregate riêng.
+  Đầu ra: parquet/csv/jsonl + integrity report; quality ratios/distributions. Lỗi: scan incomplete/empty, Mongo/output/optional parquet engine.
+  Module: processing/export_training_dataset.py, dataset_quality_report.py. Trạng thái: ĐÃ TRIỂN KHAI; chưa export trong review. Nguồn: main của hai file.
+
+F-028 — Điều phối, health, metrics, dashboard và CI.
+  Mục đích: chạy/quan sát các thành phần và kiểm tra bản build. Vai trò: operator.
+  Đầu vào: Compose/env, launcher, Airflow profile, metrics config, GitHub workflow.
+  Xử lý: dependencies/health/restart; loop scrape/train; Airflow crawl→wait→train; scrape Prometheus và provisioning Grafana; CI Python/React/Docker checks.
+  Đầu ra: dịch vụ/liveness/readiness/metrics/dashboards/check results khi thực thi. Lỗi: key/port/backend contract/dependency không phù hợp; task fail/skip theo exit code.
+  Module: run_local, Dockerfiles/Compose, airflow, monitoring, .github/workflows/validate.yml. Trạng thái: ĐƯỢC CẤU HÌNH và có code thực hiện; runtime/CI hiện tại CHƯA XÁC MINH.
+
+===============================================================================
+PHẦN 03 — KIẾN TRÚC TỔNG THỂ
+===============================================================================
+3.1. Kết luận kiến trúc
+Toàn repository là hệ thống kết hợp ứng dụng module hóa và pipeline dữ liệu phân tán theo message. HomeNest tách tiến trình web/API nhưng dùng chung code Python và data directory: phù hợp mô tả “ứng dụng nhiều module, hai tiến trình có kho dùng chung”, không đủ cơ sở gọi toàn bộ là microservices độc lập nghiệp vụ. Nhánh ML có nhiều container xử lý theo pipeline Kafka; tách deploy được nhưng vẫn chung repository và contracts/artifacts. Hai hệ auth/API/frontend tách biệt; không có gateway hay SSO đồng nhất giữa chúng.
+
+3.2. Sơ đồ đã đối chiếu với code
+
+  Browser HomeNest
+       | HTTP + WebSocket :8501
+       v
+  web.py [st.App + same-origin cookie routes]
+       | executes
+       v
+  app.py + *_view.py ---------------------> JSON catalog/profile/forum/messages
+       | direct server functions             SQLite evidence/references/history
+       | requests + Bearer
+       v
+  api.py :8000 ---------------------------> accounts/feedback/integrity SQLite
+       |                                  -> estimator / micro-location rules
+       +-> publication worker + integrity monitor/worker (threads/subprocess)
+       +-> OIDC / SMTP khi cấu hình
+  Admin review sources -> optional MongoDB / Tavily / Neo4j sandbox
+
+  Source websites -> adapters/HTTP policy -> Kafka real_estate_raw
+                                               |
+                                Processor group (3 configured instances)
+                                |              |             |
+                                v              v             v
+                          Mongo raw/features  clean topic   AI input (optional)
+                                |                              |
+                           integrity gate                agents.worker -> LLM
+                                |                              |
+                           trainer <- validated features <- AI results handler
+                                |
+                          versioned joblib + metadata
+                           /                    \
+           modeling/api.py :8000         predict_service :8002
+                    ^
+             nginx :3000 /api proxy <- React browser
+
+  Synthetic stress -> separate stress raw/features topics + stress MongoDB
+  Prometheus :9090 <- metrics ports; Grafana :3001 <- Prometheus
+  Airflow :8080 (orchestration profile): crawl -> wait committed offsets -> train
+
+3.3. Tầng và giao tiếp
+- Presentation: Streamlit server render và React client render; CSS assets, Altair/dataframe, Leaflet component v2.
+- Application/API: root FastAPI routers và modeling FastAPI; JSON HTTP, Bearer auth; web.py có Starlette cookie route riêng.
+- Domain: estimator, micro_location_engine, recommendation_engine, listing_integrity_engine, publication_price_review, listing_review; phần lớn pure functions nên dễ test.
+- Persistence: JSON/FileLock/atomic replace; SQLite parameterized SQL; Mongo PyMongo; Neo4j HTTP transactional endpoint.
+- Data/ML: source_contract, processing/enrichment, sklearn Pipelines, joblib.
+- Operation: launcher, schedulers, Docker, optional Airflow, Prometheus/Grafana, GitHub Actions.
+
+Cổng 8000 của hai API là cổng trùng tên, không phải cùng service. compose.pipeline.local.yaml đổi host API pipeline sang 8010; nội bộ container vẫn api:8000. Root VALUATION_API_URL mặc định localhost hoặc api theo cấu hình; frontend React mặc định /api và nginx strip prefix sang modeling API. Kafka dùng TCP nội bộ 29092/29093/29094, host loopback 9092/9093/9094. SMTP SSL Gmail được gọi từ Python khi mail được bật; Photon/Tavily/OIDC/LLM dùng HTTP(S) theo URL cấu hình/được giới hạn.
+
+3.4. Phụ thuộc và mở rộng
+Processor chia partitions trong một consumer group; AI replicas có thể chia group nhưng quota/rate budget hiện theo process, cần chia hạn mức khi scale. Root JSON/SQLite khóa trên cùng host/volume; không có database transaction phân tán hay service discovery ngoài Compose/DNS. Integrity scan O(n²), hard cap 500; recommendation cap 10.000, scan refs bounded. Đây là giới hạn cần phản ánh trong thiết kế mở rộng, không chứng minh throughput thực tế.
+Nguồn: docker-compose.yml; processing/kafka_to_mongo.py::__init__; agents/worker.py::connect; storage.py::transaction; listing_integrity_engine.py::scan_integrity; recommendation_engine.py::recommend_properties.
+
+===============================================================================
+PHẦN 04 — PHÂN TÍCH TOÀN BỘ CẤU TRÚC SOURCE CODE
+===============================================================================
+4.1. Cây thư mục khái quát có chú thích
+.
+|-- app.py, web.py, run_local.py        Điều phối UI, HTTP cookie và chạy local
+|-- api.py, api_client.py              API HomeNest và adapter gọi từ Streamlit
+|-- auth_store.py, internal_auth.py    Account SQLite, JWT nội bộ
+|-- oidc.py, identity.py, session_auth.py, browser_auth.py
+|-- account_*, registration_*, password_reset_*  Hồ sơ và vòng đời tài khoản
+|-- storage.py + *.json + images/      Kho nội bộ và ảnh; không phải Mongo mirror
+|-- estimator.py, prediction.py, valuation*.py   Định giá trung vị và batch/UI
+|-- micro_location_*                  Định giá vi mô, bằng chứng và giao diện
+|-- listing_address*, property_map*   Danh mục hành chính, geocoding, Leaflet
+|-- publication_*                    Giá tham chiếu, hàng chờ duyệt và history
+|-- listing_integrity_*               Nhóm trùng, chất lượng, snapshot/action API
+|-- listing_review.py, review_*, unified_review*  So sánh, giá, graph, giải thích
+|-- national_price_*                 Coverage nguồn và nhập gói địa phương
+|-- recommendation_*                 Sở thích, xếp hạng theo quy tắc và UI
+|-- feedback_*, forum_*, admin_*      Phản hồi, trao đổi và quản trị
+|-- agents/                          LLM extraction, worker, audit, stress/safety
+|-- scraper/                         HTTP policy, source adapters, producer
+|   `-- sources/{base,alonhadat,homedy,guland}.py
+|-- processing/                      Kafka→Mongo, contracts/enrichment/gates/export
+|-- modeling/                        ML, auth/API riêng, train/evaluate/predict CLI
+|-- frontend/                        React/TypeScript/Vite/Tailwind
+|   `-- src/{App,api,components,data}
+|-- airflow/                         DAG, startup và barrier kiểm tra offsets
+|-- monitoring/                      Prometheus rules + Grafana provisioning/JSON
+|-- scripts/                         Lặp scrape/train, health/verifiers/import/seed
+|-- utils/                           Logging/metrics dùng chung
+|-- tests/, utils/tests/              Python unit/integration/UI/browser fixtures
+|-- docs/                            Tài liệu, schema, requirements, runbook/audits
+|-- assets/                          CSS, bản đồ JS, ảnh, Leaflet vendor, data catalogs
+|-- artifacts/, runtime/             Đầu ra cục bộ bị Git ignore; có vai trò kiến trúc
+|-- Dockerfile, compose*.yaml, docker-compose.yml  Các stack độc lập
+|-- requirements*.txt, pytest.ini, .github/workflows/validate.yml
+`-- .streamlit/, .vscode/             Theme/auth template và công cụ phát triển
+
+4.2. Những điểm phải mở đầu tiên
+app.py là module UI lớn: import/views, navigation/query params, xử lý trực tiếp storage, form editor và dispatcher cuối file. web.py mới là entry khuyến nghị giữ cookie HttpOnly; chạy thẳng app.py vẫn có UI nhưng khác khả năng persistent browser session. run_local.py kiểm tra contract backend, instance id, tránh dùng nhầm API đang chiếm cổng, tự chọn port khi không yêu cầu cố định và reload backend khi root Python đổi.
+api.py là composition root của HomeNest: auth dependency, DTO, routes, error handlers và lifespan workers. storage.py là điểm bắt buộc cho mọi JSON read–modify–write để không mất cập nhật. publication_service.py là điểm commit publication, còn listing_integrity_service.py điều phối snapshot/job và không làm CRUD tin gốc. processing/kafka_to_mongo.py điều phối ingestion; modeling/price_model.py dùng chung preprocessing train/inference. Không xem tên “model” của api.py là bằng chứng dùng ensemble.
+
+4.3. Legacy, tiện ích và file không phải entry đang dùng
+storage.default_properties/default_users/default_messages/default_forum_posts còn dữ liệu mẫu trong code nhưng load_* hiện truyền list/dict rỗng làm factory; không tự seed mẫu qua các hàm default_*. scraper/listing_feature_scraper.py còn crawler legacy Batdongsan, nhưng producer hiện gọi scraper.multi_source; module legacy vẫn cung cấp ScrapeConfig/load_state/save_state. scraper/homedy_scraper.py có trial CLI riêng, không thay producer hiện tại. review_view.py/review_service.py là workflow so cặp cũ; UI chính đã hợp nhất vào integrity/unified_review. Endpoint lưu quyết định cũ trả 410 có chủ đích. Không gọi các phần này “đã xóa” hoặc “hoàn toàn không dùng”: chúng vẫn có imports, compatibility hoặc tests.
+File docker rỗng; fasdas là text diff-stat có ANSI escape, không phải Dockerfile/script nghiệp vụ. test_app_refresh.log và runtime/artifacts logs là dấu vết lịch sử, không phải kết quả review hiện tại. .vscode chỉ cấu hình launch/tasks/settings.
+
+4.4. Chỉ mục file → trách nhiệm → symbols → phụ thuộc → bên tham chiếu
+Danh mục dưới đây được dựng từ AST toàn bộ 145 module Python ứng dụng và static imports. Bao gồm helper/private methods để tra cứu đầy đủ. “Được tham chiếu” là quan hệ import tĩnh; không phải đo coverage thực thi. Input/output nghiệp vụ dùng các phần 02, 06, 07, 09, 10 và 14; khóa dict trả về bên dưới giúp định vị contract thực tế.
+[[SOURCE_INDEX]]
+
+4.5. Danh mục frontend, cấu hình, tài liệu, fixtures và assets còn lại
+[[OTHER_FILES]]
+
+===============================================================================
+PHẦN 05 — PHÂN TÍCH FRONTEND
+===============================================================================
+5.1. HomeNest Streamlit
+Framework được pin streamlit[auth]==1.62.0; pandas/Altair phục vụ bảng và biểu đồ, Pillow xử lý ảnh, requests gọi API. Entry web.py tạo st.App(app.py), middleware và session routes. app.py dùng st.session_state và query_params điều hướng thủ công theo whitelist, không dùng thư mục pages hay React Router. UI tiếng Việt, theme .streamlit/config.toml, CSS chia theo nghiệp vụ trong assets/. Material icons, st.container, dataframe, forms/dialogs/fragments được sử dụng. Source dùng nhiều logic hiển thị cùng handler storage trong một module lớn.
+
+Các trang thực tế:
+  landing/login/register/recovery: giới thiệu danh mục công khai, login nội bộ/OIDC, OTP và recovery nhiều bước.
+  overview: tổng quan thành viên/gợi ý; admin chuyển overview quản trị với workload và thống kê.
+  explore/detail/favorites/mine/editor: bộ lọc, cards/paging, ảnh, contact, form tin và lịch sử trạng thái duyệt; tin private chỉ chủ tin/Admin xem.
+  market: charts/thống kê catalog, không phải chỉ số thị trường toàn quốc.
+  valuation: form comparable; Manager mở batch CSV và model info. Thuộc tính thêm có validation nhưng estimator cơ sở chỉ dùng location/type/area.
+  micro_valuation: form địa chỉ/bản đồ, thuộc tính vi mô với unknown, evidence/result panel, compare hai tin server-resolved.
+  recommendations/account/profile: lưu prefs và ảnh, gợi ý hard filters/radius/city, credential/session controls.
+  forum/contact/messages: feed/chủ đề, bài và comment/like, ảnh, yêu cầu hỗ trợ/hộp thư.
+  services/design: danh mục công cụ và nội dung/ảnh thiết kế, CTA điều hướng. Không có bằng chứng mô hình sinh bản vẽ kiến trúc hay thương mại thanh toán.
+  listings/accounts/integrity/reports/settings/feedback/price_review: workspace Admin; integrity là luồng chính, duplicates được redirect; price_review gồm publication queue và reference management; account settings khác system settings.
+Nguồn: app.py::ADMIN_VIEWS/MEMBER_VIEWS, allowed_view và dispatcher; các render_* trong chỉ mục Phần 04.
+
+5.2. State, validation và lỗi
+State giữ identity, view, selected_id, editor_revision/snapshot, favorites, bộ lọc/phân trang, drafts của review, OTP step, feedback prompt. Query params chỉ giữ routing id/view/source, không đưa token/password. Các sự kiện điều hướng gọi navigate rồi rerun. Identity được kiểm tra lại qua session_auth khi thao tác nhạy cảm; không tin role chỉ vì tồn tại session_state.
+Form dùng điều kiện số dương/hữu hạn, enum/độ dài, validate_listing_address, normalize_micro_features, DTO phía API. Unknown được giữ None ở các thuộc tính thiếu; không suy ngập/hẻm từ pin bản đồ. Error UI phân biệt ValuationAPIError/DataStoreError, giữ form để thử lại, rollback ảnh mới khi ghi thất bại, stale snapshot bắt nạp lại.
+Cache: health API cache ngắn trong app; review scan/cache có fingerprint; geocode cache ttl 86.400s/max_entries 256 và lock theo process; fragments dùng cho khu vực cần polling độc lập. Cache không chứng minh backend hoặc dữ liệu nguồn vẫn sẵn sàng; validity phụ thuộc TTL/fingerprint.
+
+5.3. Bản đồ và ảnh
+property_map.py/asset property_map.js dùng Leaflet được vendor cục bộ, tile OSM; Photon geocoding tối đa 5 gợi ý, countrycode VN, timeout (3,8), khóa khoảng 1 giây/request theo process; fallback nhập tọa độ/mở map. Gợi ý coarse area được đánh dấu approximate, không coi rooftop. assets/data/vn_administrative_units.json chứa 34 tỉnh/thành và 3.321 phường/xã theo snapshot file; metadata có dataset/version/license, không xác minh lại hiện trạng hành chính pháp lý trong review này.
+Ảnh được mở bằng Pillow, chuẩn hóa JPEG và gỡ metadata; tên file server tạo, kiểm tra path nằm trong images. Ảnh thư viện thay thế được gắn nhãn minh họa khi không có ảnh thực tế. Không có computer vision nhận diện tài sản; image hash/reference trong review là tín hiệu metadata, không chứng minh cùng căn.
+
+5.4. React frontend độc lập
+React 18.3.1 range, TypeScript, Vite 6.4.2 range, Tailwind 3.4, Axios, lucide-react; Recharts có dependency nhưng cần phân biệt được khai báo với nơi import thực tế trong chỉ mục. App.tsx quản lý user/health/modelInfo/prediction/loading/error bằng useState; restore getCurrentUser khi mount, poll health/model-info sau mỗi lần hoàn tất khoảng 30 giây, hủy timer khi unmount/role đổi. Không có Redux hay React Router trong manifests/source khảo sát.
+AuthPanel gọi /auth/register hoặc /auth/login của modeling API, không OTP HomeNest. Client lưu bearer vào localStorage real_estate_auth_token; handleApiError ánh xạ status. PredictionForm nhập số bằng Number(value), cho diện tích/mặt tiền/đường step="any"; option tỉnh/huyện từ src/data/locations.ts, không cùng catalog hành chính mới của Streamlit. ResultsDisplay format vi-VN, dải giá, score và explanations. ModelInfo hiển thị metrics thực trả về, không thể lấy UI label làm số đo. UserAdminPanel chỉ admin, đổi role/status và refresh; server vẫn enforce quyền. API batch đã có nhưng client.ts không có hàm/flow batch trong UI hiện tại.
+Nguy cơ UI: AuthPanel minLength=8 trong khi backend pipeline validate_password đòi quy tắc riêng; kiểm tra chính xác bằng modeling/auth.py. HomeNest và pipeline khác chính sách mật khẩu/tài khoản, không nên viết một đặc tả auth duy nhất cho hai giao diện.
+Nguồn: frontend/src/App.tsx; src/api/client.ts; src/components/*.tsx; vite.config.ts; frontend/Dockerfile.
+
+===============================================================================
+PHẦN 06 — PHÂN TÍCH BACKEND VÀ API
+===============================================================================
+6.1. Ba máy chủ HTTP ứng dụng và route web phụ trợ
+A. api.py:app là HomeNest FastAPI. Router phụ: feedback prefix /api/v1; password reset prefix /api/v1/auth/password-reset; integrity prefix /api/v1/admin/duplicates. current_principal nhận Bearer, chọn internal JWT hoặc OIDC đã verify. require_roles so membership chính xác, không tự kế thừa cấp bậc. Không thấy CORSMiddleware ở API gốc; Streamlit gọi server-to-server nên không cần CORS cho luồng đó.
+B. modeling/api.py:app là FastAPI dự báo/auth pipeline riêng. FileUserStore và AUTH_SECRET_KEY khác HomeNest. Có CORS_ORIGINS, allow_credentials=False, methods *, headers Authorization/Content-Type.
+C. modeling/predict_service.py là ThreadingHTTPServer nhỏ, không thấy auth; route /health,/ready,/predict. Không thay thế security của modeling/api.py.
+D. web.py:app bổ sung POST/DELETE /homenest/auth/session dưới server.baseUrlPath; đây là route Starlette cùng origin, không nằm trong root FastAPI OpenAPI.
+FastAPI mặc định còn có /openapi.json, /docs, /docs/oauth2-redirect, /redoc trừ khi framework thay đổi; đây là route framework, không phải nghiệp vụ riêng. Streamlit có health /_stcore/health và các endpoint framework khác không được coi là API CRUD do dự án tự viết.
+
+6.2. Quy ước request/response
+JSON HTTP; các handler không có response_model vẫn trả dict theo code, không nên suy schema chặt hơn thực tế. Success mặc định 200; register HomeNest 202, verify/register admin 201; integrity scan 202; feedback submit 201. 401 thiếu/sai/hết hạn auth, 403 không có role/ownership, 404 mất đối tượng, 409 stale/idempotency/duplicate, 410 endpoint quyết định cũ, 422 validation, 429 rate limits, 503 hạ tầng/key/model/source chưa sẵn sàng. Danh sách này là tổng quát; catalogue dưới ghi status trực tiếp từng endpoint và nguồn lỗi bọc chung, không có nghĩa mỗi endpoint phát mọi mã.
+middleware root đặt Cache-Control:no-store, Pragma:no-cache và nosniff trên /api/v1. RequestValidationError chỉ trả loc/msg/type, không echo mật khẩu hoặc raw input. DataStoreError/MicroLocationStoreError được chuyển 503. Error từ helper/store đi qua mapping riêng cần tra cùng handler; AST chỉ thấy raise trực tiếp không bao phủ mọi exception xuyên module.
+
+6.3. Catalogue đầy đủ endpoint tự định nghĩa (đã ghép prefix router)
+Không bao gồm route giả trong tests/test_api_route_errors.py. Mỗi mục có method/path/function/dòng, đối tượng gọi/quyền, parameters/body/DTO, xử lý và success/error theo code. Trạng thái tất cả: ĐÃ TRIỂN KHAI source; runtime CHƯA XÁC MINH. Đối với route cũ /api/v1/admin/listing-review/decisions, hành vi đã triển khai là từ chối 410, không lưu quyết định mới.
+[[API_CATALOG]]
+
+6.4. Schema request/response thực tế
+Các trường dưới đây được trích từ BaseModel và annotations. Field, Literal, strict, extra và validator methods là bằng chứng validation; class con phải cộng trường của base. Model ConfigDict và validator decorator cần đọc cùng constraints. Dict[str,Any] không đồng nghĩa schema không giới hạn nghiệp vụ: validate_subject/validate_micro_subject xử lý tiếp trong domain.
+[[API_SCHEMAS]]
+
+6.5. Ví dụ JSON minh họa (không phải request đã chạy hay kết quả thực nghiệm)
+HomeNest POST /api/v1/valuations, header Authorization: Bearer <TOKEN_DO_CLIENT_NHAN>:
+  {"location":"Khu vực minh họa","type":"Căn hộ","area":80.5,"bedrooms":2}
+Nếu catalog không có mẫu tương thích, hình dạng response hợp code:
+  {"samples":[],"skipped":0,"unit_price":null,"price":null,"low":null,"high":null,
+   "method":"comparable-median-v1","source":"HomeNest listing catalog",
+   "generated_at":"<ISO-8601 UTC>","status":"insufficient_data"}
+skipped có thể khác 0 tùy catalog. Không gán một giá dự đoán minh họa thành số đo.
+
+HomeNest micro-location:
+  {"subject":{"type":"Nhà phố","area":80.5,"province":"Tỉnh minh họa",
+    "ward":"Phường minh họa","transaction":"sale","micro_features":{"access_type":"alley","alley_width_m":3.5}}}
+Tên địa phương này chỉ minh họa schema micro endpoint; không dùng để vượt validate_listing_address của editor. Compare:
+  {"left":{"listing_id":101},"right":{"listing_id":102}}
+Hai id chỉ minh họa, phải tồn tại và công khai trong catalog server mới xử lý.
+
+Integrity review:
+  {"action":"REQUEST_VERIFICATION","note":"Cần xác minh hồ sơ tài sản.",
+   "expected_fingerprint":"<64 ký tự hex từ hồ sơ hiện tại>",
+   "expected_review_version":0,"canonical_key":null,
+   "resolved_conflict_codes":[],"idempotency_key":"example-request-001"}
+Giá trị trong dấu <> là ký hiệu giải thích, cần thay bằng dữ liệu hợp lệ; không phải literal vượt qua regex.
+
+Pipeline POST /predict (body trực tiếp PropertyFeatures, không bọc subject/properties):
+  {"area_m2":80.5,"bedroom_count":2,"bathroom_count":2,"property_type":"apartment",
+   "listing_type":"sell","province_slug":"ha-noi","district_slug":"dong-da"}
+Batch /predict/batch:
+  {"properties":[{"area_m2":80.5,"property_type":"apartment"}],"include_confidence":true}
+Response thành công có predictions/total_count/successful_count/failed_count/failures/total_latency_ms; input_index zero-based. Không có artifact nên không ghi số giá/latency giả trong ví dụ.
+
+6.6. Truy vết request điển hình
+Root valuation: current_principal → require_roles(User,Manager) → validate_subject → load_properties → estimate → public visibility + match + dedup + median → thêm method/source/generated_at/status → JSON.
+Pipeline predict: current_user/require_roles → get_model kiểm tra file signature/metadata → PropertyFeatures.model_dump → RealEstatePriceModel.predict → build_feature_frame → sklearn pipeline.predict → khoảng heuristic/score → PredictionResponse.
+Integrity decision: auth Admin → router.call → review_integrity_group → validate_current snapshot/source/ref revision → IntegrityStore.review (SQL transaction/version/idempotency) → action response. Không có bước gọi update/xóa raw properties trong đường này.
+
+===============================================================================
+PHẦN 07 — DATABASE VÀ THIẾT KẾ DỮ LIỆU
+===============================================================================
+7.1. Các kho và nguồn xác định schema
+HomeNest dùng JSON + 6 file SQLite chính: accounts.sqlite3, feedback.sqlite3, publication_references.sqlite3, publication_submissions.sqlite3, micro_location.sqlite3, listing_integrity.sqlite3. Đường dẫn theo HOMENEST_DATA_DIR, override riêng cho integrity/micro nếu có. Không đọc bảng/record DB sống trong lượt review; việc file tồn tại không xác nhận schema hiện tại đã migration theo code. SQL bên dưới là schema code tạo khi store khởi tạo. Airflow cấu hình thêm airflow.db SQLite trong volume airflow_state; bảng metadata do Airflow quản lý, repository không định nghĩa toàn bộ schema này.
+Pipeline MongoDB: mặc định real_estate_db và real_estate_stress_db riêng. Embedding cache là runtime/text_embedding_cache.sqlite. Pipeline auth dùng artifacts/auth/users.json. Neo4j community sandbox dùng HTTP transaction trong database mặc định neo4j; labels/edges có namespace bộ mẫu, không phải production source of truth.
+
+7.2. Data dictionary JSON HomeNest
+properties.json: list[object], id là khóa logic (int tăng từ max hiện tại +1 khi tạo mới), property_uid UUID hex giữ identity xuyên history. Code không có DB unique constraint cho file JSON. Trường tạo/cập nhật chính:
+  id:int; property_uid:str; user_id:str identity chủ tin; title:str<=200;
+  type:str trong Căn hộ/Nhà phố/Đất nền/Biệt thự/Khác; status:Bán|Cho thuê;
+  price:int VND dương; area:float m² dương; bedrooms,bathrooms:int>=0;
+  contact:str<=40; description:str<=10000; images:list[str tên file JPEG];
+  created_at,updated_at:str timestamp; rating/reviews:giá trị khởi tạo 0, không có rating service riêng được suy từ tên;
+  province_code,ward_code:str mã catalog; province,ward,street,house_number,apartment_number,unit_number,address,location:str;
+  latitude,longitude:number; map_location_source:str; map_location_approximate:bool; address_catalog_version:str;
+  rental_period:month|day|year (editor còn lưu default month với tin bán nhưng các engine sale dùng total);
+  publication_status:pending_price_review|published|price_rejected|changes_requested;
+  publication_review_job:object status/job_id/record_fingerprint/queued_at và thời gian xử lý;
+  pricing_review:object decision/fingerprint/reference_revision/publication_gate/evidence/checks/national_assessment;
+  duplicate_review:object status/matches/fingerprint và hạn mức; admin_price_decision:object audit quyết định;
+  publication_history:list[object] giữ tối đa 20 quyết định trong code duyệt.
+Một số fields như segment_from/segment_to/land_use/access_type/terrain/disadvantages có support engine nhưng editor hiện chủ động pop các trường cũ, không form đầy đủ để nhập lại. Chúng có thể xuất hiện từ legacy/tests/import/evidence, không kết luận mọi tin hiện có chứa chúng.
+Nguồn: app.py::render_editor, publication_service.queue_publication/decide_pending_publication; listing_address.validate_listing_address; publication_price_review._REVIEW_FIELDS.
+
+users.json: dict keyed by canonical identity email/username; full_name/email(contact)/phone/bio/city/purpose; favorites:list[id]; default_listing_status; page_size; header_background; avatar_image/cover_image; recommendation_preferences object. Email key là identity, email field có thể là liên hệ sửa được, không đổi credential email. Preferences: address/district:str; latitude/longitude:number|null paired; radius_km 1–100 default10; property_types:list tối đa5; budget_min/max number|null 0..1e15, min<=max; transaction auto|sale|rent|all.
+messages.json: list objects from/to/content/created_at, optional subject; to='support' cho yêu cầu hỗ trợ. Chưa thấy message id bắt buộc hay bảng conversation/read receipt.
+forum.json: id/author/author_id/category/title/content/created_at/pinned/likes/comments, optional images theo handler; comments là nested objects theo author/time/content. Likes lưu danh sách identity, không chỉ bộ đếm. Không có FK cascade khi xóa account/tin.
+Snapshot quan sát an toàn: properties 15 objects, users 9 keys, messages 7 objects, forum 3 objects. Đây là số lượng file lúc đọc; không xuất nội dung hoặc danh tính. Không dùng các số này làm quy mô dataset Mongo/ML.
+
+7.3. SQLite: dictionary đầy đủ theo DDL, indexes và cột bổ sung
+Kiểu SQLite INTEGER/TEXT/REAL/BLOB là kiểu khai báo; các JSON payload nằm trong TEXT cần validation Python. PRIMARY KEY/UNIQUE/CHECK được ghi nguyên ý nghĩa. Quan hệ logic phải phân biệt FOREIGN KEY có khai báo và liên kết chỉ qua key string. Các schema không có bảng thông tin không tự được gọi là đã tồn tại trong DB runtime.
+[[SQL_DICTIONARY]]
+
+Ý nghĩa các nhóm bảng:
+- accounts/account_audit/browser_sessions: credential salted hash, role/active/session_version, audit và hash handle. Không lưu plaintext password/handle. Challenges/grants/events cho recovery và registration cùng account DB, HMAC digest và expiry epoch.
+- feedback_schedule/feedback/feedback_audit: tích lũy thời gian dùng, cooldown, nội dung phản hồi, notification outbox state/claim token và đổi trạng thái.
+- publication_references/meta/audit: payload source-bound, verify actor/time, active/version/locality; meta id=1 chứa revision/policy. Policy default tolerance_pct20, missing_reference_action hold, market_max_age_days90, min_market_samples3; đây là chính sách website, không phải quy định pháp luật.
+- publication_submission_history/owner_meta: snapshot bất biến theo owner/listing_identity/fingerprint, địa chỉ để tìm repost, revision theo owner. Lịch sử này vẫn có thể đối chiếu khi tin đã xóa khỏi catalog.
+- verified_micro_location_features/evidence_audit: PK(listing_id,feature_key); value/source JSON, fingerprint, active; audit giữ các thay đổi/thu hồi.
+- integrity_scan_jobs/snapshots/inputs: hàng chờ, trạng thái, input/ref snapshot và report; group/member/conflict/quality/recommendation là các projection theo snapshot. review_state/admin_actions/verification_requests/audit_log lưu quyết định, version và undo. Không sửa tin gốc.
+- text_embedding_cache: PK content_hash, payload JSON; cache theo nội dung văn bản, chưa đưa provider/version vào khóa, cần lưu ý khi thay thuật toán.
+
+7.4. MongoDB collections và document dictionary
+Không có ODM/Mongoose/SQLAlchemy models cho Mongo; schema suy từ dict do normalize/worker ghi. _id ObjectId tự Mongo tạo nếu không chỉ định; url/event_id/group keys là identity logic.
+  listings_raw: url (unique), raw fields contract v2/legacy, _agent_event_id và tracing; update_one($set,upsert). Contract chứa schema_version=2, source, source_listing_id/listing_id, source_url/canonical_url/url, title/description, raw_data và raw_payload_hash, crawl_timestamp/scraped_at, price_raw/area_raw/address_raw, price_value/unit/v​nd/per_m2/negotiable, geography text/slugs, optional counts/dimensions; synthetic marker và source validation fields. latitude/longitude do make_record hiện đặt None.
+  training_features: toàn bộ normalized dict: url/listing_id/title/property_type/listing_type; province/district/ward/location slugs; direction/legal/furniture/project_hint/description; verified int (không đủ để chứng minh source authentic); raw_*text; area_m2/counts/front_width_m/road_width_m; price_vnd/price_per_m2_vnd; has_target_price; text_features; source/scraped_at/updated_at; provenance/contract copy fields; is_synthetic; processing_method; geo fields; extracted_*; text_embedding:list[32]; provider/dimension/hash; listing_fingerprint; feature_coverage_score:int0..10; is_model_candidate:bool; feature_status; validation_errors/warnings/training_excluded; price_anomaly_*; listing_review_*; llm_review_*; ai_* khi áp dụng.
+  invalid_records: bản normalized thất bại validation cùng errors, candidate false và training_excluded true; upsert theo url. Invalid mới cùng URL không dùng đè lên feature cũ thành hợp lệ; versioned raw update có thể đánh dấu feature cũ superseded_pending_validation trước khi xác nhận.
+  dlq_raw: payload/normalized/error hoặc identity(topic,partition,offset)/raw_base64 cho message malformed. Không có automatic recovery consumer trong repo.
+  price_anomaly_thresholds: config_id/group_key unique, group_columns/values/sample_size/q1/q3/iqr/lower_bound/upper_bound/status/calculated_at.
+  offset_checkpoint: unique(group_id,topic,partition); last_processed_offset, committed_offset=offset+1, updated_at. Kafka committed offsets vẫn là nguồn consumer chính; không thấy startup seek từ collection này.
+  ai_extractions: event receipt/trạng thái/result và timestamps do AI worker, identity event_id; source/version/origin giữ vết.
+  ai_response_cache: response cache theo nội dung/provider/model/known fields, kết quả để tái dùng; không phải cache chung vô điều kiện.
+  ai_cleaning_audit: event before/after/change snapshot và applied/status; success provider không đồng nghĩa đã apply vào bản mới nhất.
+  ai_failures: terminal result failure phục vụ review/recovery.
+  ai_result_receipts: event_id idempotency và completed/outcome; chặn áp lại cùng result.
+Các collections tương tự được tạo trong stress DB bởi persistence-only stress pipeline/worker, không dùng chung training query thật. Không khẳng định danh sách collection đang tồn tại runtime.
+Nguồn: KafkaToMongoPipeline.__init__/_ensure_indexes/process_payload; agents/worker.py::connect/handle; agents/results.py::write_cleaning_audit/handle_ai_result.
+
+Index Mongo thực tế trong source: listings_raw.url/training_features.url/invalid_records.url unique; (source,source_listing_id) trên raw/features không unique; features có price_vnd,price_per_m2_vnd,property_type,province_slug,district_slug,is_model_candidate,feature_coverage_score,listing_fingerprint và compound(province_slug,district_slug,property_type,price_per_m2_vnd); thresholds(config_id,group_key) unique; offset checkpoints(group_id,topic,partition) unique. Index agent được liệt kê trong chỉ mục nguồn/metrics bổ sung khi có; không suy TTL index nếu không thấy create_index(expireAfterSeconds).
+
+7.5. Neo4j và quan hệ logic
+Node labels nội bộ: Listing,Property,Poster,Street,Ward,District,Province,Contact,Image,PriceObservation; schema hiển thị/storage tiếng Việt ánh xạ qua graph_vietnamese.LABELS. Edges: ADVERTISES,POSTED_BY,HAS_CONTACT,USES_CONTACT,USES_IMAGE,HAS_PRICE,OBSERVED_FOR,LOCATED_ON,IN_WARD,IN_DISTRICT,IN_PROVINCE. Code validate id/namespace/topology/is_synthetic/demo_dataset_id trước ghi; seed bằng parameterized statements tới /db/neo4j/tx/commit. Lưu các thuộc tính từng node trong graph payload, không có bằng chứng đồng bộ tự động catalog production sang Neo4j. review_case_graph.build_case_graph dựng đồ thị hồ sơ trực tiếp; không cần Neo4j cho mọi review.
+Nguồn: graph_store.py::NODE_LABELS/RELATIONSHIP_TYPES, validate_demo_graph, seed_demo_graph; graph_vietnamese.py; review_case_graph.py.
+
+7.6. Consistency và CRUD
+JSON: load kiểm tra container/record mapping, không validate mọi field; file thiếu khởi tạo empty; file hỏng báo DataStoreError và giữ nguyên, không tự ghi default đè lỗi. transaction() FileLock bọc toàn read–modify–save, nested reentrant; _save_json dùng temp, fsync, os.replace. SQLite dùng transaction, nhiều đường BEGIN IMMEDIATE chống race, parameterized queries; một số store có migration cột bằng PRAGMA/ALTER. Chưa có migration framework/versioning thống nhất.
+SQLite+JSON callback tránh commit account nếu ghi profile phát lỗi nhưng không tạo distributed transaction crash-safe giữa hai file/kho. Mongo URL upsert giúp replay idempotent, không có transaction nguyên tử cùng Kafka. Snapshot/fingerprint/revision kiểm tra optimistic concurrency ở publication/integrity. Không thấy backup tự động, retention/TTL toàn kho hoặc job dọn ảnh orphan; xóa tin không đồng nghĩa xóa lịch sử/ảnh/evidence liên quan.
+
+===============================================================================
+PHẦN 08 — QUY TRÌNH THU THẬP DỮ LIỆU
+===============================================================================
+8.1. Nguồn và entry hiện hành
+scraper/kafka_producer.py::main → selected_sources → iter_source_records → adapter. Registry có alonhadat, homedy, guland. Default ENABLED_SOURCES=alonhadat,homedy; category bán bất động sản tương ứng trong adapters. GulandAdapter.disabled_reason='collection_permission_and_live_revalidation_required' làm iter_source_records ném ScraperPolicyError trước request. Đây là vô hiệu hóa trong code, không chỉ env. Các URL category override khác URL đã kiểm thử bị chặn bằng untested_category_url_requires_adapter_review. Chỉ start_page=1, phân trang đi theo next link có thật.
+Nguồn: scraper/sources/__init__.py; sources/alonhadat.py,homedy.py,guland.py; multi_source.py:45-202.
+
+8.2. HTTP và trích xuất
+requests.Session + parsel.Selector/CSS, không Selenium trong crawler hiện hành. PoliteHTTPClient fixed-origin HTTPS, no credentials/fragment, no redirect; đọc robots trước HTML; tôn trọng can_fetch/crawl_delay/request_rate. Delay thực là max(random 2–5 giây mặc định, request_delay, detail_delay, robots minimum). Timeout mặc định30, attempts4, body cap mặc định32.000.000 bytes qua CLI; response streaming và total deadline. Chỉ HTML/XHTML cho trang và text/plain cho robots, UTF-8 strict. 401/403/challenge/captcha/access-denied → policy stop; 404/410 detail → missing; 408/429/5xx retry backoff, Retry-After numeric/date, vượt budget dừng; không có bypass anti-bot.
+Adapters discover listing links, canonical hóa theo domain/path, kiểm tra detail root/h1 shape; đọc label-value attributes, title, description, địa chỉ hành chính/đường, loại hình và transaction sell rõ ràng, price/area/count/dimensions/legal/direction/furniture khi có. Không suy district/province từ tên source. Thiếu hoặc shape thay đổi được đánh source_errors hoặc SourceShapeError → record invalid có trace; không cố tạo giá/tọa độ.
+Nguồn: http_policy.PoliteHTTPClient; sources/base.SourceAdapter; parse của 3 adapter; source_contract.make_record.
+
+8.3. Chuẩn hóa ban đầu và chống trùng
+make_record tạo schema_version2, source_listing_id từ listing_id hoặc SHA256 URL, canonical identity, timestamp UTC, raw_payload_hash, raw_data và normalize_contract. URL chỉ https đúng domain nguồn, bỏ query/fragment; không dùng title làm id. Mỗi source có state file riêng hậu tố -source.json; state chứa seen_urls, acknowledged_at, failed_urls, source/schema_version. Seen và failed giữ bounded 5.000; URL đã ACK chỉ revisit sau default86.400s; URL mới ưu tiên; no-change run khác crawl failure.
+Generator chỉ checkpoint sau khi caller advance qua yield. publish_records produce + flush(callback ACK), nếu pending/error/missing callback ném KafkaDeliveryError và close iterator để URL hiện tại chưa bị đánh acknowledged. Crash giữa ACK và checkpoint có thể replay: đây là at-least-once, Mongo URL upsert là ranh giới idempotency tiếp theo. Checkpoint hỏng được preserve sang .corrupt-<timestamp> rồi replay, không lặng lẽ bỏ tin.
+
+8.4. Điều kiện bắt đầu, dừng và lập lịch
+- Producer CLI có --crawl-enabled hoặc CRAWL_ENABLED true; false trả0 trước tạo Kafka producer/HTTP.
+- scripts/auto_scrape.py default CRAWL_ENABLED=false: chỉ expose metrics và idle; true chạy initial config rồi periodic, khoảng nghỉ max(60,SCRAPE_INTERVAL), default interval1800. Chạy từng source subprocess với timeout; source lỗi vẫn thử source khác rồi báo thất bại lượt.
+- max_items/max_pages, không next link, hết dữ liệu kết thúc bình thường; detail failures/invalid làm incomplete_source_run; mặc định3 lỗi liên tiếp dừng source; rate-limit/policy stop kết thúc sớm. HTTP/Kafka waits đều bounded theo config.
+- Airflow DAG profile orchestration @hourly, paused-at-creation và CRAWL_ENABLED false mặc định; run_crawler skip khi chưa bật. Có thể trùng lịch auto_scrape nếu bật cả hai mà không điều phối, xem Phần19.
+- Trial scraper/homedy_scraper.py có code riêng: một category page, limit bounded, kiểm robots bổ sung tín hiệu ai-train=no, kết quả training_approved=False. Không suy policy này đã áp trong multi-source HTTP client hiện hành.
+Nguồn: kafka_producer.py::main; auto_scrape.py::main/run_scraper; airflow/dags/real_estate_pipeline.py::run_crawler; homedy_scraper.py::TrialClient/load_robots/run_trial.
+
+8.5. Chưa xác minh
+Không phát request crawl trong review; quyền thu thập, robots/HTML hiện tại, khả năng truy cập 3 nguồn, throughput và số mẫu thật đều CHƯA XÁC MINH. Fixture HTML trong utils/tests/fixtures/sources chỉ chứng minh parser được thiết kế/kiểm thử với snapshot. Một số tài liệu lịch sử nói 403 hoặc trial thành công không đủ để khẳng định tình trạng ngày lập hồ sơ.
+
+===============================================================================
+PHẦN 09 — DATA PROCESSING VÀ DATA PIPELINE
+===============================================================================
+9.1. Ingestion và origin boundary
+KafkaToMongoPipeline nhận raw_topic, stress_topic và ai_result_topic trong một group. Payload phải là JSON object. Real và stress DB/topic phải khác nhau; real pipeline từ chối synthetic, stress chỉ nhận synthetic đúng namespace và allow_synthetic được bật. Raw được giữ trước khi enrichment; _agent_event_id SHA256 snapshot nguồn giúp phân biệt version cùng URL. Message malformed ghi durable dlq_raw theo topic/partition/offset trước commit. Lỗi Mongo ghi không thành công phải propagate để input chưa commit được replay; checkpoint Mongo không thay committed Kafka offset.
+Nguồn: processing/kafka_to_mongo.py::agent_event_id, KafkaToMongoPipeline.__init__, _reject_origin, process_payload, consume_forever.
+
+9.2. Hai đường parsing không được đánh đồng
+Contract v2: source_contract.normalize_contract revalidate tại consumer; producer numeric fields không tự được tin. decimal_token chỉ chấp nhận token số dương rõ ràng, không lấy số đầu tiên của kích thước/range. Một dấu tách có các nhóm 3 chữ số đúng cấu trúc được coi hàng nghìn; dấu cuối có độ dài khác 3 và chỉ một separator có thể là thập phân; mixed separators phải có grouping hợp lệ. Ví dụ quy tắc: '1.200'→1200, '2,5'→2.5; '4x20', '80-100', đơn vị mơ hồ bị từ chối. Đây là ví dụ từ thuật toán, không phải crawl thực tế.
+area_value yêu cầu toàn chuỗi '<number> m2|m²', 0<area<=10.000. price_value nhận tỷ/triệu/tr/VND/đồng/đ và optional /m²; 'thỏa thuận/liên hệ' có price_is_negotiable=True, không invent target. Bare unitless amount nhỏ hơn100.000 hoặc không nguyên bị coi mơ hồ; không tự coi '2.5' là tỷ.
+Legacy unversioned: parse_number tìm token đầu qua regex, parse_int làm round; parse_price_to_vnd tìm tỷ và triệu có thể cộng “x tỷ y triệu”, và /m² nhân diện tích. Đường legacy lỏng hơn và có nguy cơ diễn giải kích thước/chuỗi nhiều số; không dùng mô tả strict v2 cho mọi record. Với versioned record, normalize_listing ghi đè các numeric canonical từ normalize_contract sau bước legacy ban đầu để tránh reparsing locale sai.
+Nguồn: processing/source_contract.py::decimal_token, area_value, price_value, normalize_contract; processing/kafka_to_mongo.py::parse_number/parse_int/parse_price_to_vnd/normalize_listing.
+
+9.3. Công thức đơn vị và validation
+  price_vnd = amount × multiplier; tỷ=10^9, triệu/tr=10^6, VND/đồng/đ=1.
+  Giá tổng: unit_price_vnd_m2 = price_vnd / area_m2.
+  Giá theo m²: price_vnd = quoted_unit_price_vnd_m2 × area_m2 khi area hợp lệ.
+  feature_coverage_score = số trường khác None trong 10 trường:
+    area_m2,price_vnd,bedroom_count,bathroom_count,floor_count,front_width_m,
+    road_width_m,property_type,province_slug,district_slug.
+  is_model_candidate = has_target_price AND area>0 AND property_type có giá trị
+    AND coverage>=5 AND NOT synthetic AND NOT training_excluded.
+Coverage không phải tỷ lệ source được xác minh và không kiểm tra ngữ nghĩa mọi giá trị string; empty string không tự là None ở mọi nguồn. Không có gate tổng quát “đủ85%” hoặc “đủ60%”.
+validate_normalized_record: URL phải có; price nếu có phải numeric non-bool hữu hạn >0 và <=500.000.000.000; area nếu có numeric non-bool hữu hạn >0 và <=10.000; unit price nếu các thành phần có giá trị phải khớp price/area trong max(1VND,5%). Không yêu cầu mọi legacy record có target; thiếu target làm không candidate, còn contract v2 bổ sung warnings/training_excluded.
+Contract bắt buộc nguồn/identity/version/title/sale rõ/crawl_timestamp có timezone và source_listing_id. Type được chuẩn hóa trong tập source_contract.TYPES; unknown property_type raw có thể là error. posted_date chỉ parse dd/mm/YYYY hoặc YYYY-mm-dd; relative time không thành ngày chính xác. “verified” số nguyên mặc định0 không phải cơ chế tự xác minh tin.
+
+9.4. Geography/text enrichment và missing values
+enrich_geographic_features chỉ đọc cặp latitude/longitude (aliases lat/lng/lon), kiểm WGS84; thiếu cả hai→MISSING, thiếu một/sai→INVALID, đúng→VALID. geo_grid_2dp là chuỗi lat/lon làm tròn2 chữ số, không phải mã thửa đất hoặc vùng giá pháp lý. Không geocode district slug để bịa tọa độ. Source make_record hiện đặt coordinates None nên cần dữ liệu upstream khác nếu muốn feature địa lý có ý nghĩa.
+Text dùng title/description/address/type/legal/furniture theo build_listing_text; regex lấy bedrooms/bathrooms/direction/legal/furnishing/amenity_count chỉ khi thấy token. LocalHashEmbeddingProvider dùng HashingVectorizer n_features32, alternate_signFalse, normL2, ngram(1,2); không phải embedding neural pretrained hoặc gọi API từ xa. SQLiteTextEmbeddingCache theo SHA256 text, enrich_many batch, ingest lưu text_embedding vector; model frame trải thành text_embedding_000..031. Feature frame recompute cùng deterministic helpers lúc serving. None được đổi np.nan trước sklearn imputers, keep_empty_features=True.
+Nguồn: processing/feature_engineering.py; processing/text_enrichment.py; modeling/price_model.py::build_feature_frame.
+
+9.5. Phát hiện giá bất thường IQR trong pipeline
+PriceAnomalyDetector.fit lấy baseline lịch sử, loại incoming URL để tránh tự ảnh hưởng. Primary group default(province_slug,district_slug,property_type), fallback(province_slug,property_type); refresh300s; tối thiểu30 mẫu/group; k=1.5. Q1/Q3 nội suy tuyến tính theo index (n−1)p. IQR=Q3−Q1; lower=Q1−k×IQR; upper=Q3+k×IQR. Nếu price/m²>upper→HIGH, <lower→LOW; score=|unit−boundary|/IQR. Thiếu group/ít mẫu/IQR0/invalid→UNAVAILABLE với reason, không gọi normal vì detector không hoạt động. Bản ghi vẫn được giữ, không sửa giá raw.
+annotate_listing_review hợp nhất INVALID khi validation fail, SUSPICIOUS khi duplicate fingerprint hoặc price anomaly, NORMAL nếu không có dấu hiệu tương ứng. Đây là deterministic classification, không kết luận gian lận. Anomaly training policy KEEP|FLAG|EXCLUDE; defaultFLAG, chỉ EXCLUDE thêm filter loại is_price_anomaly=True. Không tự loại mọi outlier khi train.
+Nguồn: processing/price_anomaly.py::PriceAnomalyConfig, PriceAnomalyDetector.fit/annotate/_build_thresholds/_linear_quantile, annotate_listing_review; add_anomaly_training_filter.
+
+9.6. Integrity gate và dedup phục vụ training
+filter_integrity_training_records loại metadata trust do caller cung cấp, loại synthetic/demo/excluded, bọc record nguồn và scan_integrity. Input bounded5.001 để phát hiện vượt cap5.000; scan chỉ500 unique listings. Nếu scan partial/truncated thì mọi record bị loại và scan_complete=False. Không tự chọn500 rồi coi đầy đủ. Với nhóm chưa giải quyết, không train. LINK_AS_DUPLICATE đã xác nhận và critical conflicts đã resolve chỉ cho canonical qua gate; MARK_AS_NOT_DUPLICATE có thể cho bản riêng qua base eligibility; KEEP_CANONICAL đơn thuần chưa đủ xác nhận duplicate. Training review state cần fingerprint/version/snapshot khớp nguồn; không tin integrity flags upload tự khai.
+Derived records có integrity_listing_key/fingerprint/split_group/algorithm_version/snapshot_fingerprint/target_kind, không sửa input raw. Target mặc định asking_price. Cổng này kiểm soát trùng/toàn vẹn, không thay xác minh nguồn thị trường hoặc chất lượng labels. Xung đột với MIN_RECORDS_FOR_TRAINING=3000 được chứng minh tĩnh ở Phần19.
+Nguồn: processing/listing_integrity_guard.py::filter_integrity_training_records, bounded_training_records; listing_integrity_engine.py::scan_integrity; listing_integrity_service.py::training_review_state.
+
+9.7. Ba cơ chế giá khác nhau
+(a) PriceAnomalyDetector: baseline Mongo/group IQR n>=30, để flag ingestion.
+(b) listing_review.market_assessment: review đôi, >=3 tài sản độc lập, default180ngày/1.500m nếu đủ tọa độ; cùng loại/transaction/kỳ thuê, area ratio0.5..2, ưu tiên same street nếu đủ mẫu. Dedup components, mỗi tài sản góp median đơn giá. Dải lower=max(0,min(Q1−1.5IQR,median×0.7)), upper=max(Q3+1.5IQR,median×1.3), để dải ít nhất±30%. Có fallback khu vực và disclosure undated catalog; không dùng snippet Tavily làm giá.
+(c) publication_price_review: benchmark từ reference store admin-owned/verified còn hiệu lực và khớp vị trí/đơn vị/kỳ/loại. Land-only sale cần đúng1 dòng government_land; whole_property cần>=3 market samples độc lập default<=90ngày, bỏ subject/cùng owner. Ngưỡng website ±tolerance20%; thiếu/ambiguous/truncated→needs_review. Bảng giá đất không được code coi trần/sàn giá nhà hoặc tiền thuê.
+Không dùng k=1.5 để mô tả mọi gate, không gọi ba dải trên là cùng một model.
+
+9.8. Xuất và chất lượng dataset
+export_training_dataset.py query candidate + real + anomaly policy, chạy integrity guard, ghi integrity report; empty/incomplete dừng trước export. Có parquet,csv,jsonl; --only-candidates là store_true defaultTrue nên không có flag đối ứng tắt tại CLI này. Parquet engine không được khai báo trực tiếp trong requirements-pipeline; môi trường khảo sát có pyarrow25.0.1 nhưng không suy mọi image cài mới có nó. dataset_quality_report.py thống kê total/candidates/has-price/type/province không tự chạy integrity/source verification; candidate_ratio ở đây khác tỷ lệ cuối cùng đủ huấn luyện.
+
+===============================================================================
+PHẦN 10 — MACHINE LEARNING
+===============================================================================
+10.1. Phân biệt bốn phương pháp
+1. Comparable-median-v1 của HomeNest: thống kê trung vị, không có train artifact.
+2. Micro-cohort-median-v1: thống kê mẫu có vi mô verified, >=3 mẫu; fallback về baseline khi thiếu.
+3. RealEstatePriceModel: supervised regression sklearn để dự đoán tổng price_vnd từ training_features, phục vụ modeling API/React/predictor.
+4. Candidate micro-location: mô hình thử nghiệm so baseline/augmented qua validation gate, optional inference khi operator cấu hình thư mục hợp lệ. Không tự promote production.
+“AI Agent” quốc gia/publication/integrity không đồng nghĩa LLM hoặc một mô hình hồi quy bổ sung. LLM extraction dự đoán fields từ văn bản, không phải model dự đoán giá.
+
+10.2. Bài toán, target, dữ liệu và feature schema
+Bài toán regression: y=price_vnd, đơn vị VND tổng. Dataset được tải từ real_estate_db.training_features hoặc JSON, không tự lấy properties.json của UI để train model chính. Query Mongo có positive target, real_data_query và policy anomaly; auto_train còn is_model_candidate=True và has_target_price=True; train() kiểm tra lại candidate/target/integrity. Raw asking prices chưa là giá giao dịch thực.
+Numeric baseline6: area_m2,bedroom_count,bathroom_count,floor_count,front_width_m,road_width_m.
+Categorical baseline8: property_type,direction,legal,listing_type,province_slug,district_slug,ward_slug,project_hint.
+Geographic2 numeric(latitude,longitude), 2 categorical(geo_grid_2dp,geo_coordinate_status).
+Text enrichment35 numeric: extracted_bedrooms,extracted_bathrooms,extracted_amenity_count và32 hashing dimensions; categorical3: extracted_direction,extracted_furnishing,extracted_legal_status.
+Free text: text_features, thường gồm title/type/slugs/project/furniture/legal/direction/description. Khi thiếu, frame dựng chuỗi từ các field đã biết.
+Tổng mặc định:43 numeric +13 categorical +1 free-text column; số chiều sau onehot/TF-IDF phụ thuộc dữ liệu. Verified micro fields chỉ được thêm khi build_regression_pipeline(include_micro_location_features=True), không nằm trong X chính NUMERIC_FEATURES/CATEGORICAL_FEATURES mặc định. MIN_MICRO_FEATURE_RECORDS constant không phải bằng chứng một gate đang được sử dụng nếu không thấy caller.
+Nguồn: modeling/price_model.py:35-73, build_feature_frame:105-144, build_regression_pipeline:153-239; train_model.load_records_from_mongo; auto_train.training_query.
+
+10.3. Preprocessing và thuật toán chính
+Numeric pipeline: SimpleImputer(strategy=median,keep_empty_features=True) → StandardScaler.
+Categorical: SimpleImputer(most_frequent,keep_empty_features=True) → OneHotEncoder(handle_unknown=ignore).
+Text: flatten_text_column → TfidfVectorizer(max_features1800,ngram_range(1,2),min_df1).
+ColumnTransformer ghép ba nhánh; FunctionTransformer(to_dense_matrix) biến sparse thành dense để estimator hỗ trợ. Không có feature selection học tự động hoặc hyperparameter search trong đường train chính.
+VotingRegressor với3 estimator, weights không truyền nên dùng trung bình mặc định của sklearn:
+  Ridge(alpha=3.0): hồi quy tuyến tính regularization L2; tối ưu ||y−Xw||²+alpha||w||².
+  HistGradientBoostingRegressor(learning_rate=.06,max_leaf_nodes31,l2_regularization=.05,random_state42): cây boosting phi tuyến; các tham số khác theo default phiên bản cài đặt.
+  SGDRegressor(loss=squared_error,penalty=elasticnet,alpha=.0001,max_iter2000,tol=.001,random_state42): hồi quy cập nhật gradient, regularization kết hợp L1/L2 theo default l1_ratio.
+TransformedTargetRegressor bọc VotingRegressor: train trên log1p(y), prediction bằng expm1. Vì trung bình diễn ra trong log space, giá cuối không đơn giản là trung bình ba giá VND sau inverse. Có thể mô tả ý nghĩa giảm độ lệch phân bố/mô hình hóa phi tuyến như giải thích kỹ thuật; không có thí nghiệm trong workspace chứng minh đây là lý do nhóm tác giả lựa chọn hoặc vượt thuật toán khác.
+TF-IDF dùng tần suất từ/ngram và inverse document frequency, là feature representation; không phải thuật toán dự đoán giá độc lập. Hashing32 không học ngữ nghĩa contextual. Ridge/HGB/SGD đều thực sự được instantiate trong ensemble, không chỉ import.
+
+10.4. Chia dữ liệu và chống leakage
+Sau integrity gate và target/candidate/anomaly filtering, train dùng integrity_holdout_indices(seed42,test_fraction.2). Identity group lấy property_uid/property_id/cadastral_id nếu có hoặc integrity identity; group đã xác nhận duplicate giữ cùng property. Nếu mọi record có coordinates và precision exact/rooftop/parcel/entrance hoặc accuracy<=30m, union thêm spatial cell floor(lat/.02),floor(lon/.02); GroupShuffleSplit chia theo groups. Loại train points cách test<300m. Thiếu precise coords ở bất kỳ record nào→property_group_shuffle, spatial_validation=False. Không gọi fallback này là spatial test.
+Không có temporal holdout, k-fold/hyperparameter search trong train chính; split theo group khoảng20% groups nên test rows không bảo đảm đúng20%. Chặn split không còn train/test hoặc chỉ1 independent group. Pipeline.fit chỉ train subset; metrics tính test subset. Không refit toàn bộ dữ liệu trước lưu ở train chính.
+Rủi ro còn lại: free text có thể chứa chính giá chào/diện tích target; grouped split không loại leakage nội dung target trong từng sample. Feature variants cũng dùng free text này. Candidate vi mô có _safe_records xóa title/description/address/furniture và tạo structured text cho cả hai variants, nhưng không được suy cách xử lý đó đã áp vào model chính.
+Nguồn: processing/listing_integrity_guard.py::integrity_holdout_indices:173-248; modeling/price_model.py::train/evaluate_feature_variants; modeling/micro_location_model.py::_safe_records.
+
+10.5. Training pipeline và artifact
+CLI train_model.py: đọc Mongo/JSON → optional evaluation → nếu train, start metrics → RealEstatePriceModel.train.
+train: integrity complete → frame/schema → positive target/candidate/anomaly policy → min records → X/y → grouped holdout → fit → predict test → metrics/residuals → joblib.dump bundle {'model','metadata'} vào price_model_vYYYYmmdd_HHMMSS.joblib UTC → publish_model stable path atomically → metrics JSON tùy yêu cầu → metadata_v*.json → optional artifacts/price_model_current.joblib alias.
+publish_model dùng copy temp cùng thư mục, flush/fsync/os.replace. Metadata: version,model_path,sample_count,metrics,updated_at,residual quantiles p50/p80/p90, target quantiles p10/p50/p90, feature_schema, integrity gate và split report. Timestamp precision giây có thể đụng tên khi nhiều trainer đồng thời; alias replace không thay model registry/approval/rollback policy.
+Threshold không thống nhất: class default200, scripts/auto_train.py default500, docker-compose.yml default3000, scripts/start_all.sh default30; env được truyền có thể override. Không tự ghi “hệ thống luôn train từ3000” mà không nêu entry/config.
+
+10.6. Metrics và công thức
+Với n mẫu test, y_i thực, yhat_i dự đoán, ybar trung bình:
+  MAE = (1/n) Σ |y_i−yhat_i|, đơn vị VND, càng thấp càng tốt.
+  RMSE = sqrt[(1/n) Σ (y_i−yhat_i)²], VND, phạt lỗi lớn hơn MAE.
+  R² = 1 − Σ(y_i−yhat_i)² / Σ(y_i−ybar)²; có thể âm, không phải % đúng dự đoán.
+  Median absolute percentage error = median(|y_i−yhat_i|/max(y_i,1)) ở train chính.
+    Code lưu fraction; khi trình bày % phải nhân100. Đây không phải mean MAPE.
+  sample_count/train_size/test_size là số bản ghi dùng sau gate/split.
+  Candidate còn MAE/m² = mean(|residual_i|/area_i), RMSE/m²=sqrt(mean((residual_i/area_i)²)), median abs error VND và VND/m².
+Trường hợp n_test<=1, train chính gán R²0 thay vì khẳng định model có giải thích phương sai; candidate dùng null khi không đủ/không hữu hạn.
+
+Bằng chứng kết quả:
+- Không thấy stable/versioned joblib, metrics JSON model chính hoặc metadata train tương ứng trong artifacts đã inventory. Do đó MAE/RMSE/R² hiện tại: CHƯA XÁC MINH.
+- docs/ML_PIPELINE_AUDIT.md và docs/METRICS_AND_SLA.md mô tả lịch sử khoảng4.943 mẫu, R²~0.596, MAE~4.56 tỷ VND, RMSE~12.87 tỷ VND, median percentage error~27.5%; docs/PROJECT_STATUS.md có run lịch sử khác R²~0.5911. Chỉ xếp ĐƯỢC MÔ TẢ, không chọn một số làm benchmark của working tree hiện nay, không gộp hai run.
+- Product targets R²>.75, MAE<500triệu, RMSE<800triệu, response<500ms, availability99.5% nằm trong tài liệu yêu cầu; chưa có bằng chứng đạt và không có gate tự động tương ứng cho train chính.
+- runtime/micro_location_actual_audit.json: input15, eligible_unique_properties0, rejected15, variantsnull, folds[], production_model_evaluation.not_evaluated, promotion not_performed. Đây là artifact báo không đủ dữ liệu; không phải một đánh giá accuracy thành công.
+- runtime/review-test/expected_vs_observed.json ghi26/26 scenario matched ngày11/11/2026 cho bộ giả lập có records_fingerprint; chỉ là kết quả lưu từ trước cho rule scenarios, không phải metrics model hoặc test đã chạy trong review này.
+
+10.7. Inference và giải thích model chính
+RealEstatePriceModel.load joblib bundle hoặc legacy estimator; get_model modeling API theo tuple(mtime_ns,size,inode), reload khi file đổi; metadata lấy từ bundle, fallback matching versioned metadata, không gắn metrics của run khác. predict tạo frame bằng helper chung, gọi pipeline, tính tổng/đơn giá.
+  interval = max(residual_p80, predicted_price×.12,50.000.000).
+  low=max(prediction−interval,0); high=prediction+interval.
+  quality = số feature không None/'' trong7 trường(area,bedroom,bathroom,type,province,district,description)/7, round3.
+  penalty=min(interval/max(price,1),.35).
+  confidence=clip(.45+.45×quality−.55×penalty,.30,.93), round3.
+Đây là heuristic từ residual/input completeness, không calibrated coverage80%, không xác suất “dự đoán đúng93%”, không guaranteed±12%. Explanations là template dựa trên field có mặt, không SHAP, feature importance hoặc chứng minh “area là strongest” bằng phân tích thực nghiệm. Main predict không có chốt finite/positive rõ như candidate, output overflow có thể lỗi serialization hoặc bị API map400; cần kiểm định thực tế.
+modeling/api.py có /health200 kèm initializing/error nếu model chưa nạp; /ready503 khi chưa ready; /predict503 khi thiếu artifact, 400 khi inference exception, 422 Pydantic. Batch trả failure input_index riêng, không dồn vị trí sau loại item. predict_service nhỏ nhận object/list, body length lấy trực tiếp Content-Length, không Pydantic/auth/body cap explicit.
+
+10.8. Candidate micro-location chuyên sâu
+MICRO_NUMERIC7: main_road_distance_m,alley_width_m,alley_depth_m,elevation_m,amenity_distance_m,floor,internal_amenity_distance_m. MICRO_CATEGORICAL11: access_type,car_access,flood_risk,terrain,road_surface,project_id,building_id,orientation,view,noise_level,furnishing. Normalize finite/enum, provenance missing|declared|verified; verified cần source/verified_by/verified_at có timezone, không tương lai. Không chỉ kiểm bool supplied_verified.
+prepare_training_records đòi real/nonexcluded, source market được xác nhận, province, positive target/area, stable identity và observation time hợp lệ; collapse_reposts dùng union overlapping identity tokens, giữ latest observation. Dataset cần một cohort(property_type,transaction,rental_period). MIN_RECORDS200, MIN_TRAIN100, MIN_TEST30, age<=730days; ít nhất1 micro feature verified coverage>=.8 và có biến thiên.
+3 split seeds42/137/733; spatial cells.02° và buffer300m; nếu thiếu coords fallback property groups nhưng không đủ spatial promotion. Mỗi fold train kiến trúc baseline và augmented cùng safe text/schema; metrics cả total và per_m². Promotion gate từng fold: spatial_validation true, >=10groups/2held-out groups, train/test đủ; coverage train/test>=80%; MAE total và /m² giảm >5% (code dùng '<baseline*.95', nên đúng5% chưa qua); RMSE không tăng; R² không âm. Chưa có automatic production promotion.
+Candidate tạo riêng với manifest.json/evaluation.json/candidate.joblib khi chỉ định candidate_directory; không đổi alias production. Manifest ghi hash SHA256, sklearn version, supported/unsupported features, numeric/micro support, provinces/cohort, dates, metrics/gates/splits. Serving yêu cầu HOMENEST_MICRO_MODEL_PATH thư mục server-controlled, gate/manifest hợp lệ, age<=180days, hash đúng, dependency version khớp và subject trong area/coords/cohort/province/micro support. Thiếu/ngoài range/lỗi trả unavailable để domain fallback. Dù hash khớp, joblib chỉ nên được coi artifact tin cậy do server quản lý; không có chữ ký provenance từ bên phát hành độc lập.
+
+10.9. Retraining/model selection còn thiếu
+auto_train lặp dựa trên đủ count, interval1800/retry60; không phát hiện drift/chỉ train khi data mới, không so model cũ trước publish, không tự rollback. evaluate_feature_variants chạy4 configurations baseline/geo/text/both trên cùng split; không auto chọn winner. Candidate gate là luồng riêng, không được dùng để tuyên bố train chính có mọi quality gate. Không thấy MLflow/DVC/feature store/model registry/online learning trong dependencies/code thực hiện.
+
+===============================================================================
+PHẦN 11 — KAFKA VÀ MESSAGE STREAMING
+===============================================================================
+11.1. Topology được cấu hình
+ZooKeeper cp-zookeeper7.5.3;3 cp-kafka7.5.3 brokers id1/2/3; PLAINTEXT internal29092/29093/29094 và host9092/9093/9094. num partitions3, replication factor3, min.insync.replicas2, offsets/transaction state replication3, unclean election false. kafka-init phụ thuộc healthy brokers, tạo/alter/reassign7 topic. Đây là cấu hình, chưa xác minh broker/ISR/partitions thực chạy. Script --execute reassignment có thao tác thay metadata khi operator chạy; lượt review không chạy.
+
+11.2. Topic/producer/consumer/group
+  real_estate_raw: scraper producer →3 processors cùng real_estate_training_pipeline.
+  real_estate_features: processors → chưa thấy consumer nghiệp vụ downstream tự động; trainer đọc Mongo.
+  real_estate_stress_raw: agents.stress → processors route stress DB.
+  real_estate_stress_features: stress persistence pipeline → không có consumer nghiệp vụ tự động.
+  real_estate_ai_input: processor fallback → agents.worker group real_estate_ai_extraction.
+  real_estate_ai_results: AI worker → processor group hiện hành, agents.results kiểm tra và apply.
+  real_estate_ai_dlq: AI worker/result failure handler → không có automatic recovery consumer; operator/verifier có thể inspect.
+Tên có thể override env tương ứng, một số init script hardcode default names nên cấu hình custom phải đồng bộ script, metrics và validators. Record key thường url, bảo toàn thứ tự trong partition cùng key; không bảo đảm thứ tự tuyệt đối toàn topic.
+
+11.3. Message contracts
+Raw v2: JSON UTF-8 với schema_version/source/source_listing_id/source_url/canonical_url/url/crawl_timestamp/raw_data/raw_payload_hash và trường extract; source_type website,is_syntheticFalse. Clean feature message chứa normalized/derived/anomaly/review/ai fields; invalid cũng có thể publish lên clean topic với validation_errors/candidateFalse, nên “clean” không đồng nghĩa mọi item đủ train.
+AI request envelope schema_version1,origin real|stress,record,event_id,requested_at. Worker kiểm event_id=hash record và synthetic boundary. AI result envelope gắn result(success|failed|disabled), metadata extracted/evidence/confidence/provider/time; handler chỉ cho sửa extraction fields, giữ identity/provenance; check latest _agent_event_id để result cũ không đè phiên bản mới. DLQ có reason/event/raw payload tùy nhánh, không có schema registry/Avro/Protobuf trong repo.
+
+11.4. Offset, retries và delivery guarantees
+Processor/AI worker enable.auto.commit=False, enable.auto.offset.store=False, auto.offset.reset earliest, max.poll.interval.ms900000. Commit sync sau DB/publish critical hoàn tất. Producer idempotence/acks all ở các đường chính. Kafka idempotent producer không biến transaction Kafka+Mongo thành exactly-once; crash sau DB write trước commit sẽ replay, URL/event receipt guards giảm side effects trùng.
+Raw scraper flush ACK từng record trước checkpoint. Processor _enqueue_ai chờ delivery callback trong timeout trước trả về; AIWorker.publish_acknowledged/DLQ/result chờ ACK trước commit. Worker có result/cache idempotency, result handler có ai_result_receipts. Mongo checkpoint write lỗi chỉ log sau commit, không auto rollback Kafka. Clean feature publish thường produce+poll0 và catch/log, không chờ ACK cùng commit: có thể Mongo đã cập nhật nhưng clean topic thiếu message. Đây là giới hạn consistency đã thấy code, không kết luận đã mất message thực tế.
+Broker unavailable: scraper no ACK báo lỗi và không advance; scheduled next run có thể retry. Processor/AI publish critical hoặc DB failures làm không commit, process thoát/raise; restart policy cho container hỗ trợ chạy lại. Không có universal exponential retry loop cho mọi processor error; Kafka client có retries riêng theo cấu hình/library, không gán con số không khai báo.
+
+11.5. Ví dụ xuyên hệ thống (minh họa theo code)
+Website listingURL X → adapter raw eventE → real_estate_raw[keyX] ACK → processor raw upsert latestE → thiếu province/district và AI fallback được bật → real_estate_ai_input envelopeE ACK → raw offset commit → worker đối chiếu latestE → LLM extract có quote/confidence hợp lệ → deterministic validate → ai_extractions/cache → ai_results ACK → worker commit → processor result handler kiểm latestE/receipt → apply allowed fields → normalize+validate+anomaly → training_features upsert + audit + receipt → result offset commit. Nếu source X đổi sang E2 trước result E thì E bị stale, không ghi đè features E2. Nếu provider fail, preserve failure/DLQ, không bịa missing fields.
+
+===============================================================================
+PHẦN 12 — DOCKER, DEPLOYMENT VÀ DEVOPS
+===============================================================================
+12.1. HomeNest stack
+compose.yaml khai báo api và web, image lethaihoa/giaodien_streamlit:latest cùng build '.', api command uvicorn api:app :8000, web dùng CMD Streamlit web.py :8501. Shared named volume homenest-data:/app/data. API host bind127.0.0.1:8000, web8501 bind mọi interface theo port mapping. web mount .streamlit readonly và VALUATION_API_URL=http://api:8000; depends_on API healthy; cả hai restart unless-stopped. Root image python3.12-slim, pip requirements.txt, COPY *.py/assets/.streamlit, non-root uid10001, HOMENEST_DATA_DIR=/app/data, deployment_check lúc build. Không copy modeling/processing/agents trong root image và không cài full requirements-pipeline: ML optional adapter không có đầy đủ ở image HomeNest mặc định. Không suy việc mount artifacts sẽ tự bổ sung code/deps thiếu.
+Root api environment truyền OIDC/JWT/group/email/mail; web environment có Mongo/Tavily/graph. Integrity nguồn pipeline chạy qua API cần MONGO_URI ở tiến trình api; compose.yaml hiện chỉ truyền MONGO_URI cho web. Đây là điểm tích hợp cấu hình còn thiếu nếu dùng API integrity source=pipeline/combined trong HomeNest Docker. Các trang legacy đọc nguồn trực tiếp tại web có thể khác hành vi.
+
+12.2. Pipeline stack: service và port
+  zookeeper       cp-zookeeper:7.5.3          host2181; restart always
+  kafka/2/3       cp-kafka:7.5.3              host9092/9093/9094; always
+  kafka-init      cp-kafka:7.5.3              one-shot script; restart no
+  mongodb         mongo:7                     host27017; mongo_data:/data/db
+  mongo-express   mongo-express:1.0.2          host8081
+  prometheus      prom/prometheus:latest       host9090; config/rules bind mounts
+  grafana         grafana/grafana:latest       host3001→3000; provisioning/dashboards mounts
+  processor/2/3   processing/Dockerfile        host8003/8004/8005 metrics
+  trainer         modeling/Dockerfile.trainer host8001 metrics; artifacts bind
+  api             modeling/Dockerfile.api     host8000; artifacts bind
+  scraper         scraper/Dockerfile          metrics8008 nội bộ; runtime bind
+  frontend        frontend/Dockerfile         host3000→nginx80
+  predictor       modeling/Dockerfile.predictor host8002; artifacts bind
+  ai-agent        processing/Dockerfile + python -m agents.worker;8006 nội bộ
+  stress-agent    processing/Dockerfile + python -m agents.stress;8007 nội bộ
+  airflow         airflow/Dockerfile          host8080; profile orchestration
+Các port pipeline có publish đều bind127.0.0.1 theo compose; tên metrics nội bộ không đồng nghĩa port được publish. Network dùng Compose default, Mongo alias mongo; không thấy custom network segmentation. Phần lớn restart always; ai/stress/airflow unless-stopped. Processor/scraper chờ kafka-init completed; DB-dependent services chờ Mongo healthy; frontend chờ API healthy. Healthcheck metrics chỉ đo process HTTP sẵn, không chứng minh dữ liệu vào/ra hoặc train thành công.
+Không có volumes cho3 Kafka brokers/ZooKeeper; log/offset có nguy cơ mất khi recreate containers. Named persistent volumes pipeline chỉ mongo_data và airflow_state; artifacts/runtime là bind mounts. Grafana/Prometheus không có volume dữ liệu riêng trong cấu hình khảo sát, dashboards được provision từ files nhưng history/TSDB có thể mất khi recreate.
+
+12.3. Dockerfiles và Airflow
+Pipeline Python images dùng python3.11-slim, requirements-pipeline.txt bao gồm requirements.txt; processing/trainer cài curl cho health; modeling/API cài gcc; COPY . . nên phụ thuộc .dockerignore. Frontend builder node18-alpine, npm ci/build, runtime nginx:alpine; nginx /api/ proxy_pass api:8000/ và SPA try_files. CI Node20 khác Docker Node18; dependency ranges và image latest làm reproducibility yếu hơn lock toàn stack.
+Airflow apache/airflow:2.10.5-python3.11, riêng /opt/project-venv cài application dependencies để tránh ghi đè Airflow pinned deps. SequentialExecutor, sqlite airflow.db, DAG folder bind readonly, project readonly nhưng runtime/artifacts mount writable, command startup.py→airflow db migrate→standalone. Paused-at-creation true, profile orchestration chưa mặc định chạy. startup.py chỉ dọn stale webserver PID theo logic, không đồng nghĩa monitor pipeline production HA.
+
+12.4. Các Compose phối hợp
+- compose.yaml: HomeNest. docker compose không chỉ -f thường chọn compose.yaml.
+- docker-compose.yml: pipeline; luôn chỉ rõ -f để tránh chạy nhầm.
+- compose.pipeline.local.yaml: override port api host8010 bằng !override, cần Compose hỗ trợ tag (README nêu>=2.24.4); dùng cùng docker-compose.yml, project riêng real-estate-pipeline.
+- compose.graph.yaml: Neo4j5.26-community độc lập,7474HTTP/7687Bolt loopback, volumes review-graph-data/logs, password qua HOMENEST_GRAPH_PASSWORD; heap256–512MB/pagecache128MB; restart unless-stopped, cypher-shell health. graph_store thực dùng HTTP, không cần neo4j Python driver.
+Không merge HomeNest và pipeline compose thành một project vì cùng service api, command/environment khác. Cấu hình graph password được script tạo ở .env.graph-demo; chỉ mô tả biến, không đưa giá trị vào tài liệu.
+
+12.5. Biến môi trường và cấu hình
+[[ENV_INDEX]]
+Các khóa quan trọng: AUTH_JWT_SECRET(HomeNest,>=32byte), AUTH_SECRET_KEY(pipeline, chính sách độ dài riêng), GRAFANA_ADMIN_PASSWORD; không dùng chung mặc định. --init-env chỉ sinh khóa khi thiếu/placeholder, giữ khóa đã có hợp lệ. OIDC dùng AUTH_OIDC_ISSUER/METADATA_URL/CLIENT_ID và group/email mapping; Streamlit auth secrets ở .streamlit/secrets.toml theo example. CRAWL_ENABLED/AI_ENABLED/AI_FALLBACK_ENABLED/AI_STRESS_ENABLED/STRESS_ENABLED defaultFalse; LLM_REVIEW_ENABLED riêng không tự inject provider. Các env ghi trong template nhưng không đọc bởi code/service không tự tác động hành vi; index chỉ rõ nơi tham chiếu, không khẳng định mọi biến có hiệu lực.
+
+12.6. Hướng dẫn máy mới — chỉ ghi lệnh tham khảo, KHÔNG thực thi trong review
+Điều kiện: Python phù hợp requirements (README>=3.11; root Docker3.12), Docker Desktop Linux containers/Compose phù hợp nếu chạy pipeline; Node khi tự build React ngoài Docker; internet cài dependencies/tải images, source cho phép crawl, mail/OIDC/LLM theo chức năng muốn bật. Đọc phát hiện cap500/min3000 trước mong đợi train thành công. Chuẩn bị đủ dung lượng/RAM theo dữ liệu; repository chưa có benchmark tài nguyên để chốt con số.
+
+Lựa chọn A: HomeNest local, PowerShell tại repo root:
+  python -m venv venv
+  .\venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\venv\Scripts\python.exe run_local.py --init-env
+  .\venv\Scripts\python.exe create_account.py --role Admin --email <EMAIL_CUA_BAN> --name "HomeNest Admin"
+  .\venv\Scripts\python.exe run_local.py
+Điền mail vars nếu cần đăng ký/khôi phục qua email; create_account nhập password ẩn qua terminal. Dùng URL launcher in ra khi port được tự chọn; mặc định web8501/api8000. Dừng Ctrl+C để launcher dừng tiến trình do nó sở hữu. Không chạy root app trực tiếp nếu cần persistent cookie wrapper. Lệnh tạo account/init-env thay đổi dữ liệu khi operator chủ động chạy, không phải bước review đã làm.
+
+Lựa chọn B: HomeNest Docker thay local:
+  docker compose -p homenest -f compose.yaml config --quiet
+  docker compose -p homenest -f compose.yaml build
+  docker compose -p homenest -f compose.yaml up -d
+  docker compose -p homenest -f compose.yaml ps -a
+  docker compose -p homenest -f compose.yaml exec api python create_account.py --role Admin --email <EMAIL_CUA_BAN> --name "HomeNest Admin"
+  docker compose -p homenest -f compose.yaml logs --tail=100 api web
+Không chạy local backend cùng8000; named volume khác data root local. .env compose interpolation không đồng nghĩa mọi env tự có trong container, xem environment từng service.
+
+Lựa chọn C: pipeline song song HomeNest:
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml config --quiet
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml build
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml up -d
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml ps -a
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec api python -m modeling.create_admin --email <EMAIL_CUA_BAN> --name "Pipeline Admin"
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml logs --tail=100 scraper processor processor-2 processor-3 trainer api
+kafka-init Exited(0) là hoàn tất one-shot, không phải daemon hỏng. /health API có thể200 trước model; /ready mới phản ánh sẵn dự báo. CRAWL_ENABLED false mặc định nên chưa có bản ghi/model là trạng thái có thể xảy ra hợp cấu hình. Không tự bật crawl/AI/stress như điều kiện bắt buộc mở website. Không giảm ngưỡng train để mô tả thành model đã chính xác; nếu operator chọn smoke threshold thấp phải ghi mục đích test.
+
+Kiểm tra đọc sau khi operator đã chạy:
+  Invoke-RestMethod http://127.0.0.1:8000/health
+  Invoke-WebRequest http://localhost:8501/_stcore/health
+  Invoke-RestMethod http://127.0.0.1:8010/health
+  Invoke-RestMethod http://127.0.0.1:8010/ready
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec mongodb mongosh --quiet --eval "db.adminCommand('ping')"
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec mongodb mongosh real_estate_db --quiet --eval "db.training_features.countDocuments({})"
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec kafka kafka-topics --bootstrap-server kafka:29092 --describe --topic real_estate_raw
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 --describe --group real_estate_training_pipeline
+Frontend React http://localhost:3000; Prometheus9090/targets; Grafana3001; MongoExpress8081. Kiểm tra cả raw/features/invalid counts, committed offsets/lag, source last_valid_ACK và artifact timestamp để xác nhận end-to-end, không chỉ liveness. API auth examples cần lấy token từ môi trường của operator, không in/log token trong tài liệu.
+
+Tùy chọn orchestration: thêm --profile orchestration trong lệnh pipeline up, kiểm tra DAG paused rồi operator chủ động unpause trong Airflow; tránh chạy lịch duplicate với auto_scrape/auto_train. Neo4j demo: đọc scripts/seed_review_graph.py --init-env/--seed và docs/GRAPH_TEST_DATABASE.md, dùng compose.graph.yaml với env file đúng trước seed; seed tạo dữ liệu giả và có writes nên không được thực thi trong review.
+Dừng giữ volume:
+  docker compose -p homenest -f compose.yaml down
+  docker compose -p real-estate-pipeline -f docker-compose.yml -f compose.pipeline.local.yaml down
+Không thêm -v khi muốn giữ data; Kafka không mount volume vẫn có nguy cơ mất log khi recreate. scripts/start_all.sh/stop_all.sh là wrapper pipeline, không thay launcher HomeNest; thông báo “started” sau sleep/ps không phải kiểm định mọi service healthy.
+
+12.7. CI và release
+.github/workflows/validate.yml: push dev/main và PR, permissions contents:read; Python3.12 install requirements-dev, deployment_check, pytest -q -ra, compileall nhóm module, compose config, docker build root, git diff --check; frontend Node20/npm ci/lint/build. Triggers chưa nêu push nhánh streamlit độc lập, PR vẫn có. Không thấy deploy/publish registry/kubernetes/terraform/helm hay release rollback tự động. Kết quả workflow hiện tại CHƯA XÁC MINH; review không chạy compileall vì có thể tạo __pycache__.
+
+===============================================================================
+PHẦN 13 — MONITORING VÀ LOGGING
+===============================================================================
+13.1. Prometheus/Grafana
+prometheus.yml scrape_interval15s; source8008, processor8003/8004/8005, trainer8001, AI DNS service discovery8006 mỗi15s, stress8007 và self9090. Không cấu hình scrape root FastAPI/React/Streamlit HTTP latency, Mongo exporter, Kafka exporter hay node/container resource exporter. Processor lag gauge là partition cuối thấy, không tổng consumer group; AI lag có label partition. Không dùng gauge này suy toàn pipeline không backlog.
+Grafana provision datasource Prometheus và dashboards pipeline/source_ingestion/agent_operations. Dashboard pipeline có throughput/lag/duration/errors/samples/R²/freshness; agent dashboard có enablement/provider confidence/quota/cache/circuit/retries/validation/DLQ/stress/isolation; source dashboard phân biệt source_checked, no-change và valid_ACK. JSON panel/PromQL tồn tại chỉ xác nhận ĐƯỢC CẤU HÌNH, không chứng minh dashboard đang có series hay service up.
+
+13.2. Metrics được khai báo
+[[METRIC_INDEX]]
+Ý nghĩa thực dụng: kafka_messages_consumed/processed/failed đo các nhánh cập nhật counter; db_writes_* không luôn đếm mọi write collection; processor_input_outcomes tính handled/invalid/dlq sau durable commit theo code; processing_duration khác end-to-end provider queue. model_mae/rmse/r2/sample gauges chỉ meaningful khi trainer_last_success_timestamp>0, dashboards có guard tránh0 mặc định bị hiểu là model hoàn hảo. AI confidence là giá trị provider và threshold, không accuracy. Stress delivered là ACK, không tự chứng minh đã persist/train.
+
+13.3. Alerts và logging
+alert_rules.yml: processing error-rate>5% trong5min; lag>1000 trong5min; average processing>5s trong5min; trainer failure increase1h và for10min; stale success>43.200s và for15min; DB writes failed>0; nguồn metrics unavailable/repeated failures/not checked>2h/data stale>2days chỉ khi enabled. alertmanagers targets=[]; không thấy Alertmanager service hoặc SMTP/Slack notification routing cho Prometheus alerts. Không tuyên bố “đã gửi cảnh báo” vì chỉ có rule.
+Python logging INFO/ERROR và utils.logging_utils.log_structured JSON; worker log event/topic/partition/offset/status, source metrics file runtime. Provider audit scrub thông tin nhạy cảm và bounded captures khi bật AI_AUDIT_EVENT_IDS. API modeling log giá/latency/errors; predictor log request client. Không có ELK/Loki/OpenTelemetry/central tracing/log rotation được cấu hình toàn hệ. Exception rộng ở daemon có thể bị swallow để retry, làm lỗi khó thấy nếu chỉ theo log console. Raw/DLQ/audit có thể chứa text nguồn và thông tin liên hệ, cần quản trị quyền/retention.
+
+13.4. Health != readiness != business correctness
+Root /health đọc JSON và báo capabilities/estimator_ready, catalog_ready tách theo có records; không ping SMTP/OIDC/Mongo/Neo4j/model. ML /health200 initializing/error vẫn có thể làm Docker API healthy, frontend được start nhưng predict chưa sẵn; /ready503 mới nạp được model. Processor/trainer /metrics200 không chứng minh commit/train. AI/stress /health tồn tại khi disabled/idle. Airflow health kiểm metadatabase/scheduler, không xác nhận task đã crawl/train. Không có snapshot runtime service trong lượt review.
+
+===============================================================================
+PHẦN 14 — LUỒNG NGHIỆP VỤ END-TO-END
+===============================================================================
+14.1. Đăng ký → account xác minh
+Actor khách; precondition JWT secret/mail cấu hình và email chưa dùng. Trigger gửi registration form. Main: normalize profile/password→API202 challenge→SQLite hash/TTL/client-bound→BackgroundTasks SMTP→mark_delivery→người dùng gửi OTP→store.verify under BEGIN IMMEDIATE→create account/User+email_verified_at+audit→callback save JSON profile→consume challenge→201 identity/token→UI lập session/browser handle.
+Alternative resend sau60s đổi challenge/code. Exception source mail unavailable503, deliveredfalse không được verify, attempts>=5/TTL600s/challenge sai400, quota429, duplicate409; không tạo account trước OTP. End: account+profile tạo hoặc challenge chờ/hết hạn, chưa có tài khoản.
+Sequence: Browser → registration_view → api_client → api.register → RegistrationVerificationStore → Gmail; Browser → verify → accounts+users.json → JWT → browser session.
+
+14.2. Login → persistent session → revoke
+Actor tài khoản nội bộ; trigger credentials. API PBKDF2+active/version check→JWT8h→UI st.session_state→create_browser_session hash-only DB→same-origin POST cookie route kiểm lại handle→HttpOnly SameSiteLax cookie. Rerun/new connection: browser_auth.restore_login đọc handle→restore API→version/active/expiry→token mới trong hạn gốc. Logout: revoke handle, clear UI/query/cookie; đổi/reset/disable account tăng version khiến JWT cũ không hợp lệ. Không có refresh token kéo dài đời độc lập.
+Sequence: Browser → Streamlit → API → accounts; Streamlit → API handle → Browser cookie route; Browser cookie → restore → verify_internal_token/account.
+
+14.3. Tin đăng → agent nền → admin công khai
+Actor chủ tin/Admin; bắt đầu khi form hợp lệ, identity hiện tại có quyền. UI address/ảnh→lock properties và snapshot→history previous nếu sửa→new/update record→queue_publication private→atomic JSON save→wake worker→claim durable job→subprocess publication_review_agent bounded30s→reference snapshot+verified micro+own history→report apply chỉ đúng job/fingerprint→chờ Admin.
+Admin mở dossier, kiểm sources/checks/duplicate; choose approve/reject/request_changes+reason/fingerprint. Commit tái kiểm record/source revision/micro evidence/history; stale cập nhật report và yêu cầu xem lại; gateblocked từ chối approve; duplicate case đòi duplicate_confirmed. Thành công publish hoặc giữ private trạng thái reject/changes. Worker không auto-publish dù reportpassed. Timeout/failure giữ pending với report failure để admin xử lý.
+Sequence: User → app.render_editor → storage + history → queue → worker/subprocess → reference/micro DB → pricing_review → Admin → decide_pending_publication → JSON publication_status → public_listings → catalog.
+
+14.4. Quét integrity → group → kết luận → training eligibility
+Actor monitor/operator/Admin. Lifespan API khởi monitor; default poll15s, request key dựa nội dung/phiên bản/ngày, reuse completed nếu chưa đổi, retry failure. Source catalog snapshot hoặc pipeline deferred load→queue SQLite→FileLock worker→claim stale jobs→subprocess scan cap/timeout→normalize/pairs/conflicts/quality/groups→finish snapshot+inputs→UI summary/group/pair/market/graph.
+Admin gửi6actions với fingerprint/version/idempotency. Store+service kiểm current source/ref versions rồi action/state/audit. Không mutate original. Trainer/export scan lại nguồn và áp state khớp; nhóm unresolved/partial/critical chưa resolved bị loại; confirmed duplicate giữ canonical. Undo hợp lệ viết action đảo trạng thái, không xóa audit.
+Sequence: monitor/Admin → request_integrity_scan → integrity_scan_jobs → worker → scan_integrity → snapshots/groups → UI/unified_review → review API → actions/state → training guard.
+
+14.5. Crawl → Kafka → Mongo features
+Actor scheduler và websites, điều kiện CRAWL_ENABLED true/source không disabled/robots cho phép. Fixed-origin fetch→discover/parse→contract2→raw topic ACK→source checkpoint→processor deserialize/origin guard→raw URL upsert/event id→normalize/canonical values/geographic/hash text→validate→candidate/anomaly/review→feature hoặc invalid upsert→clean publish→commit offset/checkpoint. Bad JSON→durable dlq before commit; DB fail→raise/no commit; broker fail trước ACK→checkpoint chưa advance; source policy stop không bypass.
+Sequence: auto_scrape/Airflow → producer → source HTTP → Kafka raw → processor → Mongo raw/features|invalid|dlq → clean topic → offsets.
+
+14.6. AI fallback → áp dụng có điều kiện
+Actor processor/AI worker/LLM. Trigger missing extraction/geography và routing predicates cho phép, fallbackenabled và nonterminal; negotiable/identity errors không tự gửi tất cả. Enqueue ACK rồi raw offset có thể commit; worker current event→cache/provider rate/circuit/budget→strict schema/evidence/no override trusted→deterministic revalidate→publish result ACK→worker commit. Processor consume result→stale check→allowed merge→DB/audit/receipt và fail DLQ khi cần→result commit. Disabled/fail không invent record.
+Sequence: processor → ai_input → AIWorker → provider/cache → ai_results → agents.results → processor normalization/Mongo → audit/receipt.
+
+14.7. Dataset → model → React prediction
+Actor auto_train/CLI/React user. Query real candidate features→integrity complete gate→positive target/mincount→frame/split→fit/eval→version artifact+stable alias/metadata→API.get_model signature reload→React /predict request auth→preprocess same schema→price/heuristic interval/latency→ResultsDisplay. Main training no metrics improvement gate; lackartifact→503 readiness/predict; no train during review. Hiện xung đột configured min3000/cap500 có thể chặn trước fit.
+Sequence: Mongo → auto_train/train_model → integrity guard → sklearn fit/eval → artifacts → modeling API → Axios → React.
+
+14.8. HomeNest định giá thường/vi mô và gợi ý
+Thường: user form→validate→API server catalog→public sale comparable median→result status/range→valuation_view. Không mẫu thì insufficiency, không gọi ML fallback ngầm.
+Vi mô: user subject hoặc server id→public server listing→fingerprint-bound evidence→lọc real/fresh/context/size/dedup→>=3 verified micro comparables hoặc baseline→optional validated candidate kiểm support→result với used/unsupported/sources. Compare chỉ2public ids, không2record tùy ý. Gợi ý: profile/prefs→public records→hard filters+location/distance→rule ordering→cards/insights; không cần predict API.
+Sequence: Streamlit → api.py → estimator|micro_location_engine → JSON/evidence → UI; recommendation_view → recommendation_engine → cards.
+
+14.9. Feedback → mail → admin
+Actor thành viên/Admin. Browser foreground activity→heartbeat15s rỗng→server credit bounded/account→đủ activeusage và schedule→prompt/dialog hoặc snooze1day→UUID/rating/comment→SQLite idempotent insert→notificationclaim→SMTP→sent/failed/disabled→UI success vẫn giữ feedback khi mail fail. Admin query/filter/page→new/reviewed và audit; retry notification có lease/attempt limits. Lần gửi tiếp cooldown24h, prompt lặp30days; không coi thời gian tab background là tích lũy tự động.
+Sequence: browser activity → feedback API/store → mail worker callback → notificationstate; Admin → query/status/retry → SQLite/audit.
+
+14.10. Giám sát và Airflow
+Prometheus pull service metrics→Grafana query→alert rules state; alert notification ngoài chưa cấu hình. Airflow @hourly/paused profile: crawl returns success→runtime_checks snapshots raw partition high watermarks→wait committed group đạt offsets→eligible count→train; exit20 fail không retry source denial,99 skip không đủ dữ liệu, lỗi khác retry2 exponential5..30min. Barrier raw offsets không tự chứng minh async AI queue/results đã drained; cần kiểm tra nếu AI route được bật. End: model run hoặc taskskip/fail; health scheduler không đồng nghĩa DAGsuccess.
+
+===============================================================================
+PHẦN 15 — PHÂN TÍCH THEO BUSINESS ANALYST
+===============================================================================
+15.1. Actors và system boundary
+Actor A1 Khách; A2 User HomeNest; A3 Manager HomeNest; A4 Admin HomeNest; A5 user pipeline; A6 manager pipeline; A7 admin pipeline; A8 Operator; actor hệ thống A9 Scheduler/worker; hệ ngoài A10 website nguồn; A11 OIDC; A12 SMTP; A13 Photon/OSM; A14 Tavily; A15 LLM. Không gộp2Admin hoặc coi Kafka/Mongo là người dùng. Kafka/Mongo/Neo4j là external infrastructure/data stores trong sơ đồ context khi cần, không phải tác nhân nghiệp vụ con người.
+
+15.2. Functional Requirements trích từ implementation
+FR-001 Khởi tạo danh mục/hồ sơ/hộp thư/diễn đàn rỗng khi chưa có file, báo lỗi bảo toàn file hỏng.
+FR-002 Đăng ký User sau email OTP, giới hạn TTL/attempt/resend/client.
+FR-003 Xác thực nội bộ hoặc OIDC và ánh xạ role.
+FR-004 Giữ/hủy browser session trong thời hạn và invalidate theo credential version.
+FR-005 Khôi phục/đổi mật khẩu và thu hồi mọi phiên nội bộ.
+FR-006 Thành viên sửa profile/prefs/avatar/cover của mình.
+FR-007 Admin quản lý User với audit, không đổi role Admin/Manager qua managed-user endpoints.
+FR-008 Tra cứu/lọc/sắp xếp/phân trang các tin công khai.
+FR-009 Xem detail theo visibility và ownership; lưu favorites.
+FR-010 Tạo/sửa/xóa tin theo quyền, kiểm tra phiên và cập nhật đồng thời.
+FR-011 Chuẩn hóa ảnh/địa chỉ và lưu dữ liệu vị trí không giả định độ chính xác.
+FR-012 Mọi tin mới/sửa đi vào publication queue private, yêu cầu Admin quyết định.
+FR-013 Rà soát benchmark giá và giữ nguồn/ngày/đơn vị/ngữ cảnh.
+FR-014 Nhập/verify/deactivate/policy nguồn giá, dry-run gói nhiều địa phương.
+FR-015 Gắn/thu hồi bằng chứng vi mô theo fingerprint và audit.
+FR-016 Đối chiếu lịch sử đăng lại ngay cả sau xóa tin khỏi danh mục.
+FR-017 Quét integrity catalog/pipeline/combined/sample có jobs/snapshots/limits.
+FR-018 Nhóm trùng, mâu thuẫn và quality score giải thích được; không xóa raw tự động.
+FR-019 Admin quyết định nhóm, chống lặp, version/fingerprint check và undo.
+FR-020 So sánh cặp trong hồ sơ hợp nhất, giá độc lập, giải thích/graph/report.
+FR-021 Định giá trung vị đơn; Manager xử lý batch CSV có lỗi từng dòng.
+FR-022 Định giá/compare vi mô với fallback và provenance rõ.
+FR-023 Gợi ý theo profile, hard filters và location fallback không giả khoảng cách.
+FR-024 Forum bài/comment/like/media và liên hệ/hỗ trợ nội bộ.
+FR-025 Feedback có active usage, cooldown, idempotency, admin status và mail states.
+FR-026 Crawl source adapters có robots/delay/retry/checkpoint sau ACK.
+FR-027 Chuẩn hóa raw/valid/invalid, enrichment, IQR/candidate và offset management.
+FR-028 LLM extraction async có evidence/schema/rate/circuit/cache/stale/DLQ.
+FR-029 Cách ly stress/synthetic khỏi live training.
+FR-030 Export dataset/quality report có gate và định dạng lựa chọn.
+FR-031 Train/evaluate/save/reload model regression và trả inference qua REST.
+FR-032 Candidate micro ablation/validation manifest và optional guarded inference.
+FR-033 Pipeline auth/roles/admin riêng và React UI tương ứng.
+FR-034 CLI/Compose/Airflow/monitoring/CI phục vụ vận hành.
+FR-035 Sandbox mẫu/Neo4j tiếng Việt để thử rule và giải thích quan hệ.
+Mỗi FR ánh xạ F-001..028 ở Phần02 và bảng Phần23; không coi đây là requirements khách hàng đã phỏng vấn/duyệt.
+
+15.3. Non-functional requirements có bằng chứng
+NFR-01 Security: RBAC, PBKDF2, JWT expiry/version, same-origin HttpOnly cookie, validators, no-store, restricted source URLs. Có code; chưa pentest độc lập.
+NFR-02 Reliability: FileLock/atomic JSON, SQL transactions, durable critical Kafka ACK, event idempotency, stale checks. Không có bằng chứng exactly-once toàn pipeline hoặc crash recovery mọi tình huống.
+NFR-03 Performance: bounded500integrity/10.000recommendation/refs/request limits, caching/fragments/hot model; là thiết kế giới hạn, chưa latency/throughput SLA.
+NFR-04 Scalability:3processors/3partitions và optional AI replicas; chưa load test hiện tại, root JSON/SQLite single-host là constraint.
+NFR-05 Availability: restart policies/health/readiness; chưa HA DB/web/Kafka persistent topology; không chứng minh99.5%.
+NFR-06 Data quality: provenance, unit/date consistency, synthetic isolation, candidate gate, dedup và group/spatial holdout. Không chứng minh giá nguồn đúng hay thị trường đại diện.
+NFR-07 Auditability: source file/line, reference revision, fingerprints, action/history/audit/result receipts; không có immutable external audit ledger.
+NFR-08 Maintainability: pure domain helpers, DTO/test modules/CI; nhiều root modules và duplicated normalization/roles làm tăng chi phí bảo trì.
+NFR-09 Usability: tiếng Việt, error/empty states, giữ form, page/filter/map; có browser tests và ảnh lịch sử nhưng chưa user study/a11y audit runtime trong review.
+NFR-10 Reproducibility: seeds/saved metadata/lock npm, nhưng dependencies Python ranges/image latest và working tree dirty khiến chưa tái lập toàn bộ thí nghiệm.
+
+15.4. Use Case Specifications chính
+UC-01 Đăng ký và xác minh (A1). Goal account User; precondition mail/key ready và email chưa dùng; trigger submit profile. Main normalize→challenge→mail→OTP→create user/profile→token. Alternative resend sau cooldown. Exception invalid/expired/attempts/rate/mail/duplicate. Postcondition account verified hoặc chưa tạo account, challenge có trạng thái rõ. Nguồn F-001.
+UC-02 Khôi phục account (A1/A2/A3/A4 nội bộ). Precondition SMTP/key ready; trigger Quên tài khoản. Main email→generic receipt→OTP→grant→newpassword→revoke all→login lại. Alternative email không tồn tại vẫn biên nhận chung. Exception OTP/grant/client/version/expiry, mật khẩu cũ. Postcondition password hash/version mới hoặc không thay đổi. Nguồn F-003.
+UC-03 Đăng/sửa tin (A2/A3/A4). Precondition auth/owner/admin; trigger Đăng tin/Gửi lại. Main form/address/media validate→snapshot lock→history→queue/save→worker. Alternative sửa tin giữ property_uid; replace/add images. Exception stale/permission/I/O/invalid. Postcondition pending private, chưa public. Nguồn F-006/F-011.
+UC-04 Duyệt publication (A4). Precondition pending, worker xong, dossier fingerprint hiện tại. Trigger quyết định. Main xem price/evidence/history→reason→revalidate→commitstatus/audit. Alternative request_changes/reject; approve duplicate có explicit confirmation. Exception blocked price gate/stale revision/evidence/job. Postcondition published hoặc private với reason/history. Nguồn F-011.
+UC-05 Integrity review (A4/A9). Precondition source sẵn; trigger monitor/scan. Main enqueue→snapshot→rules→group→pair evidence→decision+version/key→audit. Alternative request verification/exclude/notduplicate/link canonical/manual. Exception scan cap/timeout/store/source/stale. Postcondition evidence/state mới, raw không đổi. Nguồn F-014/F-015.
+UC-06 Quản lý nguồn giá (A4/A8). Precondition nguồn có quyền sử dụng và người vận hành đã đối chiếu; trigger upload/import. Main parse all→normalize source/context→dryrun→apply+serververify metadata→revision. Alternative deactivate/policy/reimport. Exception malformed/date/unit/domain/duplicates/limit/store. Postcondition references versioned, không auto công khai tin. Nguồn F-012.
+UC-07 Định giá thường/batch (A2/A3). Precondition auth và fields cần; trigger estimate/upload CSV. Main validate→server public comparables→median→explain/results. Alternative no samples→insufficient_data; Manager batch per row. Exception invalid/API/storage. Postcondition read-only result, không sửa listing price. Nguồn F-017/F-018.
+UC-08 Định giá vi mô/compare (A2/A3). Precondition public ids hoặc subject hợp lệ; trigger form/compare. Main resolve server→evidence→sample context/dedup/freshness→micro median hoặc validated candidate→result. Alternative baseline/insufficiency; unknown attributes giữ unknown. Exception idprivate/mismatch/invalid; optionalmodelerror fallback. Postcondition estimates có provenance/limitations, không auto giá giao dịch. Nguồn F-019.
+UC-09 Gợi ý cá nhân (A2/A3). Precondition profile có location hoặc point; trigger mở overview/recommendations. Main prefs→public real→hard filters→distance/locality→sort/explanations. Alternative area-only, no match. Exception pref malformed/city conflict/id conflict. Postcondition cards/insights chỉ từ catalog. Nguồn F-007.
+UC-10 Crawl và ingestion (A8/A9/A10). Precondition flags/permission/broker/Mongo ready; trigger schedule. Main bounded HTTP→parse/contract→ACK raw→checkpoint→normalize/store→commit. Alternative nochange/invalid/DLQ/AI fallback. Exception robots/403/timeouts/DB/ACKfail. Postcondition durable records/offsets hoặc replayable input, chưa chứng minh modelready. Nguồn F-023/F-024.
+UC-11 Train và inference (A8/A9/A5/A6/A7). Precondition eligible count/completegate/groups/deps; trigger schedule/CLI hoặc React predict. Main train/filter/split/fit/eval/artifact→API reload→predict. Alternative insufficient skip/candidate eval only/batch failures. Exception cap500/config3000/modelmissing/error. Postcondition artifact lineage hoặc 503/nooverwrite khi gatefail; metrics chưa đo nếu chưa run. Nguồn F-020..022.
+UC-12 Feedback/hỗ trợ (A2/A3/A4). Precondition auth/cooldown; trigger prompt/manualsubmit/contact. Main heartbeat→prompt→save feedback→mailstate→adminread/status. Alternative snooze/retrymail; contact ghi messages riêng. Exception idempotency conflict/mailfail/backend. Postcondition nội dung được giữ và trạng thái xử lý, không hứa mọi contact gửi email. Nguồn F-008/F-009.
+
+15.5. Business Rules trích code
+BR-01 Vai trò API phải nằm đúng danh sách, Admin HomeNest không mặc nhiên gọi endpoint User/Manager.
+BR-02 Chỉ chủ tin hoặc Admin sửa/xóa; xác thực lại ngay trước thao tác và bên trong lock kiểm lại bản mới.
+BR-03 Tin mới/sửa pending_price_review; chỉ Admin commit mới published; price pass không auto-publish.
+BR-04 Gate blocked ngăn approve; thiếu exact reference→review, không gán benchmark đại diện toàn quốc.
+BR-05 So giá phải cùng transaction/kỳ tiền/diện tích/loại/ngữ cảnh; không trộn giá đất và giá nhà nguyên căn.
+BR-06 Tolerance20% là chính sách website cấu hình, không trần giá pháp luật.
+BR-07 Đủ3market independent verified samples cho benchmark whole_property mặc định; reference source verified do server/admin ghi.
+BR-08 Thuộc tính tự khai không trở thành verified bởi upload bool; evidence bind fingerprint, revoke có audit.
+BR-09 Điểm duplicate/quality/recommendation là rulescores, không probabilities hoặc source-truth proof.
+BR-10 Cùng broker/ảnh dự án/near coords không đủ xác nhận cùng tài sản; giá không dùng xác định identity trong integrity engine.
+BR-11 Scan partial failclosed đối với train; raw vẫn giữ; unresolved duplicate group ngoài train.
+BR-12 Mỗi tài sản confirmed duplicate chỉ canonical, critical conflicts phải resolve bằng quyết định hợp lệ.
+BR-13 Synthetic/demo/stress không dùng giá thật/train live; topic/DB origin boundaries độc lập.
+BR-14 Confidence ML heuristic không accuracy; noartifact→unready, không bịa metrics.
+BR-15 Recovery/signup OTP6digits TTL600s/attempt5; resend60s và hourly limits, mật khẩu không lưu plaintext.
+BR-16 Feedback rating1..5, requestUUID idempotency, cooldown24h, repeatprompt30days, snooze1day; usage credit theo server, không cộng trùng tab.
+BR-17 Catalog estimate exact full location/type/sale, dedup signature, min/max observed range chứ không confidence interval.
+BR-18 Micro comparables fresh<=90days, size ratio.5..2, >=3verified để điều chỉnh cohort; absence không tự áp hệ số hẻm/ngập.
+BR-19 Groupdecision/publication cần expectedfingerprint/version/revision, stale phải xem lại trước xác nhận.
+BR-20 Checkpoint crawl chỉ advance sau ACK, Kafka/Mongo vẫn at-least-once cross-system.
+Nguồn: các hàm/gates tương ứng trong Phần02/09/10/14 và chỉ mục Phần04, không phải nội quy tác giả tự bổ sung.
+
+15.6. Data Flow cho thiết kế sơ đồ
+DFD context: người dùng↔HomeNest↔catalog/profile/message/forum+credential/evidence stores; website/LLM→pipeline→Mongo/artifact→React; operator↔configs/metrics/logs. DFDlevel1 nên tách P1account, P2catalog/publication, P3integrity/evidence, P4valuation/recommendation, P5crawl/normalize, P6train/serve, P7feedback/observe.
+Activity: UC-03/04 có swimlane user/UI/storage/worker/Admin, diamond valid/stale/source_missing/blocked; UC-10/11 có enabled/robots/ACK/validation/gate branches.
+Sequence: dùng Phần14; không vẽ luồng Streamlit→modeling.predict nếu chưa xây connector. Domain Model: Account–Profile–Listing–PublicationJob/Decision–Reference–VerifiedFeature–IntegritySnapshot/Group/Action; forum/message/feedback; RawListing–FeatureRecord–ModelBundle; GraphSandbox là mô hình thử nghiệm riêng.
+
+===============================================================================
+PHẦN 16 — BẢO MẬT VÀ PHÂN QUYỀN
+===============================================================================
+16.1. Cơ chế thực sự có
+HomeNest PBKDF2-HMAC-SHA256600.000iterations/salt16bytes, constant-time compare; dummyhash khi account thiếu/disabled giảm khác biệt timing; password12..128 không whitespace đầu/cuối. JWT joserfcHS256, secret>=32UTF-8bytes, iss homenest-internal/aud homenest-api, lifetime8h, iat/exp/sub/session_version; active/version đọc lại từ SQLite. DB role quyết định permission, không tin role claim tự khai. Account khóa/passwordreset/sessionrevoke tăng version; browserhandles lưu SHA256, max20/account, expiry không gia hạn vô hạn.
+OIDC verify chữ ký JWKS bằng RS/ES allowedalgorithms, issuer/audience/sub/time, HTTPS metadata/JWKS, cache300s; role từ roles/groups hoặc verified-email allowlist theo identity.resolve_role. Không có provider config thật được xác minh; tokens HomeNest không tự dùng được ở modeling API.
+web cookie route yêu cầu same_origin, application/json, body<=1024, opaque43chars, revalidate backend; HttpOnly/SameSiteLax/Secure khi requestHTTPS; middleware kiểm/đặt header context phía server. Khi chạy HTTP local, cookie secureFalse theo code; production TLS/reverse-proxy không được cấu hình trọn bộ ở repo.
+Pipeline auth PBKDF2260.000iterations, JSON file lock/atomic writing, HS256 HMAC, token default60min, role/active recheck, bảo vệ lastadmin và không tự disable; login rate theo host+email5failures/900s trong memory. Không có OTP email/recovery/session_version giống HomeNest trong pipeline auth. Root login chưa thấy rate limit giống modeling/login; registration/recovery có SQLite rate limits riêng.
+
+16.2. Authorization và validation
+REST Admin endpoints có Depends current_principal + require_roles; internal account settings từ chối OIDCcredential controls. UI whitelist routes và current_identity không thay thế checks domain. Publication/integrity services nhận actor/role từ server wrapper, không nhận userrole từ form; CLI dùng operator-trusted context. SQL parameters dùng placeholders; URL validators chặn embeddedcredentials/privateIP rõ ở nhiều đường. Image normalize loại metadata, path containment, CSV escape chống spreadsheet formula. Root validation error suppress rawinputs, no-store trên APIprivate; public_listing_payload redacts moderation/private fields.
+
+16.3. Phát hiện/rủi ro có bằng chứng (không tự sửa)
+SEC-01 Cao: predict_service /predict không authentication/Pydantic/bodycap trong code. Loopback host mapping giảm phơi ra host nhưng container cùng network vẫn gọi được; không nên coi endpoint này có RBAC nhờ modeling/api.py. Nguồn: modeling/predict_service.py::PredictorHandler.do_POST:77-93.
+SEC-02 Trung bình: root /api/v1/auth/login không thấy throttling; PBKDF2 tốn CPU và brute-force endpoint nếu public. OTP routes đã có limiter không bù cho login. Nguồn: api.py::login:380-387; auth_store.authenticate_session; so modeling.api.assert_login_allowed.
+SEC-03 Trung bình: React localStorage bearer dễ bị đọc nếu có XSS trong origin; logout xóa token local nhưng không có centralizedrevoke pipeline sessions. Đây là rủi ro kiến trúc, không phát hiện XSS khai thác được. Nguồn: frontend/src/api/client.ts::setAuthToken; modeling/auth.py::create_access_token/user_from_token.
+SEC-04 Cao khi public: Mongo không cấu hình credential/TLS, KafkaPLAINTEXT và noSASL trong compose, mongo-express không có lớp auth application đủ bằng chứng. Bind127.0.0.1 giúp local, không chứng minh cách ly network/sharedhost. Không mở trực tiếp các services khi deploy public. Nguồn: docker-compose.yml môi trường/listeners/ports.
+SEC-05 Trung bình: source refs verify_sources chỉ là xác nhận của admin + validation metadata/URL, không tự tải văn bản, kiểm chữ ký hay đối chiếu giá pháp lý. User được admin đáng tin nhập sai vẫn có thể tạo benchmark sai. Nguồn: PublicationReferenceStore._import_rows, normalize_reference_row; publication_price_review._trusted.
+SEC-06 Trung bình: generic inference errors modeling/api và predictor có thể phản hồi str(exception) gồm đường dẫn/internaldetail; root API đã sanitize RequestValidationError nhưng không cùng policy mọi service. Nguồn: modeling.api.predict_single/predict_batch, predict_service.do_POST.
+SEC-07 Trung bình: joblib.load deserializes Python objects; artifact phải trustedlocal. Candidate hash kiểm file integrity với manifest cùng thư mục, không xác thực nguồn nếu kẻ sửa được cảhai. Nguồn: RealEstatePriceModel.load; micro_location_model.predict_validated_micro_location.
+SEC-08 Trung bình: rawsource/DLQ/history/audit có thể giữ contact/text/profile lâu; chưa có TTL/retention/anonymization đầy đủ. Review chỉ mô tả keys, không copy records. Nguồn: listings_raw/dlq/ai_audit writers; publication_submission_history; account/feedback audit.
+SEC-09 Trung bình: root Docker web port8501 không loopback, không cấu hình HTTPS/reverseproxy trong compose; secrets template cần external provisioning và backup filepermission. .gitignore không phải cơ chế encryption. Không kết luận actual secrets đang lộ vì không đọc .env/secrets/credential rows.
+SEC-10 Thấp–trung bình: một số external endpoint URL validation kiểm literalhost/IP/private suffix, không phải full DNSrebind defense; requests no redirects/allowlist được triển khai từng module khác nhau. Đây là rủi ro cần test, không xác nhận SSRF exploit. Chỉ người cấu hình server nên được đổi geocoder/LLM/graph/OIDC URLs.
+Đã kiểm nguồn mã và các mẫu cấu hình mà không in giá trị khóa. Không thực hiện penetrationtest, secret scanning lịch sử Git đầy đủ hay kiểm permission thực tế của database files; không gắn nhãn “an toàn production” chỉ từ các cơ chế trên.
+
+===============================================================================
+PHẦN 17 — TESTING VÀ QUALITY ASSURANCE
+===============================================================================
+17.1. Phạm vi kiểm tra tĩnh
+141 file Python trong tests/ và utils/tests/, gồm1.320 function definitions bắt đầu test_ (tests:1.027; utils/tests:293). Đây là số định nghĩa source, không phải số test cases pytest collect, không bao gồm mọi subtest/parametrization thành số lần chạy; một số browser_* là script không tên test_ và cần hạ tầng khác. Không thực thi pytest/unittest/browser/deployment_check trong review; không báo PASS/coverage%. AST parse toàn bộ Python được dùng để đọc cấu trúc, không import ứng dụng và không tạo bytecode.
+pytest.ini đặt pythonpath='.'. requirements-dev gồm pytest và requirements-pipeline; tests sử dụng unittest/mock/TestClient/Streamlit AppTest và script browser theo từng file. Browser script có thể dùng trình duyệt cục bộ/devtools nên không tự coi mọi test chạy trong CI Ubuntu chỉ bằng pytest. CI thực thi pytest -q -ra; frontend npm lint/build, không thấy bộ React component test runner như Vitest/Jest được khai báo trong package.json.
+
+17.2. Các nhóm và mục tiêu xác minh từ code test
+- tests/test_auth.py, test_session_auth.py, test_browser_sessions.py, test_web_session.py: credentials/JWT/OIDC/role/session restore, cookie origin/path/expiry, revoke và admin permissions; fixtures account tạm/mock backend, expected 401/403 hoặc identity hợp lệ.
+- registration_* và email_verification_security: profile đầy đủ, OTP6số/TTL/attempt/resend, deliveryfail/duplicate/race, không tạo account trước verify; expected gate/API/status/audit.
+- password_reset_*: challenge/grant hết hạn/dùng lại/clientbinding/credentialchange/currentpassword/rate; mail config/failure; integration API–store với dữ liệu tạm.
+- account_settings_*/account_media và delete_security/storage_concurrency: ownership/sessionchange/profile/emailkey/ảnh/atomicwrites/concurrentupdates; expected từ chối caller giả/stale và giữ dữ liệu khi lỗi.
+- app/admin_dashboard/admin_agent/UI/final_ui: route/navigation/forms/filters/empty states, render labels/view permissions, API unavailable; nhiều test kiểm structure/widgets/source, không thay browser/network thực.
+- listing_address/property_map/listing_media/forum_media: catalog mã/địa chỉ/tọa độ, Photon response, same/different locality, coarse location, media kích thước/path/metadata; no external HTTP bằng mock trong unit scope.
+- publication_service/price_review/background_review/editor/reference_store/duplicate_history/duplicate_decisions/visibility: pending→admin decision, noauto-publish, blocked/stale/revision/history/ownrepost/independent samples/date/unit constraints; expected raw/private/state/audit đúng.
+- listing_integrity_engine qua tests/test_listing_review.py và integrity_*: pairs/group conflicts/caps/jobs/stale/export/training guard/automation, idempotency/undo/criticalconflict resolution; safe handling synthetic/sample source.
+- unified_review/review_case/explanation/sources/workspace/graph tests: dossier hợp nhất, không ghép hai unit khác, không lấy cùng broker làm ownertruth, report redaction, source uploads/search safe, namespace Neo4j và Vietnamese mapping.
+- micro_location/ml/hardening tests: declared vs verified, fingerprint matching, cohort/age/area/dedup, fallback không tạo hệ số, candidate filters/leakage split/manifest/gate/support. Metrics trên synthetic fixtures là test logic, không hiệu năng thị trường.
+- recommendation_engine/preferences/insights/integration/missing_api/UI: hardfilters, range/city/distance/period, duplicateid/ownlisting/synthetic, empty states và không phụ thuộc API định giá khi gợi ý thuần catalog.
+- feedback/store/mail/integration/UI: serverusage bounded/foreground/idempotency/cooldown/status/audit/notificationlease, safe submission khi mailfail.
+- utils/tests/test_source_contract, homedy_scraper, multi_source_runtime, source_http_stability, scraper_runtime/source_check/scheduler: fixturesHTML, parsing price/area, robots/no bypass/Retry-After/ACK checkpoint/revisit/corruptstate.
+- utils/tests/test_agent_pipeline/extraction/worker/results/routing/provider_audit/stress/synthetic_safety: envelopes, schema/evidence/knownfields, disabled/providererror/circuit/rate/stale/results receipts and live/stress isolation; mock provider không phải external LLM call.
+- utils/tests/test_model/model_api_integration/feature_enrichment/price_anomaly: train/infer schema, metrics, bundle reload, IQR sparse/zero groups, candidate flags; fixtures/small generated datasets không là benchmark production.
+- Airflow runtime/startup/health/deployment/launcher tests: process/port/backendcontract/lock/reload, stalePID/offsetbarrier/skip/fail; không xác nhận Docker engine runtime đang up.
+Tên cụ thể, input fixtures, các phép gọi kiểm thử và assertion kỳ vọng theo source nằm trong catalogue dưới. Catalogue không sao chép literal password/token/email/HTML riêng tư.
+
+17.3. Catalogue test theo file và hàm
+Mỗi test có nguồn dòng, inputs fixture/parameters và thao tác gọi; assertion biểu diễn kỳ vọng, literal chuỗi nhạy cảm/chuỗi dài được ẩn. Nếu “không có assert trực tiếp”, expected có thể nằm helper/assertRaises/mock/subTest hoặc script; cần mở file để xác định toàn bộ. Listing này hỗ trợ truy vết, không phải báo cáo chạy test.
+[[TEST_CATALOG]]
+
+17.4. Khoảng trống QA và bằng chứng còn thiếu
+Chưa chạy regression trên workingtree/versions hiện tại; chưa đo statement/branch coverage; chưa kiểm freshDocker install/exportParquet/2stack kết nốiMongo; chưa benchmark full data≥3.000 qua cap500; chưa test outage broker/diskfull/crash giữa SQL+JSON/Kafka+Mongo với fault injection trên hệ thật; chưa chứng minh mail/OIDC/LLM thật; chưa đo production p95/p99/load/drift/calibration/fairness/geographicgeneralization.
+Docs và artifacts logs có số PASS ở thời điểm cũ, như docs/QUALITY_REVIEW.md728tests/189subtests, docs/PROJECT_STATUS.md271tests; repository hiện có1.320testdefinitions nên không được trình bày các số cũ là toàn bộ suite hiện tại. Ảnh browser trong artifacts mô tả tình trạng UI lúc chụp; không thay freshvisual/accessibility check. Không sửa lỗi phát hiện hoặc thêm test trong review này.
+
+===============================================================================
+PHẦN 18 — ĐÁNH GIÁ TÌNH TRẠNG HIỆN TẠI
+===============================================================================
+Mức độ dưới đây dựa trên đường gọi và cấu hình, không phần trăm hoàn thiện. “Có logic đầy đủ” nghĩa có đường success/error tại source, chưa xác nhận vận hành. Mọi dòng runtime đều CHƯA XÁC MINH trừ nội dung artifact/file đã đọc.
+
+STT | Module | Chức năng | Tình trạng code/cấu hình | Phụ thuộc | Vấn đề/giới hạn | Nguồn
+01 | Entry/local | Web/API lifecycle/ports/reload | Có logic đầy đủ local | Python/Streamlit/FastAPI | Chưa chạy; backend contract riêng | run_local.py,web.py
+02 | Account HomeNest | Auth/OTP/recovery/profile | Có logic success/error/audit | SQLite/JSON/JWT/SMTP,OIDCoptional | SMTP/OIDC chưa xác minh; login limiter thiếu | auth_store.py,registration_*,password_reset_*,internal_auth.py
+03 | Catalog/media/address | CRUD/search/favorite | Có UI và logic storage/quyền | FileLock/Pillow/catalog/Photon | JSON quy mô nhỏ; không REST CRUD chung | app.py,storage.py,listing_address.py,property_map.py
+04 | Publication | Queue/rule/admin decision | Có worker/timeout/stale/visibility | References/micro/historySQLite | Editor thiếu metadata exactprice context; không auto-publish | publication_service.py,publication_review_agent.py
+05 | Reference/national | Upload/policy/coverage | Có import/dryrun/verify metadata | SQLite/CSVJSON/catalog | Không có kho toàn quốc; verify là admin attestation | publication_reference_store.py,national_price_*.py
+06 | Micro evidence | Verify/revoke/audit | Có logic server-owned | SQLite/fingerprint | Không có GIS/field survey tự động | micro_location_store.py,national_price_view.py
+07 | Integrity/unified | Groups/conflicts/decisions/export | Có core/API/UI/jobs | JSON/Mongooptional/SQLite/subprocess | Cap500; snapshot/source/procvolume phải đồng bộ | listing_integrity_*.py,unified_review*.py
+08 | Pair legacy | Scan/decisionhistory | Core còn và được reuse/test | listing_review/storage | Write endpoint cũ410; UI chính đã hợp nhất | review_service.py,review_view.py,api.py
+09 | Valuation median | Single/batch | Có implementation đầy đủ | public catalog | Không ML; sample range không calibrated | estimator.py,prediction.py,valuation*.py
+10 | Micro valuation | Cohort/fallback/compare | Có core/UI/API | verifieddata/optionalcandidate | Thiếu verifiedsamples/model; root image không đủ MLadapter | micro_location_engine.py,modeling/micro_location_model.py
+11 | Recommendation | Rule matching/insights | Có core/UI/prefs | profile/publiccatalog | Không learnt personalization; cap10k | recommendation_*.py
+12 | Forum/support | Post/comment/like/message | Có handler/UI/filepersist | JSON/Pillow | Không conversation service/email mọi message | app.py,forum_view.py
+13 | Feedback | Usage/rating/admin/mailstate | Có API/store/UI | SQLite/SMTP | Không xác minh delivery; không mailqueue daemon ngoài process | feedback_*.py
+14 | Graph sandbox | Synthetic/Neo4j/localization | Có tools/validate/view/seed | Neo4joptional | Sandbox, không production graphsync | graph_*.py,review_case_graph.py,compose.graph.yaml
+15 | Source adapters | Crawl/contract/checkpoint | Có3adapters+policy | requests/parsel/Kafka | Guland disabled; crawl defaultfalse; liveHTML chưa xác minh | scraper/*
+16 | Processor | Normalize/enrich/IQR/store | Có code,3replicas cấu hình | Kafka/Mongo/sklearncache | Cleanpublish không durableACK cùngcommit; baselinequerycost | processing/*
+17 | AI extraction | Async/schema/evidence/cache/DLQ | Có code,defaultdisabled | Kafka/Mongo/HTTPSprovider/key | Provider/runtime chưa xác minh; quota theo process | agents/extraction.py,worker.py,providers.py,results.py
+18 | Stress | Bounded syntheticload | Có code,defaultdisabled | dedicatedtopic/stressDB | Không có kết quả load hiện tại | agents/stress.py,generator.py,safety.py
+19 | Trainer chính | Ensemble/eval/artifact | Code đủ train/eval/save | eligiblefeatures/deps | Cấu hình min3000 xung đột cap500; artifact không thấy | modeling/price_model.py,train_model.py,scripts/auto_train.py
+20 | Micro candidate | Ablation/gate/manifest | Có logic kiểm định/serving | verifieddataset/candidatefolder | Saved audit insufficient_data; chưa model validated | modeling/micro_location_*.py
+21 | ML API/React | Predict/auth/admin | Có server/client/roles | artifact/authJSON/nginx | Auth riêng; UI batch chưa tích hợp | modeling/api.py,modeling/auth.py,frontend/src/*
+22 | Predictor nhỏ | Internalpredict/health | Có HTTP handlers | joblib | Không auth/bodycap/schema chặt | modeling/predict_service.py
+23 | Airflow | HourlyDAG/barrier/train | Code và profile cấu hình | Kafka/Mongo/airflowstate | Paused/Sequential; duplicate schedules, asyncAIbarrier gap | airflow/*
+24 | Monitor | Metrics/alerts/dashboards | Có instrumentation/config | prometheus_client/Prometheus/Grafana | Alertmanager targets rỗng; chưa fullHTTP/infra tracing | monitoring/*,utils/metrics.py
+25 | QA/CI/docs | Tests/build/runbook | Source/workflow hiện diện | pytest/npm/Docker/GitHub | Không chạy trong review; history metrics không current | tests/*,utils/tests/*,.github/workflows/validate.yml,docs/*
+
+Không đủ cơ sở phân loại “UI chỉ là mock toàn bộ”: nhiều UI có persistence và backend/domain thật. Ngược lại, không có bằng chứng UI design catalogue sinh thiết kế bằngAI hay chartmarket phản ánh nguồn toàn quốc. Code không được gọi từ luồng chính được nêu legacy/CLI/optional theo đúng quan hệ, không xóa/sửa.
+
+===============================================================================
+PHẦN 19 — VẤN ĐỀ KỸ THUẬT VÀ HẠN CHẾ
+===============================================================================
+19.1. Các bất nhất/lỗi logic được xác nhận bằng static code
+TECH-01 — Cao, training default không tương thích gate.
+  Bằng chứng: docker-compose.yml trainer/Airflow MIN_RECORDS_FOR_TRAINING default3000; listing_integrity_engine.MAX_RECORDS500 và _normalize_records truncated khi unique>500; guard partial→mọieligibleFalse; RealEstatePriceModel.train từ chối scanincomplete rồi đòi mincount.
+  Tác động: với tập đủ3.000 unique thật, gate chặn vì bị cắt; với<=500 unique, không đủmin3.000. Không có đường train thành công theo bộ mặc định đó nếu không thay cấu hình/thiết kế gate. Chỉ là chứng minh tĩnh theo defaults, không khẳng định đã quan sát trainer crash. Lowerthreshold không giải quyết scalablefullscan; cần đổi kiến trúc gate/partition/dedup trước.
+  Nguồn: processing/listing_integrity_guard.py:54-105; listing_integrity_engine.py:24-26,191-222,551-555; price_model.py:254-273; compose trainer:385/Airflow:231.
+
+TECH-02 — Cao với mục tiêu exact price screening, form tin thiếu context engine yêu cầu.
+  Bằng chứng: app.render_editor pop segment_from/segment_to/land_use/price_scope/area_basis/access_type/alley metrics/terrain/road_surface/disadvantages và aliases. publication_review_agent chỉ suy price_scope và area_basis cho land/apartment; review_publication_price cần area_basis và đầy đủ segment/land_use/access/terrain/disadvantages, alleyturns khi hẻm.
+  Tác động: tin mới qua editor thường không đạt exactbenchmark cho gate giá, chuyển needs_review. Admin vẫn có thể approve manual khi gate review, nên không kết luận hệ thống hoàn toàn không đăng tin được. Tuy nhiên không được tuyên bố mọi tin mới đều được đối chiếu giá chính xác theo đường/vị trí.
+  Nguồn: app.py:864-871; publication_review_agent.py:96-109; publication_price_review.py:413-456; micro_location_engine.FEATURE_SPECS không chứa toàn bộ segment/landuse/alleyturns.
+
+TECH-03 — Trung bình, Mongo env ở sai process cho integrity pipeline Docker.
+  Bằng chứng: compose.yaml gán MONGO_URI cho web, api chỉ auth/mail. Root API integrity nguồn pipeline chạy listing_integrity_service→review_sources.load_pipeline_listings đọc env của api.
+  Tác động: web có thể cấu hình nguồn nhưng API scan pipeline báo chưa cấu hình; cần inject/envnetwork đúng cho api. Ngoài Docker/local có thể operator đã export env riêng, chưa xác minh.
+  Nguồn: compose.yaml:7-19,35-42; api.py::create_integrity_router composition; listing_integrity_service._source_records; review_sources.load_pipeline_listings.
+
+TECH-04 — Trung bình, ML vi mô optional không đóng gói đầy đủ ở image HomeNest.
+  Bằng chứng: root Dockerfile chỉ copy root Python/assets/.streamlit và cài requirements.txt; optionaladapter cần modeling/processing và sklearn/joblib/scipy theo pipeline requirements.
+  Tác động: cấu hình HOMENEST_MICRO_MODEL_PATH trong image mặc định chưa đủ enable candidate; optional import fallback hợp lệ nhưng tính năng MLcandidate chưa deployable theo cùng image khi không sửa packaging.
+  Nguồn: Dockerfile:4-8; micro_location_engine::_optional_model; modeling/micro_location_model.predict_validated_micro_location.
+
+TECH-05 — Trung bình, clean topic không có đồng bộ durability cùng Mongo/offset.
+  Bằng chứng: featureproduce dùng poll0, catchlog không raise, consumer commit sau process_payload. Không transactionaloutbox hay Kafka transaction bao DB.
+  Tác động: downstream đọc Mongo có thể thấy feature nhưng subscriber clean không nhận event khi deliveryfail/crash. Không khẳng định mất thực tế; consistency gap có thật ở logic.
+  Nguồn: kafka_to_mongo.py:690-700,752-765,851-866.
+
+TECH-06 — Trung bình, dữ liệu broker không persistent và readiness API chưa làm healthcheck.
+  Bằng chứng: kafka/zookeeper không volumes, ML api compose health gọi /health luôn có200 cho initializing/error, frontend depends healthy.
+  Tác động: recreate mất log/offset; UI đã lên nhưng predict503, metricliveness không businessreadiness.
+  Nguồn: docker-compose.yml broker blocks/APIhealth/frontenddepends; modeling/api.py::health_check/readiness_check.
+
+TECH-07 — Thấp–trung bình, backend batch có nhưng React không cung cấp flow.
+  Bằng chứng: modeling.api.predict_batch tồn tại; src/api/client.ts chỉ predictPrice đơn; App render PredictionForm/ResultsDisplay đơn.
+  Tác động: manager/admin phải dùng API/client khác để batch ML; batch UI HomeNest phục vụ estimator khác, không bù integration này.
+  Nguồn: modeling/api.py:529-588; frontend/src/api/client.ts:168-175; App.tsx.
+
+TECH-08 — Trung bình, OptionalLLMReviewer chưa được nối provider.
+  Bằng chứng: KafkaToMongoPipeline khởi OptionalLLMReviewer() không provider; reviewer trả DISABLED nếu providerNone dù LLM_REVIEW_ENABLEDtrue.
+  Tác động: bật flag không tự tạo LLM đánh giá suspicious price; AI extraction qua agents là đường khác đã implement. Nêu CHƯA TRIỂN KHAI providerbinding ở đường này, không nói toàn bộLLMthiếu.
+  Nguồn: processing/kafka_to_mongo.py:471; processing/llm_review.py:55-72.
+
+19.2. Rủi ro cần chạy hoặc dữ liệu để xác minh
+R-01 Trainingtext chứa target giá; chưa audit tỷ lệ/correlation, có thể làm optimisticmetrics. Nguồn build_text_features/build_feature_frame và mainmodel TF-IDF. Candidate safe text đã xử lý riêng.
+R-02 IQR baseline refresh có thể load toàn feature collection và mỗiprocessor giữ detectorcache riêng; memory/querycost và threshold race tăng theo data. Default grouping thiếu transaction/kỳ thuê, nếu nhập rent vào Mongo chung có thể trộn ngữ cảnh; sourcev2 hiện chỉsell giảm nhưng không loại rủi rolegacy/manual. Nguồn PriceAnomalyDetector.refresh_if_needed/fit; PriceAnomalyConfig.primary_group_columns.
+R-03 Integrity O(n²), complete-link bounded500, group/source caps có thể bỏ phủ kho; đây cũng là lí do cần scalableblocking chứ tăngcapmùquáng. Recommendation list sorting/cap10k và JSONloadall mỗi rerun có chi phí; chưa profile.
+R-04 Differentnormalizers/propertyaliases/transactionlabels (Bán/sale/sell), địa chỉ cũ/mới, defaults kỳthuê và duplicate engines khác nhau dễ sinh bất nhất. Nguồn listing_review/source_contract/publication_price_review/micro_location_features/recommendation_engine. Một số trường verified chỉ marker integer, không thống nhất nguồntrust across contracts.
+R-05 SQL+JSON không atomic cross-store khi processcrash; history snapshots/evidence/ảnh orphan khi tinxóa; migration runtime schema có writes trong constructor, chưa có migrationversion/backuptested. Nguồn auth_store callbacks, storage._save_json, publication_submission_history, app.confirm_delete.
+R-06 Concurrenttrain cùng second versionname có thể collision/stablealias lastwriter; auto_train và Airflow cùng active có thể đụng training/scrape; Airflow rawbarrier không đợi asyncAIresult. Không có distributedtrainlock hoặc train-on-data-change. Nguồn price_model.train; auto_train; AirflowDAG/runtimechecks.
+R-07 Densematrix sauTF-IDF/onehot tăng RAM; Pythonranges và sklearnjoblib versioncompatibility, DockerNode18 vsCINode20, imageslatest; parquetengine cài mới chưa pin. Nguồn build_regression_pipeline, requirements*, Dockerfiles, validate.yml.
+R-08 Microengine list(catalog) trước slices10k vẫn materialize iterableall; maxsamples20 chỉ response, không load cap. Micro model repeatedly joblib.load mỗi inference, có thể latency; chưa benchmark. Nguồn value_micro_location:400-401; predict_validated_micro_location.
+R-09 Geocoder rate gate perprocess và requests body không cap giống crawler; nhiều replicas/quota outside, coarsecoords không chứng minh parcel/route. Source metadata toàn quốc chưa nhập pricerows, adminattestation vẫn có thể sai dữ liệu.
+R-10 Mainmodel không promotionquality gate/drift/temporaltest/externaltest/calibration; heuristicconfidence/explanation template có thể bị người dùng đọc thành accuracy/causality. Nguồn price_model._confidence_score/_explain_prediction; trainingpublish.
+R-11 Root massmodule app.py, API/domainUI direct imports và2authstores làm coupling; testfile sourceassert có thể pass dù liveflow lỗi. Static testinventory không thay E2E.
+R-12 Logging/swalloweddaemonerrors/emptyAlertmanager/noinfraexporter hạn chế endtoendobservability; noautobackup/retentionreport. Nguồn daemonloops, monitoring configs.
+R-13 Bảo mật endpointnhỏ, loginratelimit, credentialfiles, errorleak và containerinternal auth như Phần16. Đây là mức độ theo tác động tiềm năng, không có exploit demonstration trong review.
+
+19.3. Điều không được suy từ repository
+Không kết luận chính xác thị trường bằngR², “toànquốc đầyđủ”, nguồn giá pháp lý hiện hành, owner verified, anti-fraud engine đã chứng minh, productionHA/exactly-once, internetcrawl thành công, brokerđang chạy3, CIpassed, testcoverage90% hoặc dockerimagepull/build thành công. Các docs lịch sử có giá trị bối cảnh nhưng không thay artifacts/version/runtime của workingtree.
+
+===============================================================================
+PHẦN 20 — ĐỀ XUẤT PHÁT TRIỂN
+===============================================================================
+Toàn bộ phần này là [ĐỀ XUẤT], chưa sửa/triển khai trong nhiệm vụ review.
+P0-01 Giải quyết gate500/min3000: thiết kế identityblocking/indexing và incrementalglobaldedup/partition có kiểm tra crosspartition; explicitcompletecoverage. Đồng bộ defaults theo entry, test3.000+unique và capfail, không chỉ hạmin để che phủ giới hạn.
+P0-02 Nối form/context→pricegate: quy trình bổ sung segment/landuse/areabasis/access/adverse có provenance, tách declared/verified và UI giải thích missing. Đảm bảo adminmanualapprove được audit và không gọi thiếu evidence là giá đãxácminh.
+P0-03 Hoàn thiện Docker integration: envMongo đúng APIprocess, modelcandidatecode/deps có profile/image riêng, volume paths/evidence snapshot dùng chung, healthreadiness đúng mục đích; testfreshinstall hai stacks cổng tách.
+P0-04 Bảo vệ predictor và rootlogin: auth/body/schema limits consistent, reverseproxyTLS, secret injection/filepermissions; giữloopback data services, không coi Composeinternalnetwork là quyềntruycập.
+P1-01 Nâng dữ liệu: sourcepermission/version, raw contractstrict v2, canonicalidentity/date/units, verifiedtransactions nếu có quyền; audit numeric/texttarget leakage, geographic/temporal strata, removal demo/test at everyboundary; qualityreport cuối gate thay chỉ candidatecount.
+P1-02 ML evaluation: baseline naive/median/Ridge riêng, temporal+group+spatialholdout, confidenceinterval bằng calibration/coverage measured, residual analysis theo tỉnh/type/pricebin, externaltest và metricsVND/m²; không optimize/test cùngsplit lặp thiếu holdoutđộc lập.
+P1-03 Model lifecycle: dataset/schema/dependencyhash/runid/registry, trainlock, promotiongates rollback comparison, drift/freshness/sourceaudit; benchmark candidate trên200+verifieduniquedata thật trước enable.
+P1-04 Deliveryconsistency: transactionaloutbox/Mongoevents hoặc criticalACK có receipt, retry/recovery DLQ hữu hạn với operator tooling; Kafka persistentvolumes, backup/restore drill, Kafka/Mongo auth/TLS theo deployment cần.
+P1-05 QA: thêm meaningfulintegration freshdocker3.000+ và crashfault between DBwrite/commit, concurrentpublicationevidencechange, authcrossrole/noartifactdegrade; externalprovider tests có ngân sách/flags riêng, không trộn mock vào sốthựcnghiệm.
+P1-06 Observability: requestlatency/errorrate API, queueageraw/AI/publication/integrity, group lagaggregate, sourcecoverage, modelversion và freshness, exportmetrics rootworkers; Alertmanager receiver thật, structuredcorrelationid, logretention và redaction tests.
+P2-01 Persistence/scalability: xem xét relationalDB chung cho account/catalog/publication/audit thay JSONglobalwrite; migrationversion, FK/constraints/index/querypagination; đồ thị production chỉ khi usecase/lifecycle rõ, tách sandbox.
+P2-02 UI: tích hợp MLbatchReact nếu cần, dùng từ “dải giá tham khảo” và “điểm theo quy tắc”, đồng bộ units/labels/addresscatalog hai clients, báo insufficient/offline rõ, accessibility/responsive measurement mới; giảm directdomain logic trong app.py.
+P2-03 Bảo mật/dữliệucánhân: retention/minimization/filerights, auditedadminactions, multi-processratelimits, noexceptionsdetailresponses, modelartifacts trustedpublisher, recovery thông báo/cooldown thânthiện; test DNSendpointpolicy khi cho phép serverconfig.
+P2-04 Chức năng mới cần phân tích riêng: savedsearchalerts, listingrevisionworkflow, verifiedtransactioningest, trainingreporthistory, personalization có học từ consentedfeedback, routing/GISdata thật. Không tự xem các mục này thuộc chức năng hiện có.
+
+===============================================================================
+PHẦN 21 — NỘI DUNG PHỤC VỤ BÁO CÁO ĐỒ ÁN
+===============================================================================
+21.1. CHƯƠNG1: TỔNG QUAN ĐỀ TÀI
+Lấy từ code: tênHomeNest, actors/phạmvi2stack, nghiệpvụtin/địnhgiá/kiểmduyệt/dữliệu, I/O và giới hạnaskingprices (Phần01–03). Hình: contextdiagram, userjourney đăngtin→admin. Cần bổ sung: khảo sát nhu cầu/nguồnsốliệu thị trường có tríchdẫn, câu hỏi nghiêncứu/mục tiêu được giảngviên duyệt, ranhgiới module sẽ bảo vệ. Chưa đủ bằngchứng: hiệuquả kinh tế, adoption, tiếtkiệm thời gian; không tự đặt tỷlệ.
+
+21.2. CHƯƠNG2: CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ
+Lấy từ code: Streamlit1.62/FastAPI/React/Vite/SQLite/JSON/Mongo/Kafka/sklearn/TF-IDF/hashing/Ridge/HGB/SGD/logtarget/IQR/containers/metrics. Hình: pipelinepreprocessing, ensemble/logtarget, brokerpartitiongroup. Cần bổ sung primaryreferences học thuật/tài liệuofficial đúngversion trước đưa vào báo cáo chính; hồ sơ này chủ yếu chứng minh implementation, không thay tổngquan nghiêncứu. Không gọi localhashembedding là transformer/neural/NLPsemanticpretrained; không gọi rulescore là MLprobability.
+
+21.3. CHƯƠNG3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
+Lấy Phần02/03/06/07/14/15/23: FR/NFR/BR, actors, UCspec, data dictionaries, visibility/state/version, twoauthboundaries. Hình: UseCase theoactors2stack; DFDcontext/level1; Activity/Sequence flows; ERDSQLite+JSONlogicalrefs; Mongo document map; publicationstate; integrityactionstate; graphschema sandbox. Cần xác nhận requirements với stakeholder, phân biệt as-is với thiết kế đềxuất, không vẽ luồng không có connector.
+
+21.4. CHƯƠNG4: XÂY DỰNG VÀ TRIỂN KHAI
+Lấy đường dẫn/hàmentry, contracts/form/API, processors/gates, train/infer, Compose/Docker/Airflow và môi trường (Phần04–13). Hình: màn hình thực của build được dùng, Docker topology/ports/volumes, cấu hình đã che secrets, sourcefingerprint/revision evidence. Cần tạo run môi trường mới sau khi operator cho phép, lưu exactcommit+dirtysnapshot/builddigest/version/configredacted, bằng chứng API/DB/topicready; giải quyết lỗiTECH-01..04 trước tuyên bố fullflow. Không đưa screenshot artifact cũ làm giao diện hiện tại mà không đốichiếu.
+
+21.5. CHƯƠNG5: KIỂM THỬ, ĐÁNH GIÁ VÀ KẾT QUẢ
+Lấy từ code: testcases/expected, metricformulas, validation gates, coverageboundary, currentmissingartifacts (Phần10/17/19). Hình/bảng: testcaseid/input/expected/observed/evidence; dataquality funnel(raw→valid→candidate→integrityeligible→split); splitproperty/spatialmap; predictionvsactual/residuals/errorbycohort; latency/load/lag; externalproviderdisclosure.
+Cần thu thập thực: pytestcollect/run/log vớicommit; UIbrowserversion/screensizes; sourcechecks được phép; rawvalidcounts/missingrates/dedup/outliers/sourceage; train/testgroups và overlap; exactMAE/RMSE/R²/medianAPE/VNDm² theo modelversion/dataset; baseline/ablation; calibratedcoverage nếu dùng; p50/p95/p99/time/RAMCPU; brokeroutage/replaycounts; trueSMTP/OIDC/LLM nếu thử. Benchmark tốc độ cần hardware/concurrency/rate/duration và workload; không chỉ dựa API latency_ms1request.
+Kết quả đã lưu26/26syntheticscenarios và insufficient_data audit được trích đúngngữcảnh/thờiđiểm; không phải verification hiện tại. Metrics lịch sử trong docs chỉ trìnhbày phần “kết quả tài liệu cũ cần tái lập”, không ghi như freshresult. Producttargets tách bảng riêng khỏi observed.
+
+21.6. CHƯƠNG6: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+Lấy Phần18–20/24: các module cócode, thànhphần optional/missing, vấnđề deployment/datatru​st/MLcala​ibration, roadmapưu tiên. Hình: completion/evidencematrix khôngphầntrăm, roadmap dựatheo dependency. Cần kết luận đúng phạmvi run đãkiểm, nêu giới hạnaskingprice/sparsecoverage/noHA/noSLA; tránh khẳngđịnh độchínhxác/toànquốc/hoànthiện100%.
+
+21.7. Gói chứng cứ tối thiểu cần thu thập ngoài lượt review
+Danhmục tài liệu này + mãnguồnđóngbăng/commit; envredacted/digestimages; schemas/DBbackupsynthetic hoặc anonymized; data/featuremanifest và sourcepermission; metrics tiedmodelversion; tests logs; screenshots/diagramsofactualflow; outage/securitychecks; mô tả hardware/software/config; nguồn lýthuyếtofficial; biênbản khảo sátngười dùng nếu có. Không xuất secrets, accountrows, personalcontacts, rawemail/tokens trong phụlục đồ án.
+
+===============================================================================
+PHẦN 22 — BẢNG THUẬT NGỮ KỸ THUẬT
+===============================================================================
+English | Tiếng Việt | Ý nghĩa và vai trò trong implementation
+Actor | Tác nhân | Người/hệ ngoài kích hoạt UC; User/Admin/Operator/website/LLM.
+Functional Requirement | Yêu cầu chức năng | Hành vi cần thực hiện; FR-012 giữ tin chờ admin.
+Non-functional Requirement | Yêu cầu phi chức năng | Chất lượng/ràng buộc; security/reliability/limits cócode khác SLAđãđạt.
+Use Case | Ca sử dụng | Actor/mục tiêu/luồng; UC-04 duyệtpublication.
+Business Rule | Quy tắc nghiệp vụ | Điều kiện độc lập UI; pricepass không tựpublish.
+Modular application | Ứng dụng nhiều module | HomeNest cùngcode/kho dữliệu, web/API riêng tiếntrình.
+Data pipeline | Chuỗi xử lý dữ liệu | Source→Kafka→Mongo→train→serve.
+ASGI | Giao diện server bất đồng bộ Python | FastAPI/Starlette và st.App ở web.py.
+REST endpoint | Điểm truy cập HTTP | Method+path+contract, ví dụ POST /api/v1/valuations.
+DTO / Schema | Đối tượng truyền dữ liệu / lược đồ | Pydantic models validate request/response.
+RBAC | Phân quyền theo vai trò | require_roles, phânbiệt Admin/HomeNest và admin/pipeline.
+Authentication | Xác thực | Chứng minh identity qua password/JWT/OIDC.
+Authorization | Cấp quyền | Kiểm role/ownership ở API/domain, khác authentication.
+JWT | Token web JSON có chữ ký | internal_auth issue/verify HS256, không phải encryption dữliệuclaims.
+OIDC | Kết nối định danh OpenID | Verify IDtoken/JWKS/provider metadata và role mapping.
+JWKS | Tập khóa web JSON | Publickeys để verify OIDC signatures.
+PBKDF2 | Hàm dẫn xuất khóa dựa mật khẩu | Salt+iterations hash password, không lưu plaintext.
+HMAC | Mã xác thực dùng khóa bí mật | JWTsignature/OTPdigest/clientbinding.
+OTP | Mã dùng một lần |6chữsố signup/recovery, TTL/attemptlimit.
+HttpOnly cookie | Cookie không cho JavaScript đọc | homenest_session opaquehandle trong web.py.
+Session version | Phiên bản credential | Tăng khi reset/revoke/disable để invalidJWTcũ.
+CSRF / Same-origin | Giả mạo yêu cầu / cùng nguồn | web.same_origin kiểm Origin trước set/delete cookie.
+CORS | Chia sẻ tài nguyên khác nguồn | modelingAPI chỉ cácorigins cấuhình, không mởrootAPI tựđộng.
+Idempotency | Tính không lặp tác dụng | Requestkey/URLupsert/eventreceipt, feedbackUUID/integritykey.
+Optimistic concurrency | Kiểm soát đồng thời lạc quan | Expectedfingerprint/reviewversion/revision chống quyếtđịnhcũ.
+Fingerprint | Dấu vân tay nội dung | SHA256snapshot record/group/source; không chứngminh nguồn thật.
+Provenance | Xuất xứ/bằng chứng dữ liệu | declared/verified/missing, actor/date/source, AItrace.
+Canonical record | Bản đại diện | Một tin được admin chọn/linked trong duplicategroup.
+Repost | Tin đăng lại | Ownsubmissionhistory giữ bằngchứng dù catalog đãxóa.
+Complete-link grouping | Gom nhóm đủ liên kết cặp | Integrity chỉ thêm member khi mọi cặp có duplicateedge, tránh A~B~C suy A~C.
+WGS84 | Hệ tọa độ địa lý | Lat/lon hợp lệ, không suy khoảngcáchđườngđi.
+Haversine | Công thức khoảng cách cầu | Distance chim bay cho sample/ranking/buffers, không routing.
+Geocoding | Tra tọa độ từ địa chỉ | Photon suggestions với coarseapproximate classification.
+Geo grid | Ô lưới địa lý | Rounded2decimalfeature hoặc spatialholdoutcell.02°, hai cách key khácnhau.
+Data dictionary | Từ điển dữ liệu | Field/type/constraint/source theo SQL/JSON/Mongo.
+Document store | Kho document | Mongo collections flexible dictionaries, không FKquan hệSQL.
+Primary key | Khóa chính | accounts.email, composite(listing_id,feature_key), khác JSONlogicalid.
+Index | Chỉ mục | MongoURLunique, SQLiteaudit/group/locality hỗ trợ query.
+Atomic replace | Thay file nguyên tử | Temp+fsync+os.replace, readers thấy bảncũhoặcmới.
+File lock | Khóa file liên tiến trình | storage.transaction bảo vệ read–modify–write.
+Outbox / DLQ | Hộp gửi / hàng đợi lỗi | Feedback notificationstate và KafkaDLQ; không tự recoverytoànpipeline.
+Broker | Máy chủ message |3Kafka được cấuhình, chưa xácminh đangchạy.
+Topic | Chủ đề message |7defaulttopics raw/features/stress/AI.
+Partition | Phân vùng topic |3default, keyURL ảnhhưởng partition/order.
+Consumer group | Nhóm consumer | Cácprocessor chia partitions với real_estate_training_pipeline.
+Offset | Vị trí message | Commit saucriticalhandling, offset+1 là vịtrí kếtiếp.
+Consumer lag | Độ trễ số message | Processorlastobservedgauge khác tổnggroup.
+Acknowledgement (ACK) | Xác nhận giao nhận | CallbackACK trước sourcecheckpoint/AIcriticalcommit.
+At-least-once | Ít nhất một lần | Replay cóthểxảyra giữawrite/commit; idempotency chống tácdụngtrùng.
+Exactly-once | Đúng một lần toàn cục | Chưa cótransactionKafka+Mongo; không dùng nhãn cho hệhiệnnay.
+Checkpoint | Mốc tiếp tục | Crawlerseen/acktime và Mongooffsetaudit, khác nguồncommittedKafka.
+Retry / Backoff | Thử lại / tăng khoảng chờ | HTTPtransient và LLMboundedretries, không bypass403.
+Circuit breaker | Ngắt tạm khi lỗi liên tiếp | Extractionservice cooldown/halfopen, giảm providercalls khi lỗi.
+Rate limit | Giới hạn tần suất | OTP/login/LLM/geocoder, phạmvi memory/process hoặc SQLite khácnhau.
+Synthetic data | Dữ liệu giả lập | Stress/scenarios markers, không dùng làm nguồntrainlive.
+Data leakage | Rò rỉ target vào feature/test | Samepropertysplit hoặc price-bearingtext; guard giảm mộtphần.
+Holdout | Tập kiểm tra giữ riêng | Group/spatialtest, không được gọi accuracytrêntrain.
+Spatial buffer | Vùng đệm không gian | Loạitrainpoints<300mtest trong splitprecisecoords.
+Feature engineering | Xây dựng đặc trưng | Numeric/categorical/text/geo/micro verified.
+Imputation | Điền giá trị thiếu | Median numeric/mostfrequent category trong pipelinefittrain.
+One-hot encoding | Mã hóa cờ theo nhóm | Categorical handle_unknown ignore.
+Standard scaling | Chuẩn hóa trung bình/phương sai | StandardScaler numeric trước ensemble.
+TF-IDF | Tần suất từ có trọng số nghịch document | Textngrams≤1800features, không neuralembedding.
+Hashing embedding | Vector băm văn bản | LocalHashEmbeddingProvider32dimensions, deterministic.
+Ridge regression | Hồi quy Ridge | LinearL2 alpha3, một nhánhVotingRegressor.
+Histogram gradient boosting | Boosting cây theo histogram | HGBlearningrate.06/leaves31, họcphituyến.
+SGD regression | Hồi quy gradient ngẫu nhiên | Elasticnet/squarederror, một nhánhensemble.
+Ensemble / Voting regressor | Hồi quy kết hợp | Trung bình đầu ra3models trong logtargetspace.
+Log target transform | Biến đổi log mục tiêu | log1p train, expm1 predict.
+Hyperparameter | Siêu tham số | Tham số đặttrướcfit, không cógridsearchchính.
+MAE | Sai số tuyệt đối trung bình | VND, Phần10.6.
+RMSE | Căn sai số bình phương trung bình | Nhạy với lỗilớn, VND.
+R² | Hệ số xác định | Cóthểâm, không %tinđúng.
+Median absolute percentage error | Trung vị sai số phần trăm tuyệt đối | Fractionlưu code, nhân100 khi biểu diễn%.
+IQR | Khoảng tứ phân vị | Q3−Q1; ngưỡnganomaly theo nhóm.
+Outlier | Giá trị ngoại lệ | FlagHIGH/LOW so baseline, không tự tin giả/gianlận.
+Ablation study | Thử nghiệm loại/bổ sung đặc trưng | Baseline/geographic/text/microvariants cùngsplit.
+Model artifact | Tệp mô hình đã huấn luyện | joblibbundle + metadata/hash/version, hiệnkhôngthấymainartifact.
+Promotion gate | Cổng đưa mô hình vào sử dụng | Candidatevi mô cần3spatialfolds/coverage/improvement; không ápmaintrainer.
+Inference | Suy luận dự đoán | Samefeatureframe→model.predict, kháctrain.
+Confidence interval / heuristic range | Khoảng tin cậy / dải heuristic | Hệhiện códảiquansát hoặc residualheuristic, chưa calibratedCI.
+Model drift | Thay đổi phân phối/quan hệ | Chưa monitor tựđộng; đềxuất.
+Liveness / Readiness | Còn sống / sẵn sàng xử lý | /health200 không cónghĩa /ready200/modelready.
+Container / Image | Container / ảnh đóng gói | Compose chạyservices, Dockerfile buildimages.
+Volume / Bind mount | Vùng lưu bền / gắn thư mục | mongo_data/named vs artifacts/runtimebind; Kafkakhôngvolume.
+Orchestration / DAG | Điều phối / đồ thị tác vụ | Airflowcrawl→waitoffsets→train profileoptional.
+Metric / PromQL | Số đo / ngôn ngữ truy vấn metrics | Prometheus pull15s, Grafana querycounters/gauges/histograms.
+CI | Tích hợp liên tục | GitHubvalidatePython/React/Compose/build, chưa xácminh runhiện tại.
+SLA / SLO | Cam kết / mục tiêu mức dịch vụ | Docs cótargets, chưa đo/enforce trong workingtree.
+
+===============================================================================
+PHẦN 23 — PROJECT KNOWLEDGE MAP
+===============================================================================
+23.1. Bản đồ phụ thuộc cốt lõi
+web.py→app.py→views+storage+api_client; api_client→rootapi quaVALUATION_API_URL.
+api.py→auth_store/internal_auth/oidc; api.py→estimator/prediction/micro_location_engine; api.py→feedback/password_reset/integrityrouters; lifespan→publicationworker+integritymonitor.
+app.render_editor→listing_address/map+image_media→storage→publication_service→reference_store+review_agent+duplicatehistory+microevidence→publicationvisibility.
+integrityrouter→service→store+engine→listing_review; unified_review→reviewexplanation/marketassessment/casegraph, khônggộp giá khigomidentity.
+review_sources→Mongo/Tavily; graph_store→Neo4jdemoonly; casegraph cóthểinmemory.
+scraperproducer→multi_source→http_policy+adapters→source_contract→Kafka.
+processors→source_contract+geographic/textcache+price_anomaly+Mongo; optionalAI→agents.worker/providers/extraction→results→processor.
+trainers→Mongoquery+safety/anomalypolicy→integrityguard→price_model→joblib/metadata.
+modelingAPI/predictor→RealEstatePriceModel.load/predict; React→modelingAPI qua/nginxapi.
+micro_location_engine→optionalmodeladapter→manifest/candidate; defaultfallbackrules.
+monitoring→metricsHTTP từprocessor/trainer/scraper/agents; Airflow→CLIbarrier/train, khôngthayschedulerloops tựđộng.
+
+23.2. Bảng ánh xạ chức năng → module → file → symbol → dữ liệu → service
+Đăng ký → account → api.py,registration_verification_api/store.py → register/start_registration/RegistrationVerificationStore.verify → accounts+profile → /api/v1/auth/register*
+Login/token → auth → auth_store.py,internal_auth.py → authenticate_session/issue_token/verify_internal_token → credentials/version → /auth/login,/auth/me
+Cookiepersistent → webauth → web.py,browser_auth.py → create_session_routes/restore_login → hashbrowser_sessions → /homenest/auth/session, /browser-session*
+Recovery → account → password_reset_store/api.py → PasswordResetStore.request/verify/reset → challenge/grant/version → /api/v1/auth/password-reset/*
+Profile/prefs → account → account_settings.py,api.py → render_account_settings/update_own_account_settings → users.json/accounts → /api/v1/account/settings
+Mediaaccount → media → account_media.py,image_media.py → save_account_images/normalize_image → images+profile → Streamlitserver
+Catalog/search → listing → app.py,publication_visibility.py → render_explore/public_listings → properties.json → Streamlit
+Create/edit/delete → listing → app.py,storage.py → render_editor/confirm_delete/transaction → JSON+JPEG+history → Streamlitserver
+Address/map → location → listing_address.py,property_map.py,property_map_view.py → validate_listing_address/geocode_address → catalogcodes/coords → Photon/Leaflet/OSM
+Publicationqueue → moderation → publication_service.py → queue_publication/process_pending_publications → pendingrecord/report → daemon/subprocess
+Publicationdecision → moderation → publication_service.py → decide_pending_publication → status/history/fingerprint → AdminUIserver
+Referenceprices → evidence → publication_reference_store.py → normalize_reference_row/import_rows/snapshot → referenceSQLite → publicationUI
+Nationalpack → evidence → national_price_import.py,api.py → parse_national_pack/national_price_import → rows/revision → /admin/price-agent/import
+Nationaldossier → agent → publication_review_agent.py,national_price_agent.py → analyze_publication/build_national_assessment → trustedrefs/microfeatures → /admin/listings/{listing_id}/price-review
+Ownrepost → history → publication_duplicate_history.py → remember_submission/review_own_history → submissionSQLite → publicationworker/Admin
+Verifyfeature → evidence → micro_location_store.py,api.py → save_verified_features/verify_micro_location_features → microSQLite → /admin/listings/{listing_id}/micro-location-features
+Integrityscan → review → listing_integrity_service.py,listing_integrity_engine.py → request_integrity_scan/scan_integrity → source/snapshot/group → /admin/duplicates/scan
+Integritydecision → review → listing_integrity_store.py → IntegrityStore.review/revert → state/actions/audit → /admin/duplicates/groups/{group_id}/review
+Pairdossier → unifiedreview → unified_review.py,listing_review.py → group_pair_dossier/market_assessment → pair+refs → integritygroupdetail/UI
+Explanations/report → review → review_explanation.py,review_case_view.py → explain_case/case_report_html → evidenceprojection → Streamlit/download
+Graphcase → graph → review_case_graph.py,graph_view.py → build_case_graph/render_live_case_graph → nodes/edges → componentUI
+Graphsandbox → demo → graph_store.py,graph_demo_data.py → seed_demo_graph/build_demo_graph → syntheticnamespace → Neo4jHTTP/compose.graph.yaml
+Samples → demo → review_sample_data.py → build_review_sample_dataset/evaluate_sample_report → runtime/review-test → Adminsamplesource
+Medianprice → valuation → estimator.py,api.py → estimate/valuation → publicsaleprices → /api/v1/valuations
+Batchmedian → valuation → prediction.py,valuation.py → estimate_batch/render_batch → subjects/results/CSV → /api/v1/valuations/batch
+Microprice → valuation → micro_location_engine.py → value_micro_location/compare_micro_locations → verifiedcohorts/candidate → /api/v1/valuation/micro-location|compare
+Recommendations → matching → recommendation_engine.py → recommend_properties → prefs/publiccatalog → recommendation_view
+Forum/contact → communication → app.py,forum_view.py → render_forum_compose/render_forum_detail/render_contact → forum/messagesJSON → Streamlit
+Feedback → feedback → feedback_store/api/mail/view.py → submit_feedback/heartbeat_feedback/deliver_feedback_notification → feedbackSQLite → /api/v1/feedback*,GmailSMTP
+Adminusers → administration → api.py,auth_store.py,admin_accounts.py → admin_users/admin_user_detail/AccountStore → accountaudit+activityJSON → /api/v1/admin/users*
+Crawl → ingestion → scraper/kafka_producer.py,multi_source.py → publish_records/iter_source_records → contract2/checkpoint → rawKafka/websites
+Sourceparse → parsing → scraper/sources/*.py,processing/source_contract.py → Adapter.parse/make_record/normalize_contract → rawfields → Kafka/Mongo
+Normalize → processing → processing/kafka_to_mongo.py → normalize_listing/process_payload → features/invalid/DLQ → Kafka/Mongo
+Anomaly → processing → processing/price_anomaly.py → PriceAnomalyDetector.fit/annotate → threshold/flags → Mongo/features
+Text/geo → features → processing/text_enrichment.py,feature_engineering.py → enrich_text_record/enrich_geographic_features → embeddings/grid/cache → ingestion+model
+AIextract → agent → agents/extraction.py,providers.py,worker.py → ExtractionService.extract/AIWorker.handle → strictfields/evidence/cache → LLM/Kafka
+AIapply → processing → agents/results.py → handle_ai_result → audit/receipt/featureversion → processor/Mongo
+Stress → QA → agents/stress.py,generator.py,safety.py → run_once/ListingGenerator/real_data_query → syntheticrecords → stresstopics/stressDB
+Export → data → processing/export_training_dataset.py → main → gateddataset/report → Mongo→CSV/JSONL/Parquet
+Train → ML → modeling/train_model.py,price_model.py,scripts/auto_train.py → main/RealEstatePriceModel.train/run_trainer → features→joblib/metadata/metrics → Mongo/artifacts
+Splitgate → MLdata → processing/listing_integrity_guard.py → filter_integrity_training_records/integrity_holdout_indices → eligiblegroups/split → trainer/export
+Featureablation → MLeval → modeling/price_model.py → evaluate_feature_variants → sameholdoutmetrics → CLI
+Microcandidate → MLeval → modeling/micro_location_model.py,features.py → evaluate_micro_location_records/predict_validated_micro_location → manifest/candidate → CLI/optionaladapter
+MLserve → inference → modeling/api.py,price_model.py → get_model/predict_single/RealEstatePriceModel.predict → bundle→PredictionResponse → React/API
+Pipelineusers → auth → modeling/auth.py → AuthService/FileUserStore → artifacts/auth/users.json → /auth/*
+ReactUI → presentation → frontend/src/App.tsx,api/client.ts → handlePredict/predictPrice → features/result/localStoragetoken → nginx/api:8000
+Predictsmall → inference → modeling/predict_service.py → PredictorHandler.do_POST → list/object→predictions → HTTP8002
+Localrun → operation → run_local.py → main/run_services → env/processes/ports → uvicorn+Streamlit
+Deploy → operation → Composefiles/Dockerfiles → servicecommands → volumes/env/images → Docker
+Airflow → orchestration → airflow/dags/real_estate_pipeline.py,runtime_checks.py → run_crawler/run_application/wait_for_processing → offsets/eligiblecount → Kafka/Mongo/trainer
+Observe → monitoring → utils/metrics.py,agents/*metrics.py,monitoring/* → start_prometheus_server/metricexports → timeseries/rules/dashboard → Prometheus/Grafana
+CI → QA → .github/workflows/validate.yml → jobs python/frontend → tests/build/configchecks → GitHubActions
+
+23.3. Điểm kiểm tra khi gặp lỗi
+Không mởweb/portbận: run_local.select_local_endpoints/runner_guard/wait_for_web và stdoutURL; phânbiệt .venv/venv/pythonalias.
+APIhealthsaiapp: wait_for_backend/validate_backend_contract/instanceid; kiểm VALUATION_API_URL và port8000vs8010.
+LoginOTP503: AUTH_JWT_SECRET/mailflags, registration_verification_api._service_ready/password_reset_mail config; không xemsecret tronglog.
+Sessionmất/quyềnđổi: webwrapper/cookieorigin/basepath/expiry, browser_session hash/currentversion, session_auth.current_identity.
+Tinkhôngpublic: publication_status/jobstatus/gate/history; checkworker/reportfingerprint/refrevision/evidence, khôngchỉ pricing_review.decision.
+Agentkhôngcógiáchuẩn: record contextrequired, referencesactive/verified/effective/locality/period/sampleindependence; TECH-02.
+IntegritypipelinekhôngđọcMongo: env của APIprocess, sourceconfig/timeout/limit/realquery, khôngchỉweb env.
+Nhóm stale/action409: fingerprint/snapshot/refrevision/review_version/idempotency contents; reload khôngđổi raw.
+Địnhgiákhôngmẫu: publicsale/type/fullLocation match, positivepricearea, dedup/staleness/microverified/cohort, nofakefallback.
+Trainkhôngtạoartifact: mincount entry, cap500/incompletegate, eligiblequery/syntheticpolicy/groups, stdouttrainer/deps/outputvolume.
+MLAPI503: MODEL_PATH cóbundlevàreadable, /ready, dependencies và APIreloadsignature; health200chưarõmodelready.
+AIkhônggọi: cảAI_FALLBACK_ENABLED vàAI_ENABLED, queue predicates/negotiable/identityerror, validconfig/provider/quota/circuit; khôngnhầm LLM_REVIEW_ENABLED.
+AIresultkhôngapply: currenteventid/stale/knownfields/evidence/schema/confidence/resultreceipt/originDB; auditstatus khácprovidersuccess.
+Crawlerkhôngraevent: enabled/source disabled/robots/status/nextlink/contracterrors/deliveryACK/checkpoint/revisit; nochange khácfailure.
+Dashboardrỗng: scrape targets/internalports/up/metricsstate, trainerlastsuccess, featureflags; Grafana configkhôngtự cóseries.
+Graphkhôngload: graphenv đúngprocess/HTTPauth/namespace/seed/labels, sandboxdata; casegraph khôngđòiNeo4j.
+DataI/Oerror: filepermissions/lock/damagedJSON/volume/path, giữbảnlỗi vàbackup; khôngtự resetdefault.
+
+===============================================================================
+PHẦN 24 — AI PROJECT HANDOVER SUMMARY
+===============================================================================
+1. Dự án là gì? HomeNest là ứng dụng thông tin bất động sản có catalog, tài khoản, định giá tham khảo, gợi ý và kiểm duyệt; repository còn chứa pipelineML/React độc lập.
+2. Giải quyết vấn đề gì? Quản lý tin bán/thuê, đối chiếu giá chào/bằng chứng/trùng/mâu thuẫn và chuẩn hóa nguồn dữ liệu để train/serve hồi quy. Chưa chứng minh giá giao dịch, toànquốc hoặc hiệu quả kinh tế.
+3. Công nghệ thật? Python, Streamlit1.62, FastAPI, pandas/Altair/Pillow/requests, React/TS/Vite/Tailwind/Axios, JSON/FileLock/SQLite, MongoPyMongo, confluentKafka, parsel, sklearn/joblib/numpy/scipy, Neo4jHTTPsandbox, Prometheus/Grafana/Docker/Airflowoptional. OIDC/SMTP/Tavily/Photon/LLM có integrations nhưng runtimechưaxácminh.
+4. Kiến trúc? HomeNest modulehóa2processsharedata + pipelineeventstreaming multicomponent; không mộtmicroservicesSSOplatform đồngnhất.
+5. Module? UI/auth/catalog/media/address/valuation/micro/recommendation/forum/support/feedback/admin/publication/reference/integrity/unifiedreview/graphdemo; scraper/processing/AI/stress/ML/React/schedulers/deployment/observability/tests.
+6. Tương tác? Streamlit gọi rootAPI choauth/valuation/admin nhưng nhiềuCRUD gọi storage/domain trực tiếp; publication/integrity nền. React gọi modelingAPI; processors dùng Kafka/Mongo; trainer dùng Mongo và sharedartifact; graphdemo tách.
+7. Dữ liệu đi đâu? UI→JSON/SQLite; crawlv2→rawKafka→raw/feature/invalidMongo→trainingguard→dataset/model; AIqueues→validatedmerge/audit; syntheticởtopics/DBriêng. Chưa cótựđồngbộMongo→catalog HomeNest.
+8. ML thế nào? Mainmodel numericimpute/scale+categoricalonehot+TF-IDF/hashinggeo→logtargetVoting(Ridge3,HGB.06/31/.05,SGDelasticnet)→group/spatialholdout→metrics→joblibversion/alias. HomeNest defaultmedian không dùngmodelnày. Microcandidate có3foldgates/manifest, chưa artifactvalidđượcxácminh.
+9. Nối frontend/backend? web.py→app.py/api_client→api.py, ports8501/8000; ReactAxios/api→nginx→modeling.api8000, hostoverride8010 khi cùngHomeNest. Không trộncontracts/token2API.
+10. Database lưu gì? JSONcatalog/profile/forum/messages; SQLitecredentials/OTP/feedback/reference/submissionhistory/microevidence/integrityjobs/action/audit; Mongo raw/features/invalid/DLQ/threshold/AIreceipts/cache/audit; Neo4j chỉsandbox; modelartifacts filesystem.
+11. Triển khai? run_local.py choHomeNest hoặc compose.yaml; docker-compose.yml choML, compose.pipeline.local.yaml đổiport; compose.graph.yaml sandbox; Airflowprofileorchestration; requirements táchbase/pipeline/dev. HướngdẫnPhần12 chưađượcchạy.
+12. Hoàn thiện gì vềcode? Account/OTP/recovery/RBAC, CRUD/search/media/address, workerpublication/admin, integrity/version/idempotency, valuation/gợiý/forum/feedback, pipelinecontracts/ACK/origingates, sklearntrain/serve, Reactauth/predict/admin, test/configmonitoring. “Code có” không phải chứngnhận mọiflowruntimepass.
+13. Thiếu/chưaxácminh? Mainjoblib/metricskhôngthấy; microauditinsufficient_data; nofullnationalprices/GIS, sourcepermission/liveruntime/SMTP/OIDC/LLM/CI/testpass/throughput/accuracyhiệntại chưaxácminh. ReactMLbatch chưaUI; optionalLLMreviewer chưaproviderbinding; Alertmanagerreceiver rỗng.
+14. Giới hạn quan trọng? Composemintrain3000 không tương thích integritycap500; editor thiếuexactpricecontext; HomeNestDocker thiếuMLadapter/deps vàAPI Mongoenv;2authsystems; JSON/SQLite singlehost; Kafka no persistence; cleanpublish/DBoffset không exactlyonce; unauthedpredictorsmall; maintextleakage và heuristicconfidence; noautopromotiongate/drift/rollbackmainmodel.
+15. Cần bổ sung báo cáo? Freezeworkingtree/commit+envredacted/buildversions; chạytest/2stackendtoend có quyền; đủverifiedrealdata/sourcepermission; model+datasetlineage/holdoutmetrics+baselines+erroranalysis; latency/load/outage/calibration; screenshots current/UCDFDERDSequence; khảo sát BA và tài liệu lýthuyếtprimary. Không lấy số lịch sử làm freshresult.
+16. File ưu tiên? app.py,web.py,run_local.py,api.py,api_client.py,storage.py,auth_store.py,internal_auth.py; publication_service.py/publication_review_agent.py/publication_price_review.py/publication_reference_store.py; listing_integrity_engine/service/store.py,unified_review.py,listing_review.py; micro_location_engine/store.py; scraper/kafka_producer.py,multi_source.py,processing/source_contract.py,kafka_to_mongo.py,listing_integrity_guard.py,price_anomaly.py; modeling/price_model.py,train_model.py,api.py,auth.py,micro_location_model.py; frontend/src/App.tsx,api/client.ts; cácCompose/Dockerfiles,monitoring/,airflow/,tests/ vàutils/tests/.
+
+===============================================================================
+DOCUMENTATION COVERAGE & EVIDENCE
+===============================================================================
+[[COVERAGE_EVIDENCE]]
+
+Các câu hỏi mở cần người vận hành/nhóm đề tài bổ sung sau review:
+Q1 Working tree này có phải baseline sẽ nộp báo cáo hay cần chốt commit/phạmvi2stack?
+Q2 Nguồn rawMongo/modelartifact/metrics của lần train gần nhất nằm ở môi trường nào, version nào và có quyền dùng dữliệu không?
+Q3 Mục tiêu3.000records cần gate toàn kho như thế nào khi currentcap500; ai quyết định policyverifiedsources/duplicates?
+Q4 Metadatađoạnđường/landuse/adverse sẽ được nhập/xácminh ở đâu cho tin mới nếu editorkhôngthu thập?
+Q5 Môi trường triển khai đích/localvsproduction, proxyTLS/auth/dataretention/backups/quotas và quyền externalproviders ra sao?
+Q6 Chức năngpipeline/Neo4j/Airflow/LLM nào nằm trong phạmvi bảo vệ, optional nào chỉmô phỏng?
+Q7 Kết quả QA/metrics lịch sử nào có originaldataset/model/buildhash đủtá i lập; cần thu lại bằngchứng nào?
+Các câu hỏi này không chặn việc tạo hồ sơ as-is và không phải yêu cầu bật dịch vụ trong review.
+
+KẾT THÚC HỒ SƠ — ĐÃ HOÀN THÀNH 24 PHẦN VÀ CATALOGUE BẰNG CHỨNG.

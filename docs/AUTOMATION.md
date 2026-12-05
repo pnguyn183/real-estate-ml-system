@@ -5,7 +5,7 @@ the complete topology and data contracts, see [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Compose lifecycle
 
-`docker compose up -d` starts the 19 services in `docker-compose.yml`, including
+`docker compose -f docker-compose.yml up -d` starts the 18 services in `docker-compose.yml`, including
 three Kafka brokers, the one-shot `kafka-init` provisioner and three parallel
 Processor workers and the disabled-by-default AI/stress agents. Existing
 long-running services use `restart: always`; the two agents use
@@ -16,11 +16,11 @@ mongo-express do not define healthchecks. Scraper health checks its metrics
 server, not website availability or crawl success.
 
 ```bash
-docker compose config --quiet
-docker compose build --no-cache
-docker compose up -d
-docker compose ps
-docker compose logs --tail=200
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml build --no-cache
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=200
 ```
 
 `scripts/start_all.sh` is a Bash convenience wrapper. It exports local
@@ -28,7 +28,7 @@ development defaults, starts Compose, restarts the scraper and prints URLs; it
 is not a separate scheduler or orchestration system. The wrapper sets
 `MIN_RECORDS_FOR_TRAINING=30`, overriding the direct Compose default of 3,000
 for a small local run. `scripts/stop_all.sh`
-executes `docker compose down` (without removing the named Mongo volume).
+executes `docker compose -f docker-compose.yml down` (without removing the named Mongo volume).
 
 ## Airflow orchestration
 
@@ -41,7 +41,7 @@ fails without task retries. Start it for a local
 UI demo with:
 
 ```bash
-docker compose --profile orchestration up -d airflow
+docker compose -f docker-compose.yml --profile orchestration up -d airflow
 ```
 
 Airflow's DAG view, Gantt chart and task logs cover orchestration. Grafana's
@@ -70,7 +70,7 @@ normal shutdown is handled by their process signal/keyboard paths and Compose.
 
 ## Health and monitoring
 
-`scripts/health_check.py` checks the frontend, API, Prometheus, Grafana,
+`scripts/health_check.py` checks the API, Prometheus, Grafana,
 Processor 1 metrics, trainer metrics and MongoDB. It does not probe Kafka,
 Zookeeper, scraper or the legacy predictor. Prometheus scrapes
 `processor:8003`, `processor-2:8004`, `processor-3:8005`, `trainer:8001`,
@@ -88,11 +88,9 @@ repository.
 
 ```bash
 pytest -q
-cd frontend && npm.cmd run build
 ```
 
-The frontend has no `test` script and no ESLint configuration; `npm run lint`
-is therefore not a configured validation gate.
+The Streamlit ML integration is covered by the focused Python UI and client tests.
 
 The checked-in `.env.example` sets `MIN_RECORDS_FOR_TRAINING=30` for small
 local experiments. Copying it to `.env` overrides the Compose fallback of
@@ -128,4 +126,4 @@ after the time/record budget or a previously claimed run ID, it stays idle with
 health/metrics available. Run state is bind-mounted under `runtime/stress`.
 The same three Processors consume stress input into the isolated stress database.
 All primary trainer entrypoints filter synthetic data; no stress trainer exists.
-See [optional configuration](../DEPLOYMENT.md#optional-agent-configuration).
+See [optional configuration](DEPLOYMENT.md#optional-agent-configuration).

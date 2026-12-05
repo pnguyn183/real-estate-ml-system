@@ -1,6 +1,6 @@
 # ML pipeline audit
 
-**Implementation reviewed:** 2026-09-08. Runtime/test evidence is recorded
+**Implementation reviewed:** 2026-11-06. Runtime/test evidence is recorded
 separately in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 This audit describes the code currently executed by Compose. It does not
@@ -34,8 +34,11 @@ embeddings; categorical property/location fields; and TF-IDF over
 regressor.
 
 The ensemble contains Ridge, HistGradientBoosting and SGD regressors in a
-VotingRegressor. Missing values use scikit-learn imputers. A fixed random 80/20
-split (`random_state=42`) is used; it is not time- or listing-group-aware.
+VotingRegressor. Missing values use scikit-learn imputers. Training and feature
+ablations use a property-group holdout. When every candidate has explicit
+precise coordinates, nearby records are grouped into spatial cells and a 300 m
+train/test buffer is applied; otherwise spatial validation is reported as
+unavailable. The split is not temporal.
 
 ## Artifacts and inference
 
@@ -45,6 +48,9 @@ Metrics include MAE, RMSE, R2, median absolute percentage error, sample count,
 residual quantiles and feature-schema metadata. FastAPI reloads the model when
 the configured file changes. Prediction intervals/confidence are heuristics
 based on residuals and input completeness, not calibrated probabilities.
+Model metadata now records the integrity-screening summary and exact holdout
+method. See [LISTING_INTEGRITY.md](LISTING_INTEGRITY.md) for the Admin workflow
+and data-release rules.
 
 ## Historical artifact result
 
@@ -63,6 +69,14 @@ blocks deployment.
   incoming URL.
 - Text and geographic features use listing inputs only.
 - Preprocessing is fitted inside the sklearn pipeline after the split.
+- `RealEstatePriceModel.train()` re-scans records and excludes unresolved,
+  stale, invalid, synthetic, or otherwise ineligible records. Confirmed
+  duplicate references are excluded; only an Admin-confirmed canonical record
+  with all critical conflicts resolved can pass the duplicate hold.
+- Manual dataset export applies the same screening and emits an aggregate
+  integrity report. A partial scan fails closed.
+- The explicit micro-location evaluation/candidate CLI screens records before
+  fitting or writing a candidate; its default audit-only mode does not train.
 - Raw records are retained, invalid records are separately recorded, and
   normalized records are URL upserts with a content-comparison fingerprint.
   The fingerprint includes URL; cross-URL near duplicates are not merged.
@@ -86,6 +100,9 @@ protection is layered, not just a single trainer query:
    `real_records()` before feature construction, so direct calls and the manual
    JSON training path cannot bypass the marker filter merely by setting
    `is_model_candidate=true`.
+6. The integrity gate re-computes duplicate/conflict findings and accepts only
+   matching, persisted Admin review state; source-provided `integrity_*` values
+   are not trusted. See [LISTING_INTEGRITY.md](LISTING_INTEGRITY.md).
 
 Markers recognized include boolean/string/numeric synthetic flags, synthetic
 source types, `generated_by=stress_agent` and the reserved URL prefix. These
@@ -93,7 +110,7 @@ checks are independent of `PRICE_ANOMALY_TRAINING_POLICY`; setting `KEEP` or
 `FLAG` never permits synthetic training. They cannot identify deliberately
 untagged third-party synthetic data whose provenance has been removed.
 
-Regression evidence is maintained in `utils/tests/test_synthetic_safety.py`,
+Regression evidence is maintained in `tests/pipeline/test_synthetic_safety.py`,
 `test_agent_pipeline.py` and `test_ai_results.py`; current execution results
 belong in the verification report, not inferred from test-file existence.
 
@@ -117,11 +134,11 @@ are true; evidence presence and confidence alone do not establish accuracy.
 ## Known limitations
 
 The scraper currently supplies URL-derived location slugs but no trusted street
-address or coordinates, so coordinate coverage is generally missing. The raw
-collection is a latest-state upsert rather than immutable event history. The
-legacy predictor has no authentication. There is no remote embedding or LLM
-provider enabled by default, no automatic model rollback, and no temporal/group
-evaluation. External extraction is implemented but gated off by default;
+address or coordinates, so coordinate coverage is generally missing and the
+grouped holdout may fall back to property/listing groups. The raw collection is
+a latest-state upsert rather than immutable event history. The legacy predictor
+has no authentication. There is no remote embedding or LLM provider enabled by
+default, no automatic model rollback, or temporal evaluation. External extraction is implemented but gated off by default;
 the older anomaly-review provider hook remains unconfigured. Current runtime
 and external-provider testing limitations must be read in the verification
 report. A stronger model or changed serving policy still requires a benchmark

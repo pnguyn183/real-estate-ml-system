@@ -1,0 +1,73 @@
+services:
+  shared-postgres-development:
+    image: postgis/postgis:16-3.5
+    container_name: homenest-shared-data-postgres-development
+    environment:
+      POSTGRES_DB: homenest_dev
+      POSTGRES_USER: ${HOMENEST_DEV_DB_USER:-homenest}
+      POSTGRES_PASSWORD: ${HOMENEST_DEV_DB_PASSWORD:?Set HOMENEST_DEV_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - shared-data-postgres-development:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d homenest_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  shared-postgres-test:
+    image: postgis/postgis:16-3.5
+    container_name: homenest-shared-data-postgres-test
+    environment:
+      POSTGRES_DB: homenest_test
+      POSTGRES_USER: ${HOMENEST_TEST_DB_USER:-homenest_test}
+      POSTGRES_PASSWORD: ${HOMENEST_TEST_DB_PASSWORD:?Set HOMENEST_TEST_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d homenest_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    profiles: ["test"]
+
+  shared-neo4j-development:
+    image: neo4j:5.26-community
+    container_name: homenest-shared-data-neo4j-development
+    environment:
+      NEO4J_AUTH: neo4j/${HOMENEST_DEV_GRAPH_PASSWORD:?Set HOMENEST_DEV_GRAPH_PASSWORD}
+    ports:
+      - "127.0.0.1:7480:7474"
+    volumes:
+      - shared-data-neo4j-development:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  shared-neo4j-test:
+    image: neo4j:5.26-community
+    container_name: homenest-shared-data-neo4j-test
+    environment:
+      NEO4J_AUTH: neo4j/${HOMENEST_TEST_GRAPH_PASSWORD:?Set HOMENEST_TEST_GRAPH_PASSWORD}
+    ports:
+      - "127.0.0.1:7481:7474"
+    tmpfs:
+      - /data
+      - /logs
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    profiles: ["test"]
+
+volumes:
+  shared-data-postgres-development:
+  shared-data-neo4j-development:

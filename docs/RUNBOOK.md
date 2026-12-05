@@ -7,24 +7,23 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full data flow and
 ## Start and inspect
 
 ```bash
-docker compose config --quiet
-docker compose build --no-cache
-docker compose up -d
-docker compose ps
-docker compose logs --tail=200
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml build --no-cache
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=200
 python scripts/health_check.py
 ```
 
 `up` starts ZooKeeper, brokers `kafka`/`kafka2`/`kafka3`, waits for all three
 healthchecks, runs the one-shot `kafka-init`, and then starts the scraper and
 three Processor workers and the disabled-by-default AI/stress services. There
-are 19 services including the initializer, which should show `Exited (0)`.
+are 18 services including the initializer, which should show `Exited (0)`.
 `health_check.py` is a partial helper: it does not probe Kafka, workers 2/3 or
 either agent, so its success is not a full-stack verification.
 
-Published endpoints:
+Published pipeline endpoints:
 
-- Frontend: `http://localhost:3000`
 - FastAPI/OpenAPI: `http://localhost:8000` and `/docs`
 - Legacy predictor: `http://localhost:8002/health` (host-published,
   unauthenticated; restrict network access)
@@ -35,6 +34,9 @@ Published endpoints:
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3001`
 
+The ML predictor UI is part of the separate HomeNest Streamlit app at
+`http://localhost:8501`; set `ML_PREDICTION_API_URL` to the reachable ML API URL.
+
 ## Scraper and trainer
 
 The scraper performs an initial crawl and repeats every `SCRAPE_INTERVAL`
@@ -43,9 +45,9 @@ The trainer checks MongoDB immediately, trains when
 `MIN_RECORDS_FOR_TRAINING` is met, and retries on `TRAIN_RETRY_INTERVAL`.
 
 ```bash
-docker compose logs -f scraper
-docker compose logs -f trainer
-docker compose exec -T trainer python -c "from scripts.auto_train import check_training_data; print(check_training_data())"
+docker compose -f docker-compose.yml logs -f scraper
+docker compose -f docker-compose.yml logs -f trainer
+docker compose -f docker-compose.yml exec -T trainer python -c "from scripts.auto_train import check_training_data; print(check_training_data())"
 ```
 
 The helper logs the candidate count using the trainer's actual query/anomaly
@@ -62,15 +64,15 @@ The three workers use the same `real_estate_training_pipeline` group and manual
 synchronous commits. Inspect topic replicas, lag and ownership with:
 
 ```bash
-docker compose exec -T kafka kafka-topics \
+docker compose -f docker-compose.yml exec -T kafka kafka-topics \
   --bootstrap-server kafka:29092 --describe --topic real_estate_raw
-docker compose exec -T kafka kafka-topics \
+docker compose -f docker-compose.yml exec -T kafka kafka-topics \
   --bootstrap-server kafka:29092 --describe --topic 'real_estate_.*'
-docker compose exec -T kafka kafka-consumer-groups \
+docker compose -f docker-compose.yml exec -T kafka kafka-consumer-groups \
   --bootstrap-server kafka:29092 --describe --group real_estate_training_pipeline --members --verbose
-docker compose exec -T kafka kafka-consumer-groups \
+docker compose -f docker-compose.yml exec -T kafka kafka-consumer-groups \
   --bootstrap-server kafka:29092 --describe --group real_estate_ai_extraction
-docker compose logs --tail=200 processor processor-2 processor-3
+docker compose -f docker-compose.yml logs --tail=200 processor processor-2 processor-3
 ```
 
 After persistence, workers commit Kafka offsets and write Mongo
@@ -95,15 +97,15 @@ requests queued. `AI_STRESS_ENABLED` is a separate opt-in for synthetic API
 usage; do not enable it casually for a high-volume run.
 
 ```bash
-docker compose config --quiet
-docker compose exec -T ai-agent curl -fsS http://localhost:8006/health
-docker compose exec -T stress-agent curl -fsS http://localhost:8007/health
-docker compose logs --tail=200 ai-agent stress-agent processor processor-2 processor-3
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml exec -T ai-agent curl -fsS http://localhost:8006/health
+docker compose -f docker-compose.yml exec -T stress-agent curl -fsS http://localhost:8007/health
+docker compose -f docker-compose.yml logs --tail=200 ai-agent stress-agent processor processor-2 processor-3
 ```
 
 Disabled AI returns alive/enabled state without requiring a key or joining
 Kafka. This checks idle startup, not external extraction. Configuration and
-bounded stress recipes are in [DEPLOYMENT.md](../DEPLOYMENT.md#optional-agent-configuration).
+bounded stress recipes are in [DEPLOYMENT.md](DEPLOYMENT.md#optional-agent-configuration).
 
 `scripts/verify_agent_pipeline.py` exercises real Kafka/Mongo and the real
 extraction/result code with an injected, test-only simulated provider. Before
@@ -112,8 +114,8 @@ running it, ensure the AI queue is idle with no backlog, `AI_ENABLED=false`,
 It refuses another active AI consumer or pre-existing request backlog.
 
 ```bash
-docker compose up -d processor processor-2 processor-3 ai-agent stress-agent
-docker compose exec -T ai-agent python scripts/verify_agent_pipeline.py --timeout 90
+docker compose -f docker-compose.yml up -d processor processor-2 processor-3 ai-agent stress-agent
+docker compose -f docker-compose.yml exec -T ai-agent python scripts/verify_agent_pipeline.py --timeout 90
 ```
 
 The smoke uses a unique tagged synthetic run, keeps its documents in the stress
@@ -144,16 +146,27 @@ notification receiver.
 
 ## Auth and prediction
 
-Register the first account to bootstrap `admin`, then login for a bearer token.
+Public registration creates a regular `user`. After the API starts, provision
+the first `admin` from a trusted shell. The command prompts for the password
+without echoing it:
+
+```bash
+docker compose -f docker-compose.yml exec api \
+  python -m modeling.create_admin --email admin@example.com --name "Pipeline Admin"
+```
+
 `/health` is public; `/predict` accepts all authenticated roles;
 `/model/info` and `/predict/batch` require manager/admin. Users are stored in
-`artifacts/auth/users.json`; set a strong `AUTH_SECRET_KEY` outside local use.
+`artifacts/auth/users.json`. Set unique `AUTH_SECRET_KEY` and
+`GRAFANA_ADMIN_PASSWORD` values before starting the services. The Compose file
+binds host ports to `127.0.0.1`; use an authenticated TLS reverse proxy for
+remote access rather than exposing internal pipeline services directly.
 
 ## Stop and data safety
 
 ```bash
-docker compose down       # stop services, preserve mongo_data
-docker compose down -v    # destructive: remove the Mongo named volume
+docker compose -f docker-compose.yml down       # stop services, preserve mongo_data
+docker compose -f docker-compose.yml down -v    # destructive: remove the Mongo named volume
 ```
 
 Do not use `down -v` unless deleting local Mongo data is intentional.

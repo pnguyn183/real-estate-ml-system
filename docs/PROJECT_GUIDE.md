@@ -28,18 +28,18 @@ points to the code and operational references for each role.
 
 ### DevOps / operations
 
-1. [`../docker-compose.yml`](../docker-compose.yml) - canonical 19-service stack (three Kafka brokers, three processor workers, optional AI/stress agents).
-2. [`../DEPLOYMENT.md`](../DEPLOYMENT.md) - build, deploy and recovery.
+1. [`../docker-compose.yml`](../docker-compose.yml) - canonical 18-service stack (three Kafka brokers, three processor workers, optional AI/stress agents).
+2. [`DEPLOYMENT.md`](DEPLOYMENT.md) - build, deploy and recovery.
 3. [`RUNBOOK.md`](RUNBOOK.md) - operator checks and incident response.
 4. [`MONITORING_AND_ALERTING.md`](MONITORING_AND_ALERTING.md) and [`../monitoring/`](../monitoring/) - Prometheus/Grafana.
 5. [`AUTOMATION.md`](AUTOMATION.md) - scheduled worker behavior.
 
-### Frontend
+### Streamlit UI
 
-1. [`../frontend/README.md`](../frontend/README.md) - local development and API integration.
-2. [`../frontend/src/App.tsx`](../frontend/src/App.tsx) - app shell and role-aware rendering.
-3. [`../frontend/src/api/client.ts`](../frontend/src/api/client.ts) - Axios client and token storage.
-4. [`../frontend/src/components/`](../frontend/src/components/) - auth, prediction, model and admin UI.
+1. [`../web.py`](../web.py) and [`../app.py`](../app.py) - browser entrypoint and HomeNest navigation.
+2. [`../homenest/valuation/valuation.py`](../homenest/valuation/valuation.py) - HomeNest/ML method selector and existing valuation flow.
+3. [`../homenest/valuation/ml_prediction_view.py`](../homenest/valuation/ml_prediction_view.py) - ML sign-in, prediction and role-gated views.
+4. [`../homenest/valuation/ml_prediction_client.py`](../homenest/valuation/ml_prediction_client.py) - authenticated server-side ML API client.
 
 ## Repository map
 
@@ -61,9 +61,9 @@ real-estate-ml-system/
 ├── scripts/
 │   ├── auto_scrape.py, auto_train.py, health_check.py
 │   └── start_all.sh, stop_all.sh
-├── frontend/src/
+├── ml_prediction_view.py, ml_prediction_client.py
 ├── monitoring/
-├── utils/tests/
+├── tests/pipeline/
 ├── docker-compose.yml, Dockerfile*
 └── docs/
 ```
@@ -80,7 +80,7 @@ production provider or evidence that a live external API works.
 ## Three data paths
 
 - Normal: website → scraper → `real_estate_raw` → deterministic Processor →
-  `real_estate_db.training_features` → trainer/model → serving/frontend.
+  `real_estate_db.training_features` → trainer/model → ML API → Streamlit UI.
 - AI fallback: missing required parseable fields plus extractable text →
   `real_estate_ai_input` → external-API worker → `real_estate_ai_results` →
   Processor validation → origin-selected MongoDB storage/review.
@@ -90,15 +90,20 @@ production provider or evidence that a live external API works.
   records. The shared workers/brokers still expose real ingestion to test load.
 
 The agents and routing are off by default. See
-[deployment configuration](../DEPLOYMENT.md#optional-agent-configuration).
+[deployment configuration](DEPLOYMENT.md#optional-agent-configuration).
 
-## Public host endpoints
+## Local host endpoints
+
+The pipeline Compose file binds published ports to `127.0.0.1` by default.
+They are intended for local development; use an authenticated TLS reverse
+proxy for remote access instead of publishing internal services directly.
 
 | Component | Port | Purpose |
 | --- | ---: | --- |
-| Frontend | 3000 | React/Nginx UI |
-| FastAPI | 8000 | Authenticated API and `/docs` |
-| Legacy predictor | 8002 | Host-published, unauthenticated; restrict network access |
+| HomeNest Streamlit | 8501 | Valuation page also offers the ML method |
+| HomeNest FastAPI | 8000 | Authenticated API and `/docs` |
+| ML FastAPI | 8010 | Pipeline API with the local Compose overlay |
+| Legacy predictor | 8002 | Local-only, unauthenticated API |
 | Trainer metrics | 8001 | Prometheus endpoint |
 | Processor 1 metrics | 8003 | Prometheus endpoint |
 | Processor 2 metrics | 8004 | Same Kafka consumer group |
@@ -106,16 +111,16 @@ The agents and routing are off by default. See
 | Prometheus | 9090 | Metrics, targets and alerts |
 | Grafana | 3001 | Dashboard |
 | Mongo Express | 8081 | Basic-auth database UI |
-| MongoDB | 27017 | Database |
-| Kafka broker 1 | 9092 | Host listener; internal `kafka:29092` |
-| Kafka broker 2 | 9093 | Host listener; internal `kafka2:29093` |
-| Kafka broker 3 | 9094 | Host listener; internal `kafka3:29094` |
-| ZooKeeper | 2181 | Kafka coordination |
+| MongoDB | 27017 | Local-only database port |
+| Kafka broker 1 | 9092 | Local-only host listener; internal `kafka:29092` |
+| Kafka broker 2 | 9093 | Local-only host listener; internal `kafka2:29093` |
+| Kafka broker 3 | 9094 | Local-only host listener; internal `kafka3:29094` |
+| ZooKeeper | 2181 | Local-only coordination port |
 
 AI health/metrics `ai-agent:8006` and stress health/metrics `stress-agent:8007`
 are internal-only; they are not additional public endpoints.
 
-## API access summary
+## ML API access summary
 
 | Endpoint | Access |
 | --- | --- |
@@ -125,20 +130,25 @@ are internal-only; they are not additional public endpoints.
 | `GET /model/info`, `POST /predict/batch` | `manager`, `admin` |
 | `/auth/users*` | `admin` |
 
+The ML method calls a separate API using a separate ML account and token. A
+host-run Streamlit process defaults to `http://127.0.0.1:8010`; set
+`ML_PREDICTION_API_URL` in that process environment to override it. The
+`compose.yaml` web container defaults to `http://host.docker.internal:8010`.
+
 ## Common commands
 
 ```bash
-docker compose config --quiet
-docker compose up -d
-docker compose ps
-docker compose logs --tail=200 <service>
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=200 <service>
 curl http://localhost:8000/health
 python scripts/health_check.py
 ```
 
-For Python validation run `python -m compileall -q .` and `pytest -q`; for the
-frontend run `npm.cmd run build` from `frontend/` on PowerShell. The frontend
-has no test script and no ESLint configuration. The supported deployment is a
+For Python validation run `python -m compileall -q .` and `pytest -q`. Focused
+ML UI/API-client tests are in `tests/test_ml_prediction_view.py` and
+`tests/test_ml_prediction_client.py`. The supported deployment is a
 single-host Compose stack; no Spark, data lake, Kubernetes, ELK, Jaeger,
 Alertmanager or CI/CD system is part of this repository.
 

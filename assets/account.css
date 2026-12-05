@@ -1,0 +1,29 @@
+.st-key-hn-account { max-width: 1180px; margin: 0 auto; }
+.st-key-hn-account h1 { color: var(--hn-ink, #293345); font-size: clamp(27px, 2.5vw, 36px); }
+.hn-account-identity { border: 1px solid var(--hn-line, #d2d9e6); border-radius: 10px; overflow: hidden; margin: 10px 0 24px; background: var(--hn-card, #fafcfe); box-shadow: 0 8px 24px #2a334209; }
+.hn-account-cover { height: 195px; background-size: cover; background-position: center 54%; position: relative; }
+.hn-account-cover::after { content: ''; position: absolute; inset: 0; background: #1c222d38; }
+.hn-account-identity-body { display: flex; align-items: center; gap: 22px; min-height: 112px; padding: 0 30px 20px; flex-wrap: wrap; }
+.hn-account-avatar { width: 104px; height: 104px; flex: 0 0 104px; border-radius: 50%; border: 5px solid var(--hn-card, #fafcfe); margin-top: -35px; z-index: 1; color: #f5f7fc; background: var(--hn-teal, #2c4063); box-shadow: 0 4px 12px #29334520; display: grid; place-items: center; font-size: 33px; font-weight: 700; overflow: hidden; }
+.hn-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.hn-account-name { flex: 1 1 240px; padding-top: 12px; min-width: 0; }
+.hn-account-name h2 { color: var(--hn-ink, #293345); font-size: 24px; margin: 0 0 4px; line-height: 1.3; overflow-wrap: anywhere; }
+.hn-account-name p { color: var(--hn-muted, #6b7280); margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.hn-account-name p span { margin: 0 7px; }
+.hn-account-status { border-radius: 10px; color: #153e86; background: #e7edf8; padding: 7px 12px; font-size: 12px; font-weight: 600; }
+.st-key-hn-account [data-baseweb='tab-list'] { gap: 20px; margin-bottom: 18px; }
+.st-key-hn-account [data-baseweb='tab'] { padding: 12px 3px; font-weight: 600; }
+.st-key-hn-account [data-testid='stVerticalBlockBorderWrapper'] { border-radius: 10px; }
+.st-key-account-profile-card, .st-key-account-images-card, .st-key-account-password-card, .st-key-account-sessions-card, .st-key-account-preferences-card { background: var(--hn-card, #fafcfe); padding: 12px; }
+.st-key-hn-account [data-testid='stForm'] { border: none; padding: 0; }
+.st-key-hn-account h3 { font-size: 20px; color: var(--hn-ink, #2b3547); }
+@media (max-width: 640px) {
+  .hn-account-cover { height: 140px; }
+  .hn-account-identity-body { padding: 0 18px 18px; gap: 10px 15px; }
+  .hn-account-avatar { width: 80px; height: 80px; flex-basis: 80px; margin-top: -27px; font-size: 25px; }
+  .hn-account-name { flex-basis: 175px; }
+  .hn-account-name h2 { font-size: 21px; }
+  .hn-account-name p { font-size: 12px; }
+  .hn-account-status { margin-left: 0; }
+  .st-key-hn-account [data-baseweb='tab-list'] { gap: 14px; overflow-x: auto; }
+}

@@ -1,0 +1,76 @@
+{
+  "checked_at_utc": "2026-11-21T13:23:57.344031+00:00",
+  "read_only": true,
+  "databases_modified": false,
+  "model": {
+    "status": "checksum_verified",
+    "version": "20261120_092027",
+    "artifact": "C:\\Users\\ADMIN\\Downloads\\final\\real-estate-price-model-20261120_092027\\model\\price_model.joblib",
+    "sha256": "9c21a695703e21bc1411b2f50dfd870a4d21c51bf8dae716350d486d64f6c766",
+    "sample_count_claimed_by_metadata": 5247,
+    "dataset_in_export": false,
+    "metrics": {
+      "sample_count": 5247.0,
+      "mae_vnd": 4442705119.503474,
+      "rmse_vnd": 12896344411.433765,
+      "r2": 0.4350374472067594,
+      "train_size": 4197.0,
+      "test_size": 1050.0,
+      "median_absolute_percentage_error": 0.27302290319110056
+    }
+  },
+  "inference_source_comparison": {
+    "modeling/price_model.py": {
+      "byte_identical": false,
+      "identical_ignoring_line_endings": false
+    },
+    "processing/feature_engineering.py": {
+      "byte_identical": false,
+      "identical_ignoring_line_endings": true
+    },
+    "processing/text_enrichment.py": {
+      "byte_identical": false,
+      "identical_ignoring_line_endings": true
+    },
+    "processing/price_anomaly.py": {
+      "byte_identical": false,
+      "identical_ignoring_line_endings": false
+    },
+    "agents/safety.py": {
+      "byte_identical": false,
+      "identical_ignoring_line_endings": true
+    }
+  },
+  "business_listings": {
+    "path": "C:\\Users\\ADMIN\\Downloads\\final\\gd_Streamlit\\properties.json",
+    "count": 195,
+    "sha256": "01c6a2329d73941a4b7e624e9198f67a29f6810ed8a6ba9d9752f0ca47bc05a4",
+    "source_types": {
+      "unknown": 15,
+      "synthetic": 180
+    },
+    "publication_states": {
+      "legacy": 14,
+      "pending_price_review": 20,
+      "published": 123,
+      "changes_requested": 19,
+      "price_rejected": 19
+    },
+    "permission_states": {
+      "unknown": 195
+    },
+    "explicit_demo_or_synthetic_count": 180,
+    "identities_and_personal_fields": "not included in audit",
+    "valid_coordinate_pair_count": 0,
+    "recognized_legacy_seed_count": 14,
+    "public_catalog_count_after_policy": 0
+  },
+  "mongo": {
+    "status": "unreachable_or_unauthorized",
+    "configured_uri": false,
+    "database": "real_estate_db",
+    "collections": null,
+    "training_feature_exists": null,
+    "reason": "Live database could not be verified; URI and credentials are intentionally omitted."
+  }
+}
